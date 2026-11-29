@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 8: How money is created</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* Step-through stage (same pattern as the 3D builder) */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; padding: 10px 6px; }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 8 extras */
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.svbig { font-family: var(--font-display); font-size: 17px; font-weight: 800; fill: var(--ink); }
+.hot { color: var(--warn); font-weight: 700; }
+.grow { transition: width .6s ease, height .6s ease, y .6s ease, x .6s ease; }
+.coin { transition: transform .8s ease, opacity .5s; }
+.spot { cursor: pointer; }
+.spot circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.spot text { font-family: var(--font-mono); font-size: 12px; font-weight: 600; fill: #1C1F23; pointer-events: none; }
+.spot.on circle { fill: var(--warn); }
+.spot.on text { fill: #FFFFFF; }
+.pulse { animation: pulse 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse { 50% { transform: scale(1.18); } }
+.flow { stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+@media (prefers-reduced-motion: reduce) {
+  .grow, .coin { transition: none; }
+  .pulse, .flow { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 8 of 365</span>
+    <span class="chip">Week 2: Money</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Who made the money in your bank account?</h1>
+  <p class="lead">Today you will follow one car loan, watch new money appear from nothing, and find out why nobody can just print more.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Your salary arrives. You pay rent by UPI. You buy vegetables with a &#8377;100 note. All of it feels like the same thing: money.</p>
+  <p class="say">But only one kind is printed on paper by the Reserve Bank of India (RBI).</p>
+  <p class="say"><b>Out of every &#8377;100 in India, how much is real notes and coins?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">About &#8377;90. Most money is cash.</button>
+    <button type="button" data-a="0">About &#8377;50. Half and half.</button>
+    <button type="button" data-a="1">About &#8377;12. Most money is just numbers.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+  <div class="fig" id="splitFig" hidden>
+    <svg viewBox="0 0 360 110" role="img" aria-labelledby="spTitle">
+      <title id="spTitle">A bar for all money in India. A small part, about 12 percent, is notes and coins. The rest is bank deposits.</title>
+      <text x="10" y="18" class="svlab">ALL MONEY IN INDIA: ABOUT &#8377;338 LAKH CRORE</text>
+      <rect x="10" y="30" width="340" height="38" rx="6" fill="var(--water)"/>
+      <rect id="cashBar" class="grow" x="10" y="30" width="0" height="38" rx="6" fill="var(--accent)"/>
+      <rect x="10" y="82" width="12" height="12" fill="var(--accent)"/><text x="26" y="92" class="plotlab">notes and coins, about &#8377;40 lakh crore</text>
+      <rect x="10" y="98" width="12" height="12" fill="var(--water)"/><text x="26" y="108" class="plotlab">numbers in bank accounts, the rest</text>
+    </svg>
+  </div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Life without money is very slow</h2>
+  <p>Imagine a village with no money. You grow rice. You want a haircut. The barber does not want rice. He wants milk. Now you must find someone with milk who wants rice. Then go back to the barber.</p>
+  <p>This is called <b>barter</b>. Its big problem: you need two people who want each other's things at the same time.</p>
+  <p>There is a second problem. How many rice is one haircut? How much milk is one chair? Every pair of things needs its own price. Add more things to the village and watch:</p>
+  <label for="goods" class="ctrl">
+    <span><b>Different things for sale in the village:</b> <span id="goodsVal" class="mono">10</span></span>
+    <input id="goods" type="range" min="3" max="200" step="1" value="10">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 150" role="img" aria-labelledby="bTitle">
+      <title id="bTitle">Two bars comparing how many prices you must remember with barter and with money.</title>
+      <text x="10" y="18" class="svlab">PRICES YOU MUST REMEMBER</text>
+      <text x="10" y="50" class="plotlab">Barter</text>
+      <rect x="70" y="36" width="280" height="22" rx="4" fill="var(--bg)"/>
+      <rect id="barB" class="grow" x="70" y="36" width="0" height="22" rx="4" fill="var(--warn)"/>
+      <text x="10" y="94" class="plotlab">Money</text>
+      <rect x="70" y="80" width="280" height="22" rx="4" fill="var(--bg)"/>
+      <rect id="barM" class="grow" x="70" y="80" width="0" height="22" rx="4" fill="var(--good)"/>
+      <text x="10" y="135" class="plotlab">Bars are drawn on a log scale so both fit.</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">With barter</div><div class="big"><span id="pB">45</span> prices</div></div>
+    <div class="tile"><div class="small">With money</div><div class="big"><span id="pM">10</span> prices</div></div>
+  </div>
+  <p class="small">With barter, every pair needs a price: n &times; (n &minus; 1) &divide; 2. With 10 things: 10 &times; 9 &divide; 2 = 45. With money, each thing has just one price in rupees.</p>
+  <p>So money is a tool with <b>three jobs</b>:</p>
+  <ul class="plain">
+    <li><b>Swap tool:</b> everyone accepts it, so you never hunt for milk. <span class="hot">Without it:</span> every trade needs a lucky match.</li>
+    <li><b>Measuring stick:</b> one rupee scale for everything. <span class="hot">Without it:</span> you cannot compare a haircut with a chair.</li>
+    <li><b>Store of value:</b> sell rice today, buy a phone next month. <span class="hot">Without it:</span> your rice rots before you can use its value.</li>
+  </ul>
+  <p>Over history, people used many things: cowrie shells, salt, silver. India had silver punch-marked coins around 2,500 years ago. Anything works, if <b>everyone trusts that others will accept it</b>. Keep that idea. It explains the whole lesson.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>A note is a promise. But a promise of what?</h2>
+  <p>Take out any note. Read the small line near the middle. It says: <b>"I promise to pay the bearer the sum of ... rupees."</b> The RBI Governor signs it.</p>
+  <p>Pay you what? Long ago, a note was a receipt for gold or silver. You could swap it for real metal. Today, if you take a &#8377;500 note to the RBI, they will give you... another &#8377;500 in notes or coins. That is all.</p>
+  <p>Tap the numbers on this model note to see what each part does:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 180" role="img" aria-labelledby="nTitle" id="noteSvg">
+      <title id="nTitle">A simple model of a banknote with five numbered spots to tap.</title>
+      <rect x="10" y="10" width="340" height="150" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <rect x="250" y="22" width="88" height="126" rx="8" fill="var(--surface)" opacity="0.7"/>
+      <circle cx="294" cy="85" r="28" fill="var(--line)" opacity="0.7"/>
+      <rect x="226" y="10" width="5" height="150" fill="var(--water)" opacity="0.8"/>
+      <text x="24" y="36" class="svlab">MODEL NOTE, NOT REAL MONEY</text>
+      <text x="24" y="80" class="svbig">&#8377; 500</text>
+      <rect x="24" y="94" width="180" height="6" rx="3" fill="var(--steel)"/>
+      <rect x="24" y="106" width="150" height="6" rx="3" fill="var(--steel)"/>
+      <path d="M30,140 q10,-14 20,0 t20,0 t20,-4" fill="none" stroke="var(--ink)" stroke-width="2"/>
+      <text x="120" y="140" class="mono" font-size="12" fill="var(--ink)" font-family="var(--font-mono)">5AB 123456</text>
+      <g class="spot" data-k="promise" tabindex="0" role="button" aria-label="Part 1: the promise"><circle class="pulse" cx="210" cy="100" r="11"/><text x="210" y="104" text-anchor="middle">1</text></g>
+      <g class="spot" data-k="sign" tabindex="0" role="button" aria-label="Part 2: the signature"><circle class="pulse" cx="96" cy="132" r="11"/><text x="96" y="136" text-anchor="middle">2</text></g>
+      <g class="spot" data-k="serial" tabindex="0" role="button" aria-label="Part 3: the number"><circle class="pulse" cx="205" cy="136" r="11"/><text x="205" y="140" text-anchor="middle">3</text></g>
+      <g class="spot" data-k="thread" tabindex="0" role="button" aria-label="Part 4: the security thread"><circle class="pulse" cx="229" cy="62" r="11"/><text x="229" y="66" text-anchor="middle">4</text></g>
+      <g class="spot" data-k="water" tabindex="0" role="button" aria-label="Part 5: the watermark"><circle class="pulse" cx="294" cy="85" r="11"/><text x="294" y="89" text-anchor="middle">5</text></g>
+    </svg>
+  </div>
+  <div class="explain" id="noteOut" aria-live="polite"></div>
+  <p>So what is a note worth? Only what people will give you for it. This is called <b>fiat money</b>. "Fiat" is Latin for "let it be done". It has value because the law says so, and because you trust that the shopkeeper will take it.</p>
+  <p>Does the RBI keep gold for every note? Let us check. The law asks the RBI to keep at least <b>&#8377;200 crore</b> of gold and foreign money as backing. There are about <b>&#8377;40 lakh crore</b> of notes and coins out there.</p>
+  <p>200 crore &divide; 40,00,000 crore = 0.00005. That is <b>5 paise of backing for every &#8377;1,000</b>. The RBI does own much more gold than that. But it is not a promise to swap your note for it.</p>
+  <p class="note"><b>Who makes the cash:</b> the RBI issues all notes. They are printed in four presses: Nashik, Dewas, Mysuru and Salboni. Coins are different. The <b>Government of India</b> makes them in four mints: Mumbai, Hyderabad, Kolkata and Noida. The RBI hands them out.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>The big secret: banks make money when they lend</h2>
+  <p>Most people think a bank is a big locker. Savers put money in. The bank lends that same money out.</p>
+  <p>That is not quite how it works. When a bank gives a loan, it does not take anyone's savings. It simply <b>types a new number into your account</b>. That number is new money. The Bank of England said this openly in a famous 2014 paper.</p>
+  <p>Follow one car loan. Your friend Ravi wants a &#8377;6 lakh car. Press <b>Next</b> to move one step. Watch the gold counter at the bottom: all the money in India.</p>
+  <div class="stage" id="loanStage">
+    <svg viewBox="0 0 360 250" role="img" aria-labelledby="lTitle">
+      <title id="lTitle">Three accounts: Ravi's bank account, the bank's list of loans, and the car dealer's account. A counter shows how much new money exists.</title>
+      <text x="60" y="22" text-anchor="middle" class="svlab">RAVI'S ACCOUNT</text>
+      <text x="180" y="22" text-anchor="middle" class="svlab">BANK: LOANS</text>
+      <text x="300" y="22" text-anchor="middle" class="svlab">DEALER'S ACCOUNT</text>
+      <rect x="25" y="34" width="70" height="140" rx="6" fill="var(--bg)" stroke="var(--line)"/>
+      <rect x="145" y="34" width="70" height="140" rx="6" fill="var(--bg)" stroke="var(--line)"/>
+      <rect x="265" y="34" width="70" height="140" rx="6" fill="var(--bg)" stroke="var(--line)"/>
+      <rect id="lbR" class="grow" x="25" y="174" width="70" height="0" rx="6" fill="var(--water)"/>
+      <rect id="lbL" class="grow" x="145" y="174" width="70" height="0" rx="6" fill="var(--steel)"/>
+      <rect id="lbD" class="grow" x="265" y="174" width="70" height="0" rx="6" fill="var(--water)"/>
+      <text id="ltR" x="60" y="192" text-anchor="middle" class="svlab">&#8377;0.2 L</text>
+      <text id="ltL" x="180" y="192" text-anchor="middle" class="svlab">&#8377;0</text>
+      <text id="ltD" x="300" y="192" text-anchor="middle" class="svlab">&#8377;0</text>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker></defs>
+      <path id="lArrow" class="flow" d="" fill="none" stroke="var(--accent)" stroke-width="3" marker-end="url(#ah)"/>
+      <rect x="40" y="206" width="280" height="36" rx="18" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <text id="ltM" x="180" y="229" text-anchor="middle" class="svlab">New money in India: &#8377;0</text>
+    </svg>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next step</button>
+  </div>
+  <p class="small">"L" means lakh. Blue bars are money people can spend. The grey bar is what Ravi owes the bank. Simplified: the dealer and Ravi use the same bank here. With two banks, the banks settle between themselves through the RBI.</p>
+  <p>So look at the bank's two sides. It now <b>owes</b> Ravi &#8377;6 lakh (his deposit). And Ravi <b>owes</b> the bank &#8377;6 lakh (his loan). Two promises, created together, out of nothing but a signature.</p>
+  <details>
+    <summary>Quick check: if loans make money, what happens when everyone pays back their loans?</summary>
+    <p>Money disappears. Each repayment wipes out a deposit and a loan together. If people stop borrowing and only repay, the amount of money in the country shrinks. This is one reason a slowdown can feed on itself.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>So can a bank lend without limit?</h2>
+  <p>If a bank can type money, why not type a crore for everyone? Because four brakes hold it back:</p>
+  <ul class="plain">
+    <li><b>Borrowers who can repay.</b> A loan to someone who never pays back is a loss for the bank. <span class="hot">Without this brake:</span> banks fail, like many US banks in 2008.</li>
+    <li><b>Cash reserve (CRR).</b> The RBI makes banks park part of their deposits with it, as cash. Today it is <b>3%</b>. <span class="hot">Without it:</span> a bank could run short when many people withdraw at once.</li>
+    <li><b>Capital.</b> The bank must have enough of its own owners' money to absorb bad loans. <span class="hot">Without it:</span> savers lose when loans go bad.</li>
+    <li><b>The price of borrowing.</b> The RBI sets a key interest rate (Day 10). High rates mean fewer people want loans. <span class="hot">Without it:</span> nobody could slow down lending.</li>
+  </ul>
+  <p>Now play with a simple model. You put &#8377;100 of cash into a bank. The bank keeps a part aside, and lends the rest. The borrower spends it. The shopkeeper keeps a little as cash and puts the rest in a bank. That bank lends again. Round and round:</p>
+  <label for="rr" class="ctrl">
+    <span><b>Bank keeps aside:</b> <span id="rrVal" class="mono">10</span>%</span>
+    <input id="rr" type="range" min="3" max="50" step="1" value="10">
+  </label>
+  <label for="cc" class="ctrl">
+    <span><b>People keep as cash, not in banks:</b> <span id="ccVal" class="mono">15</span>%</span>
+    <input id="cc" type="range" min="0" max="60" step="1" value="15">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="rTitle">
+      <title id="rTitle">Bars for each lending round. Each round is smaller than the one before.</title>
+      <text x="10" y="18" class="svlab">NEW DEPOSIT IN EACH ROUND (&#8377;)</text>
+      <g id="rBars"></g>
+      <line x1="20" y1="140" x2="350" y2="140" stroke="var(--line)"/>
+      <text x="20" y="158" class="plotlab">round 1</text>
+      <text x="350" y="158" text-anchor="end" class="plotlab">round 12</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Your first &#8377;100 became</div><div class="big">&#8377;<span id="rTot">426</span></div></div>
+    <div class="tile"><div class="small">Each round shrinks to</div><div class="big"><span id="rKeep">77</span>%</div></div>
+  </div>
+  <p id="rStatus" class="status ok"></p>
+  <p class="small">Each round = last round &times; (1 &minus; kept aside) &times; (1 &minus; kept as cash). Total deposits = 100 &divide; (1 &minus; that share). With 10% and 15%: 0.9 &times; 0.85 = 0.765. 100 &divide; 0.235 = about &#8377;426.</p>
+  <p>This is the old textbook picture, the "money multiplier". It is useful to see the ripple. But in real life, the order is the other way round. Banks lend first when good borrowers come. They find the reserves after. The real limit is mostly the four brakes above, not the reserve alone.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why not just print more and make everyone rich?</h2>
+  <p>Go back to the village. It has 100 mangoes this month. People have &#8377;2,000 in total to spend on them. So one mango costs about &#8377;20.</p>
+  <p>Now suppose someone doubles everyone's money overnight. Are there more mangoes? No. Just more rupees chasing the same mangoes. Try it:</p>
+  <label for="mm" class="ctrl">
+    <span><b>Money in the village:</b> &#8377;<span id="mmVal" class="mono">2,000</span></span>
+    <input id="mm" type="range" min="500" max="20000" step="500" value="2000">
+  </label>
+  <label for="mq" class="ctrl">
+    <span><b>Mangoes grown this month:</b> <span id="mqVal" class="mono">100</span></span>
+    <input id="mq" type="range" min="50" max="400" step="10" value="100">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 120" role="img" aria-labelledby="mTitle">
+      <title id="mTitle">A price tag on a mango that changes with the money and the number of mangoes.</title>
+      <g id="mangoRow"></g>
+      <rect x="230" y="30" width="120" height="60" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="290" y="54" text-anchor="middle" class="plotlab">price of 1 mango</text>
+      <text id="mPrice" x="290" y="80" text-anchor="middle" class="svbig">&#8377;20</text>
+    </svg>
+  </div>
+  <p id="mStatus" class="status ok"></p>
+  <p class="small">Simple rule: price = money spent &divide; things to buy. Real economies are more complex, but this push is real.</p>
+  <p>This is <b>inflation</b>, tomorrow's topic. When money grows much faster than the things people make, prices rise. In Zimbabwe in 2008, the government printed so much that prices doubled about every day. It even printed a 100 trillion dollar note.</p>
+  <p>But some new money is <b>good</b>. When the village grows more mangoes, it needs more money, or prices fall and farmers suffer. India's economy grows every year. So its money must grow too, at about the right speed. Getting that speed right is the RBI's job.</p>
+  <h3>Who makes each kind of money</h3>
+  <ul class="plain">
+    <li><b>Government:</b> coins (and the rare &#8377;1 note).</li>
+    <li><b>RBI:</b> notes, and the money banks keep with the RBI. The RBI creates more by buying government bonds from banks. It pays by adding to the banks' RBI accounts.</li>
+    <li><b>Your bank:</b> almost all the money in your account. Made when someone, somewhere, took a loan.</li>
+  </ul>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"The RBI keeps gold equal to all the notes it prints."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The legal minimum backing is only &#8377;200 crore of gold and foreign money, against about &#8377;40 lakh crore of cash. A note's value comes from trust and law, not from gold.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"When you take a loan, the bank gives you other people's savings."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">Mostly false. The bank creates a new deposit for you. Nobody's balance goes down. The bank does need deposits and reserves to stay safe, but your loan is new money.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"If the government printed lakhs for every family, India would become rich."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. A country is rich in things: food, houses, phones, roads. Printing more rupees does not make more things. Prices would just rise until the new money buys the same amount.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (4 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/XNu5ppFZbHo" title="What gives a dollar bill its value? by TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=XNu5ppFZbHo" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>What gives a dollar bill its value?</b><br><span style="color:#C3CAD1;font-size:.9rem">TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 2. It is about the US dollar, but the rupee works the same way. Pause when it talks about gold and say why the rupee is not backed by gold.</span>
+  </a>
+  <span class="num">BONUS, FOR THE WEEKEND (31 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/PHe0bXAIuk0" title="How The Economic Machine Works, by Ray Dalio" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=PHe0bXAIuk0" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>How The Economic Machine Works</b><br><span style="color:#C3CAD1;font-size:.9rem">Ray Dalio, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">A famous cartoon about credit. Watch the first 10 minutes this week. Pause each time he says "credit" and remember Ravi's loan: a loan creates spending money now, and repaying it takes money away later.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small checks with your own money</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Take out any note. Find the promise line, the Governor's signature and the number. Hold it up to light and find the watermark and the thread.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Work out your own cash share: cash in your wallet &divide; (cash + bank balance) &times; 100. Is it more or less than India's 12%?</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Look at a coin. It says "Bharat" or "India", not "Reserve Bank". That tells you the government made it.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Ask an older family member what one cup of chai and one litre of petrol cost 20 years ago. Write it down. You will need it tomorrow.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Out of every &#8377;100 in India, roughly how much is notes and coins? What is the rest?</summary><p>About &#8377;12. The rest is deposits: numbers in bank accounts that banks owe to their customers.</p></details>
+  <details><summary>2. A bank gives Ravi a &#8377;6 lakh loan. Whose savings went down?</summary><p>Nobody's. The bank created a new &#8377;6 lakh deposit and a &#8377;6 lakh loan at the same time. When Ravi pays the loan back, that money disappears again.</p></details>
+  <details><summary>3. Why can't the RBI just print money to make everyone rich?</summary><p>Printing makes more rupees, not more goods. More money chasing the same goods pushes prices up. That is inflation.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 7, Car safety):</b></p>
+  <details><summary>4. Why does a car that crumples in front protect you better than a stiff one?</summary><p>It makes your stop longer, like bending your knees when you jump. A longer stop means a smaller force on your body. The hard cabin keeps its shape around you.</p></details>
+  <details><summary>5. In an emergency stop with ABS, what should your foot do?</summary><p>Press hard and keep pressing. Do not pump. ABS releases and squeezes the brakes for you, so you can still steer.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 1, Tyres):</b></p>
+  <details><summary>6. What really carries the weight of your car, and where do you find the right pressure?</summary><p>The air. The tyre squashes until its flat patch is big enough: pressure times patch area equals the weight. The right pressure is on the sticker inside the driver's door frame, not on the tyre.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: why we use money at all, what a note really promises, how a bank loan creates money, what stops banks from creating too much, and why printing more makes prices rise.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Money is a tool that..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Last week:</b> most Indian cars are bought with a car loan. So when car sales go up, the money supply goes up too. Your Week 1 car was, in a small way, a money printer.</li>
+    <li><b>Everyday tech (Week 4):</b> UPI does not move notes. It moves numbers from one bank's records to another. That only works because most money is already numbers.</li>
+    <li><b>History:</b> China used paper money about 1,000 years ago. The US stopped swapping dollars for gold in 1971. Since then, almost every currency in the world is fiat money.</li>
+    <li><b>Tomorrow, inflation:</b> you saw the mango price jump. Day 9 asks why your chai costs 3 times more than when you were small, and why a little inflation is on purpose.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">How the RBI counts money</caption>
+        <thead><tr><th>Name</th><th>What is inside</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">M0</td><td>Reserve money: all cash, plus the money banks keep with the RBI. Also called "base money".</td></tr>
+          <tr><td class="mono">M1</td><td>Cash with the public, plus savings and current account deposits (you can spend them today).</td></tr>
+          <tr><td class="mono">M3</td><td>M1 plus fixed deposits. This is "broad money", the number used in this lesson. About &#8377;338 lakh crore in October 2026.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Fiat money:</b> money that has value because the law says so and people trust it, not because of gold.</li>
+      <li><b>Legal tender:</b> money that must be accepted to pay a debt in India. Notes and coins are legal tender. A bank balance is a promise from your bank.</li>
+      <li><b>CRR (Cash Reserve Ratio):</b> share of deposits a bank keeps with the RBI as cash. 3% now. <b>SLR</b>: share it must hold in safe assets like government bonds. 18% now.</li>
+      <li><b>Deposit insurance (DICGC):</b> if a bank fails, up to &#8377;5 lakh per person per bank is protected. The government has talked about raising this, so check dicgc.org.in for today's limit.</li>
+      <li><b>Minimum reserve:</b> RBI must hold at least &#8377;200 crore of gold and foreign assets, of which &#8377;115 crore in gold. Rule since 1957.</li>
+      <li><b>Note presses:</b> Nashik and Dewas (government owned), Mysuru and Salboni (owned by an RBI company). <b>Mints:</b> Mumbai, Hyderabad, Kolkata, Noida.</li>
+      <li><b>Money destroyed:</b> when loans are repaid, and when the RBI sells bonds and takes reserves back.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="007-car-safety.html">&larr; Day 7: Car safety</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 9, Inflation (tomorrow)</span>
+</nav>
+
+</main>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Only about <b>&#8377;12 of every &#8377;100</b> is cash. In late 2026, India had about &#8377;40 lakh crore of notes and coins, but about &#8377;338 lakh crore of money in total. 40 &divide; 338 = 0.12. The rest is numbers in bank accounts. So who made those numbers? Chapter 3 shows you.';
+      document.getElementById('splitFig').hidden = false;
+      requestAnimationFrame(function () { requestAnimationFrame(function () { document.getElementById('cashBar').setAttribute('width', (340 * 40 / 338).toFixed(1)); }); });
+    });
+  });
+
+  // Barter vs money
+  var goods = document.getElementById('goods');
+  function updGoods() {
+    var n = +goods.value, b = n * (n - 1) / 2;
+    document.getElementById('goodsVal').textContent = n;
+    document.getElementById('pB').textContent = fmt(b);
+    document.getElementById('pM').textContent = fmt(n);
+    var maxLog = Math.log10(200 * 199 / 2);
+    document.getElementById('barB').setAttribute('width', (280 * Math.log10(b) / maxLog).toFixed(1));
+    document.getElementById('barM').setAttribute('width', (280 * Math.log10(n) / maxLog).toFixed(1));
+  }
+  goods.addEventListener('input', updGoods); updGoods();
+
+  // Note hotspots
+  var NOTE = {
+    promise: ['1. The promise', 'The RBI promises to pay you the value written on the note. Today that only means it will swap it for other notes or coins of the same value.', 'Without it: the note is just printed paper with no one standing behind it.'],
+    sign: ['2. The Governor\'s signature', 'The head of the RBI signs every note. It shows who is making the promise.', 'Without it: nobody would be responsible if the note was refused.'],
+    serial: ['3. The number', 'Every note has its own number, like a roll number. It helps track printing and catch copies.', 'Without it: fake notes with copied designs would be much harder to spot.'],
+    thread: ['4. The security thread', 'A thin strip woven into the paper. On new notes it changes colour when you tilt it.', 'Without it: a good colour printer could make fakes. Too many fakes and nobody trusts any note.'],
+    water: ['5. The watermark', 'A hidden picture you see only when you hold the note up to light. It is made inside the paper.', 'Without it: fakes would be easy. Remember, money only works while people trust it.']
+  };
+  var spots = document.querySelectorAll('.spot'), noteOut = document.getElementById('noteOut');
+  function showNote(k) {
+    spots.forEach(function (s) { s.classList.toggle('on', s.getAttribute('data-k') === k); });
+    noteOut.innerHTML = '<b>' + NOTE[k][0] + '</b><br>' + NOTE[k][1] + '<br><span class="hot">' + NOTE[k][2] + '</span>';
+  }
+  spots.forEach(function (s) {
+    s.addEventListener('click', function () { showNote(s.getAttribute('data-k')); });
+    s.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showNote(s.getAttribute('data-k')); } });
+  });
+  showNote('promise');
+
+  // Loan step-through. Values in lakh.
+  var STEPS = [
+    { t: 'Start', d: 'Ravi has &#8377;20,000 (&#8377;0.2 lakh) in his account. He owes the bank nothing. The dealer has a car to sell.', w: '', r: 0.2, l: 0, dl: 0, m: 0, arrow: '' },
+    { t: 'The bank says yes', d: 'The bank checks Ravi\'s salary and approves a &#8377;6 lakh loan. It writes two things: Ravi owes the bank &#8377;6 lakh, and Ravi\'s account goes up by &#8377;6 lakh. No locker was opened. No saver lost a rupee.', w: 'This is the moment new money is born. The counter jumps.', r: 6.2, l: 6, dl: 0, m: 6, arrow: 'M180,110 L60,110' },
+    { t: 'Ravi buys the car', d: 'Ravi sends &#8377;6 lakh to the dealer by bank transfer. His balance falls. The dealer\'s balance rises. The money moved, but it did not vanish.', w: 'The new money now lives in the dealer\'s account. He can pay his staff with it.', r: 0.2, l: 6, dl: 6, m: 6, arrow: 'M60,110 L300,110' },
+    { t: 'A year of EMIs', d: 'Every month, Ravi pays part of his salary back to the bank. After a year he has paid back &#8377;1 lakh. Each payment shrinks his loan, and that money stops existing.', w: 'Repaying a loan destroys money. The counter goes down.', r: 0.2, l: 5, dl: 6, m: 5, arrow: 'M60,110 L180,110' },
+    { t: 'Loan finished', d: 'Some years later, the loan is fully paid. The bank\'s list shows &#8377;0. The &#8377;6 lakh that was created has now been destroyed. Ravi has his car. The dealer has his money. (Ravi paid with money that came from other people\'s loans, through his salary.)', w: 'Money is like water in a tank: loans pour it in, repayments drain it out. The level stays up because new loans keep coming.', r: 0.2, l: 0, dl: 6, m: 0, arrow: '' }
+  ];
+  var step = 0, stepbar = document.getElementById('stepbar'), cap = document.getElementById('cap');
+  for (var i = 0; i < STEPS.length; i++) stepbar.appendChild(document.createElement('i'));
+  var H = 140, MAXV = 7;
+  function setBar(id, tid, v, txt) {
+    var h = H * v / MAXV, el = document.getElementById(id);
+    el.setAttribute('height', h.toFixed(1)); el.setAttribute('y', (174 - h).toFixed(1));
+    document.getElementById(tid).textContent = txt;
+  }
+  function lk(v) { return '₹' + (v === 0 ? '0' : (v < 1 ? v.toFixed(1) : v) + ' L'); }
+  function showStep() {
+    var s = STEPS[step];
+    var html = '<span class="small">Step ' + (step + 1) + ' of ' + STEPS.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    cap.innerHTML = html;
+    setBar('lbR', 'ltR', s.r, lk(s.r)); setBar('lbL', 'ltL', s.l, lk(s.l)); setBar('lbD', 'ltD', s.dl, lk(s.dl));
+    document.getElementById('ltM').textContent = 'New money in India: ' + (s.m ? '+₹' + s.m + ' lakh' : '₹0');
+    document.getElementById('lArrow').setAttribute('d', s.arrow);
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx <= step); });
+    document.getElementById('prevBtn').disabled = step <= 0;
+    document.getElementById('nextBtn').disabled = step >= STEPS.length - 1;
+  }
+  document.getElementById('nextBtn').addEventListener('click', function () { if (step < STEPS.length - 1) { step++; showStep(); } });
+  document.getElementById('prevBtn').addEventListener('click', function () { if (step > 0) { step--; showStep(); } });
+  if (location.hash === '#full') step = 2;
+  showStep();
+
+  // Ripple (money multiplier) model
+  var rr = document.getElementById('rr'), cc = document.getElementById('cc'), rBars = document.getElementById('rBars');
+  var NS = 'http://www.w3.org/2000/svg', rects = [];
+  for (var k = 0; k < 12; k++) {
+    var rc = document.createElementNS(NS, 'rect');
+    rc.setAttribute('class', 'grow'); rc.setAttribute('x', (22 + k * 27.5).toFixed(1)); rc.setAttribute('width', '22'); rc.setAttribute('rx', '3');
+    rc.setAttribute('y', '140'); rc.setAttribute('height', '0'); rc.setAttribute('fill', k === 0 ? 'var(--accent)' : 'var(--water)');
+    rBars.appendChild(rc); rects.push(rc);
+  }
+  function updRipple() {
+    var r = +rr.value / 100, c = +cc.value / 100, keep = (1 - r) * (1 - c);
+    document.getElementById('rrVal').textContent = rr.value;
+    document.getElementById('ccVal').textContent = cc.value;
+    var d = 100;
+    for (var k = 0; k < 12; k++) {
+      var h = 110 * d / 100;
+      rects[k].setAttribute('height', h.toFixed(1)); rects[k].setAttribute('y', (140 - h).toFixed(1));
+      d *= keep;
+    }
+    var tot = 100 / (1 - keep);
+    document.getElementById('rTot').textContent = fmt(tot);
+    document.getElementById('rKeep').textContent = Math.round(keep * 100);
+    var st = document.getElementById('rStatus');
+    if (tot > 800) { st.className = 'status bad'; st.textContent = 'Lots of new money from little cash. Fast growth, but the banks have a thin safety cushion. A rush to withdraw could hurt.'; }
+    else if (tot < 200) { st.className = 'status bad'; st.textContent = 'Very little new money. Banks are holding back, or people keep cash at home. Loans become scarce and business slows.'; }
+    else { st.className = 'status ok'; st.textContent = 'A middle path. Each rupee of cash supports a few rupees of deposits, with some safety kept aside.'; }
+  }
+  rr.addEventListener('input', updRipple); cc.addEventListener('input', updRipple); updRipple();
+
+  // Mango village
+  var mm = document.getElementById('mm'), mq = document.getElementById('mq'), row = document.getElementById('mangoRow');
+  function updMango() {
+    var M = +mm.value, Q = +mq.value, p = M / Q;
+    document.getElementById('mmVal').textContent = fmt(M);
+    document.getElementById('mqVal').textContent = Q;
+    document.getElementById('mPrice').textContent = '₹' + (p < 10 ? p.toFixed(1) : fmt(p));
+    while (row.firstChild) row.removeChild(row.firstChild);
+    var n = Math.round(Q / 10);
+    for (var k = 0; k < n; k++) {
+      var cx = 18 + (k % 10) * 21, cy = 22 + Math.floor(k / 10) * 24;
+      var e = document.createElementNS(NS, 'ellipse');
+      e.setAttribute('cx', cx); e.setAttribute('cy', cy); e.setAttribute('rx', 9); e.setAttribute('ry', 7);
+      e.setAttribute('fill', 'var(--accent)'); row.appendChild(e);
+    }
+    var st = document.getElementById('mStatus');
+    if (p > 30) { st.className = 'status bad'; st.textContent = 'Prices up ' + Math.round((p / 20 - 1) * 100) + '%. More money, but not more mangoes. Nobody is richer. Savers who kept old rupees lose.'; }
+    else if (p < 14) { st.className = 'status bad'; st.textContent = 'Prices down ' + Math.round((1 - p / 20) * 100) + '%. Farmers earn less for the same work, and may borrow less and spend less.'; }
+    else { st.className = 'status ok'; st.textContent = 'Prices stay near ₹20. Money and mangoes grew together. This is what the RBI aims for.'; }
+  }
+  mm.addEventListener('input', updMango); mq.addEventListener('input', updMango); updMango();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl8-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl8-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl8-explain') || '';
+  box.addEventListener('input', function () { store.set('dl8-explain', box.value); });
+})();
+</script>
+</body>
+</html>
