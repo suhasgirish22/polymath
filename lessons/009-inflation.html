@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 9: Inflation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* Step-through stage (same pattern as the 3D builder) */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; padding: 10px 6px; }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 9 extras */
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.svbig { font-family: var(--font-display); font-size: 17px; font-weight: 800; fill: var(--ink); }
+.hot { color: var(--warn); font-weight: 700; }
+.grow { transition: width .6s ease, height .6s ease, y .6s ease, x .6s ease; }
+.shrink { transform-box: fill-box; transform-origin: center; transition: transform .5s ease; }
+.pt { cursor: pointer; }
+.pt circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.pt.hi circle { fill: var(--warn); }
+.pt.on circle { stroke: var(--ink); stroke-width: 3; }
+.pt circle.hit, .pt.on circle.hit { fill: transparent; stroke: none; }
+.pulse { animation: pulse 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse { 50% { transform: scale(1.18); } }
+.flow { stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.engine { transition: opacity .4s; }
+.engine.off { opacity: .18; }
+.engine.off .flow { animation: none; }
+.inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.inputs label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+input[type="number"] { font-family: var(--font-mono); font-size: 1.1rem; width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.band { display: grid; gap: 8px; }
+.band button { text-align: left; }
+@media (prefers-reduced-motion: reduce) {
+  .grow, .shrink, .engine { transition: none; }
+  .pulse, .flow { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 9 of 365</span>
+    <span class="chip">Week 2: Money</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why does your chai cost more every year?</h1>
+  <p class="lead">Today you will watch a &#8377;100 note shrink, build your own price index, and find out why the RBI wants prices to rise a little.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">In 2006, your grandfather hides &#8377;10,000 in a steel dabba. He forgets it. Twenty years later, in 2026, you find it. The notes are still good.</p>
+  <p class="say">Say prices in India rose about 6% every year in between.</p>
+  <p class="say"><b>Today, how much shopping can that &#8377;10,000 buy, in 2006 rupees?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">All of it. &#8377;10,000 is &#8377;10,000.</button>
+    <button type="button" data-a="0">About &#8377;8,000. It lost a little.</button>
+    <button type="button" data-a="1">About &#8377;3,100. It lost two thirds.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Prices do not grow. Your rupee shrinks.</h2>
+  <p>Yesterday you learned that a note is only a promise. It has no gold behind it. It is worth whatever it can buy.</p>
+  <p>So when a cutting chai goes from &#8377;10 to &#8377;12, there are two ways to see it. The chai got dearer. Or your rupee got <b>weaker</b>. Both are true. Economists like the second view.</p>
+  <p><b>Inflation</b> is how fast prices rise in general, in one year. "6% inflation" means: what cost &#8377;100 last year costs about &#8377;106 now.</p>
+  <p>Now watch your &#8377;100 note lose power. Move the sliders:</p>
+  <label for="infl" class="ctrl">
+    <span><b>Inflation each year:</b> <span id="inflVal" class="mono">6</span>%</span>
+    <input id="infl" type="range" min="0" max="15" step="0.5" value="6">
+  </label>
+  <label for="yrs" class="ctrl">
+    <span><b>Years that pass:</b> <span id="yrsVal" class="mono">10</span></span>
+    <input id="yrs" type="range" min="0" max="40" step="1" value="10">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="shTitle">
+      <title id="shTitle">A full-size note outline and a smaller filled note showing how much &#8377;100 can buy after the chosen years.</title>
+      <rect x="40" y="20" width="280" height="130" rx="10" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="6 5"/>
+      <text x="180" y="14" text-anchor="middle" class="plotlab">what &#8377;100 bought at the start</text>
+      <g id="noteG" class="shrink">
+        <rect x="40" y="20" width="280" height="130" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="95" text-anchor="middle" class="svbig" font-size="30">&#8377;100</text>
+      </g>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">&#8377;100 now buys what cost</div><div class="big">&#8377;<span id="buys">56</span></div></div>
+    <div class="tile"><div class="small">A &#8377;10 chai now costs</div><div class="big">&#8377;<span id="chai">17.9</span></div></div>
+    <div class="tile"><div class="small">Prices double every</div><div class="big"><span id="dbl">12</span> years</div></div>
+  </div>
+  <p class="small">The maths: after n years, &#8377;100 buys what &#8377;100 &divide; (1 + rate)<sup>n</sup> bought before. At 6% for 10 years: 1.06<sup>10</sup> = 1.79. 100 &divide; 1.79 = about &#8377;56.</p>
+  <p class="note"><b>The rule of 72:</b> divide 72 by the inflation rate. You get the years for prices to double. 72 &divide; 6 = 12 years. So a child born today will see most prices double before they finish school.</p>
+  <h3>Your family's own number</h3>
+  <p>Yesterday's task: ask an older person what chai or petrol cost long ago. Put it here. The tool finds the yearly inflation hidden inside.</p>
+  <div class="inputs">
+    <label>Old price (&#8377;)<input id="oldP" type="number" min="0.5" step="0.5" value="5"></label>
+    <label>Price today (&#8377;)<input id="newP" type="number" min="0.5" step="0.5" value="15"></label>
+    <label>Years between<input id="gapY" type="number" min="1" max="80" step="1" value="20"></label>
+  </div>
+  <p id="famOut" class="status ok" aria-live="polite"></p>
+  <p class="small">Yearly rate = (today &divide; old)<sup>1 &divide; years</sup> &minus; 1. Chai from &#8377;5 to &#8377;15 in 20 years: 3<sup>0.05</sup> = 1.056. So about 5.6% a year.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>How do you measure the price of "everything"?</h2>
+  <p>Some prices go up. Some go down. So how can India give one number?</p>
+  <p>Think of a big <b>shopping basket</b>. It holds what a normal family buys in a month: rice, milk, rent, bus fare, school fees, a haircut, a phone recharge. The government checks the price of the same basket every month, in thousands of markets across India. If the whole basket costs 6% more than a year ago, inflation is 6%.</p>
+  <p>This number is the <b>Consumer Price Index</b> (CPI). The Ministry of Statistics (MoSPI) publishes it around the 12th of every month. The newest series starts from 2024. Prices in 2024 are set to 100.</p>
+  <p>Not everything counts the same. Food is a big part of an Indian family's spending, so it has a big <b>weight</b>. Tap a bar:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 250" role="img" aria-labelledby="wTitle" id="wSvg">
+      <title id="wTitle">Bars showing the weight of each group in India's CPI basket, out of 100.</title>
+      <text x="10" y="16" class="svlab">INDIA'S BASKET: OUT OF EVERY &#8377;100 SPENT</text>
+      <g id="wBars"></g>
+    </svg>
+  </div>
+  <div class="explain" id="wOut" aria-live="polite"></div>
+  <p>Here is the catch. One average hides big jumps. In October 2026, prices were about 6% higher than a year before. But look inside:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="vTitle">
+      <title id="vTitle">Price change in October 2026 versus a year before: onion up 116 percent, garlic up 61 percent, food up 8.5 percent, all items up 6.1 percent, health up 2 percent, potato down 14 percent.</title>
+      <line x1="140" y1="20" x2="140" y2="160" stroke="var(--line)" stroke-width="2"/>
+      <g id="vBars"></g>
+    </svg>
+  </div>
+  <p class="small">Source: MoSPI, CPI for October 2026, released 12 November 2026. Change versus October 2025.</p>
+  <h3>Your own inflation</h3>
+  <p>Your basket is not India's basket. A student in a hostel, a family with a car, and a farmer each feel a different number. Set how your money is split. The price rises are the real October 2026 numbers.</p>
+  <label for="sF" class="ctrl"><span><b>Food and drinks</b> (+8.5%): <span id="sFv" class="mono">40</span></span><input id="sF" type="range" min="0" max="80" step="5" value="40"></label>
+  <label for="sH" class="ctrl"><span><b>Rent, power, gas</b> (+2.9%): <span id="sHv" class="mono">25</span></span><input id="sH" type="range" min="0" max="80" step="5" value="25"></label>
+  <label for="sT" class="ctrl"><span><b>Petrol and running a vehicle</b> (+7.5%): <span id="sTv" class="mono">15</span></span><input id="sT" type="range" min="0" max="80" step="5" value="15"></label>
+  <label for="sE" class="ctrl"><span><b>Eating out</b> (+10.1%): <span id="sEv" class="mono">5</span></span><input id="sE" type="range" min="0" max="80" step="5" value="5"></label>
+  <label for="sO" class="ctrl"><span><b>Health, phone, fun, other</b> (about +3%): <span id="sOv" class="mono">15</span></span><input id="sO" type="range" min="0" max="80" step="5" value="15"></label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Your inflation</div><div class="big"><span id="myInf">6.0</span>%</div></div>
+    <div class="tile"><div class="small">India's number</div><div class="big">6.1%</div></div>
+  </div>
+  <p id="myStatus" class="status ok"></p>
+  <p class="small">Your number = each share &times; its price rise, added up, divided by the total share. Example: 0.40 &times; 8.5 + 0.25 &times; 2.9 + 0.15 &times; 7.5 + 0.05 &times; 10.1 + 0.15 &times; 3 = about 6.2%.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Three engines that push prices up</h2>
+  <p>Follow one thali at a small hotel near your office. It costs &#8377;100 today. Press <b>Next</b> to switch on each engine. Watch the price tag.</p>
+  <div class="stage" id="engStage">
+    <svg viewBox="0 0 360 258" role="img" aria-labelledby="eTitle">
+      <title id="eTitle">Three boxes, Money, Costs and Expectations, with arrows into a thali price tag in the middle.</title>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker></defs>
+      <g class="engine off" id="eng1">
+        <rect x="10" y="20" width="104" height="54" rx="10" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>
+        <text x="62" y="43" text-anchor="middle" class="svlab">1. TOO MUCH</text>
+        <text x="62" y="60" text-anchor="middle" class="svlab">MONEY</text>
+        <path class="flow" d="M90,78 L150,122" fill="none" stroke="var(--accent)" stroke-width="3" marker-end="url(#ah)"/>
+      </g>
+      <g class="engine off" id="eng2">
+        <rect x="246" y="20" width="104" height="54" rx="10" fill="var(--bg)" stroke="var(--warn)" stroke-width="2"/>
+        <text x="298" y="43" text-anchor="middle" class="svlab">2. COSTS</text>
+        <text x="298" y="60" text-anchor="middle" class="svlab">GO UP</text>
+        <path class="flow" d="M270,78 L210,122" fill="none" stroke="var(--accent)" stroke-width="3" marker-end="url(#ah)"/>
+      </g>
+      <g class="engine off" id="eng3">
+        <rect x="118" y="196" width="124" height="46" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="180" y="224" text-anchor="middle" class="svlab">3. EXPECTATIONS</text>
+        <path class="flow" d="M180,192 L180,172" fill="none" stroke="var(--accent)" stroke-width="3" marker-end="url(#ah)"/>
+      </g>
+      <g class="engine off" id="loop">
+        <path class="flow" d="M245,150 C330,150 330,225 250,222" fill="none" stroke="var(--warn)" stroke-width="3" marker-end="url(#ah)"/>
+        <text x="300" y="250" text-anchor="middle" class="plotlab">wages chase prices</text>
+      </g>
+      <rect x="125" y="122" width="110" height="48" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="180" y="140" text-anchor="middle" class="plotlab">one thali</text>
+      <text id="thaliP" x="180" y="162" text-anchor="middle" class="svbig">&#8377;100</text>
+    </svg>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next engine</button>
+  </div>
+  <p>Economists have names for these. Engine 1 is <b>demand-pull</b>: buyers pull prices up. Engine 2 is <b>cost-push</b>: costs push prices up. Engine 3 is the <b>wage-price spiral</b>. In India, engine 2 is very common. One bad monsoon can lift food prices for months.</p>
+  <details>
+    <summary>Quick check: onion prices doubled this year. Is that inflation?</summary>
+    <p>Not by itself. One price going up is a "price change". Inflation is when the <b>whole basket</b> rises. But onion is in many dishes, so a big onion jump can push the whole food number up. That is why the RBI watches food prices closely.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Why the RBI wants prices to rise, a little</h2>
+  <p>If inflation is bad, why not aim for zero? Or even falling prices? That sounds great for shoppers.</p>
+  <p>Falling prices for everything is called <b>deflation</b>. It is a trap. If a TV will be cheaper next month, you wait. Everyone waits. Shops sell less. Factories cut jobs. People spend even less. And loans get heavier, because the rupees you pay back are worth more than the ones you borrowed. Japan lived with low or falling prices for most of 1995 to 2015. Its economy hardly grew.</p>
+  <p>So most countries aim for a <b>small, steady</b> rise. Since 2016, India's law gives the RBI a target. The government has kept it until March 2031. Tap each part of the rule:</p>
+  <div class="band" id="bandBtns">
+    <button type="button" data-k="t" aria-pressed="true">Target: 4%</button>
+    <button type="button" data-k="u">Upper limit: 6%</button>
+    <button type="button" data-k="l">Lower limit: 2%</button>
+    <button type="button" data-k="m">The team: the MPC</button>
+  </div>
+  <div class="explain" id="bandOut" aria-live="polite"></div>
+  <p>Now see 2026 so far. Tap any month.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 220" role="img" aria-labelledby="cTitle">
+      <title id="cTitle">India's CPI inflation for each month of 2026, rising from 2.7 percent in January to 6.1 percent in October, shown against the RBI band of 2 to 6 percent.</title>
+      <rect x="40" y="50" width="305" height="120" fill="var(--good)" opacity="0.12"/>
+      <line x1="40" y1="110" x2="345" y2="110" stroke="var(--good)" stroke-width="2" stroke-dasharray="5 4"/>
+      <line x1="40" y1="50" x2="345" y2="50" stroke="var(--warn)" stroke-width="1.5"/>
+      <line x1="40" y1="170" x2="345" y2="170" stroke="var(--warn)" stroke-width="1.5"/>
+      <text x="36" y="54" text-anchor="end" class="plotlab">6%</text>
+      <text x="36" y="114" text-anchor="end" class="plotlab">4%</text>
+      <text x="36" y="174" text-anchor="end" class="plotlab">2%</text>
+      <text x="344" y="105" text-anchor="end" class="plotlab">target</text>
+      <polyline id="cLine" fill="none" stroke="var(--accent)" stroke-width="3"/>
+      <g id="cPts"></g>
+      <g id="cMonths"></g>
+    </svg>
+  </div>
+  <div class="explain" id="cOut" aria-live="polite"></div>
+  <p class="small">Source: MoSPI. Each point compares that month with the same month a year before.</p>
+  <p>Inflation rose for nine months in a row. In October it crossed the 6% line. What can the RBI do? Its main tool is the price of borrowing: the <b>interest rate</b>. It already raised its key rate in October 2026. It meets again on 2 to 4 December. That is tomorrow's lesson.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Who wins and who loses?</h2>
+  <p>Your bank says your fixed deposit earns 7%. Did you really get 7% richer? Only if prices stayed still.</p>
+  <p>What matters is the <b>real return</b>: how much more you can <i>buy</i>, not how many more rupees you have. Simple version: real return is about FD rate minus inflation. 7 &minus; 6 = about 1%.</p>
+  <label for="fd" class="ctrl"><span><b>FD interest:</b> <span id="fdVal" class="mono">7</span>% a year</span><input id="fd" type="range" min="0" max="12" step="0.25" value="7"></label>
+  <label for="pi" class="ctrl"><span><b>Inflation:</b> <span id="piVal" class="mono">6</span>% a year</span><input id="pi" type="range" min="0" max="15" step="0.5" value="6"></label>
+  <label for="fy" class="ctrl"><span><b>Years:</b> <span id="fyVal" class="mono">5</span></span><input id="fy" type="range" min="1" max="30" step="1" value="5"></label>
+  <div class="fig">
+    <svg viewBox="0 0 360 150" role="img" aria-labelledby="fTitle">
+      <title id="fTitle">Two bars: rupees in your account, and what those rupees can buy in today's prices.</title>
+      <text x="10" y="30" class="plotlab">Rupees you see</text>
+      <rect x="10" y="38" width="340" height="24" rx="5" fill="var(--bg)"/>
+      <rect id="fNom" class="grow" x="10" y="38" width="0" height="24" rx="5" fill="var(--water)"/>
+      <text x="10" y="92" class="plotlab">What it can really buy</text>
+      <rect x="10" y="100" width="340" height="24" rx="5" fill="var(--bg)"/>
+      <rect id="fReal" class="grow" x="10" y="100" width="0" height="24" rx="5" fill="var(--accent)"/>
+      <line id="fStart" x1="0" y1="32" x2="0" y2="130" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 3"/>
+      <text id="fStartT" x="0" y="146" text-anchor="middle" class="plotlab">your &#8377;1 lakh</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">In your account</div><div class="big">&#8377;<span id="fN">1,40,255</span></div></div>
+    <div class="tile"><div class="small">Buys like today's</div><div class="big">&#8377;<span id="fR">1,04,800</span></div></div>
+    <div class="tile"><div class="small">Real return a year</div><div class="big"><span id="fRr">0.9</span>%</div></div>
+  </div>
+  <p id="fStatus" class="status ok"></p>
+  <p class="small">Exact formula: real return = (1 + FD rate) &divide; (1 + inflation) &minus; 1. 1.07 &divide; 1.06 = 1.0094, so 0.94%. After 5 years: &#8377;1 lakh &times; 1.07<sup>5</sup> = &#8377;1,40,255. Divide by 1.06<sup>5</sup> = 1.338. You get about &#8377;1,04,800 of today's buying power. Tax on FD interest makes it smaller still.</p>
+  <p>The same idea works for your salary. An 8% hike when prices rose 6% is a real raise of only about 2%. A 5% hike is a real <b>cut</b>.</p>
+  <h3>The scorecard</h3>
+  <ul class="plain">
+    <li><b>Loses:</b> cash at home, and money in a low-interest savings account. It shrinks every year.</li>
+    <li><b>Loses:</b> people on a fixed income, like some pensions or rent that never changes.</li>
+    <li><b>Wins:</b> people with a fixed-rate loan. They pay back with weaker rupees.</li>
+    <li><b>Wins:</b> things that tend to rise with prices: a house, gold, shares of good companies (Day 11). Not always, and not every year.</li>
+  </ul>
+  <p class="note">Your grandfather's dabba lost two thirds. In a bank at 7%, the same &#8377;10,000 would be about &#8377;38,700 after 20 years. That buys about &#8377;12,000 of 2006 shopping. A little more than he started with. Not getting poorer is the first goal of saving.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Inflation of 6% means every price went up 6%."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. It is an average of a whole basket. In October 2026, onion was up 116% and potato was down 14%. The average came to about 6%.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Falling prices everywhere would be great for India."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Deflation makes people wait to buy, so shops and factories sell less and cut jobs. Loans also get heavier. That is why the RBI's lower limit is 2%.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Cash kept safely at home can never lose money."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The number on the note stays the same, but what it buys falls. At 6% inflation, &#8377;1 lakh at home loses about &#8377;5,700 of buying power in the first year.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (SHORT)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/abdq4p2HaJo" title="What is inflation? by the Bank of England" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=abdq4p2HaJo" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>What is inflation?</b><br><span style="color:#C3CAD1;font-size:.9rem">Bank of England, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 4. This is from the UK's central bank, which does the same job as the RBI. Their target is 2%, ours is 4%. Pause when they explain why they do not aim for zero, and say the deflation trap in your own words.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small checks with your own money</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Put your family's old chai or petrol price into the tool in Chapter 1. Is your family's number above or below 6%?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Look at last month's spending (UPI history helps). Split it into the five groups in Chapter 2 and find your own inflation.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Find the interest rate on your savings account and any FD. Subtract 6. Is your real return above or below zero?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Note today's price of 1 kg onion and 1 kg potato at your shop. Check again next month and compare.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Inflation is 6%. Roughly how many years until prices double?</summary><p>About 12 years. Rule of 72: 72 &divide; 6 = 12.</p></details>
+  <details><summary>2. Name the three engines that push prices up.</summary><p>Too much money chasing the same goods (demand-pull). Costs going up, like fuel or a bad harvest (cost-push). And expectations: people expect rises, so they ask for higher pay and charge higher prices (the wage-price spiral).</p></details>
+  <details><summary>3. Your FD pays 7% and inflation is 6%. What is your real return, and why does the RBI not aim for 0% inflation?</summary><p>About 1% a year. The RBI aims for 4% because falling prices (deflation) make people delay buying, which slows the economy and makes loans heavier.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 8, How money is created):</b></p>
+  <details><summary>4. A bank gives a &#8377;6 lakh car loan. Where does the money come from?</summary><p>The bank creates it. It writes a new &#8377;6 lakh deposit and a &#8377;6 lakh loan at the same time. No saver's balance goes down. When the loan is repaid, the money disappears.</p></details>
+  <details><summary>5. Out of every &#8377;100 in India, about how much is notes and coins?</summary><p>About &#8377;12. The rest is numbers in bank accounts.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 2, Brakes):</b></p>
+  <details><summary>6. You double your speed. What happens to your braking distance, and why?</summary><p>It becomes about 4 times longer. Braking distance grows with speed times speed, because movement energy does.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what inflation means, how India measures it, what pushes prices up, why the RBI wants about 4%, and what it does to your savings.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Inflation means..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Yesterday:</b> banks create money when they lend. If lending grows much faster than the things India makes, engine 1 starts. Your mango village was a tiny inflation machine.</li>
+    <li><b>Physics of daily life (Week 5):</b> the monsoon decides India's harvests. A weak or late monsoon is one of the biggest causes of food inflation here.</li>
+    <li><b>History:</b> Germany in 1923 and Zimbabwe in 2008 printed money until prices doubled every few days. People carried notes in bags to buy bread. This is called <b>hyperinflation</b>.</li>
+    <li><b>Tomorrow, interest rates and the RBI:</b> how does changing one number in Mumbai make your EMI, your FD and the onion price move?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">India's CPI basket (base 2024 = 100). Weight out of 100.</caption>
+        <thead><tr><th>Group</th><th>Weight</th><th>Oct 2026 change</th></tr></thead>
+        <tbody>
+          <tr><td>Food and beverages</td><td class="mono">36.75</td><td class="mono">+8.51%</td></tr>
+          <tr><td>Housing, water, electricity, gas</td><td class="mono">17.66</td><td class="mono">+2.90%</td></tr>
+          <tr><td>Transport</td><td class="mono">8.80</td><td class="mono">&nbsp;</td></tr>
+          <tr><td>Clothing and footwear</td><td class="mono">6.38</td><td class="mono">&nbsp;</td></tr>
+          <tr><td>Health</td><td class="mono">6.10</td><td class="mono">+2.05%</td></tr>
+          <tr><td>Personal care and other</td><td class="mono">5.04</td><td class="mono">+10.14%</td></tr>
+          <tr><td>Furnishings and household</td><td class="mono">4.47</td><td class="mono">&nbsp;</td></tr>
+          <tr><td>Phone and internet</td><td class="mono">3.61</td><td class="mono">&nbsp;</td></tr>
+          <tr><td>Restaurants and hotels</td><td class="mono">3.35</td><td class="mono">+10.06%</td></tr>
+          <tr><td>Education</td><td class="mono">3.33</td><td class="mono">&nbsp;</td></tr>
+          <tr><td>Paan, tobacco</td><td class="mono">2.99</td><td class="mono">&nbsp;</td></tr>
+          <tr><td>Recreation and sport</td><td class="mono">1.52</td><td class="mono">+2.52%</td></tr>
+          <tr><td><b>All items</b></td><td class="mono">100</td><td class="mono"><b>+6.09%</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>CPI (Consumer Price Index):</b> prices that shoppers pay. The RBI's target uses this one. Published by MoSPI around the 12th of each month.</li>
+      <li><b>WPI (Wholesale Price Index):</b> prices between businesses, like steel or diesel in bulk. Often moves first.</li>
+      <li><b>Headline inflation:</b> the full basket. <b>Core inflation:</b> the basket without food and fuel, which jump around a lot. It shows the slow, steady trend.</li>
+      <li><b>Disinflation:</b> prices still rise, but more slowly (6% to 4%). <b>Deflation:</b> prices actually fall (below 0%). Not the same thing.</li>
+      <li><b>RBI target:</b> 4% CPI inflation, allowed band 2% to 6%. Set under a 2016 law, kept for April 2026 to March 2031. Failure means the average stays outside the band for three quarters in a row. The RBI must then write to the government to explain.</li>
+      <li><b>Rule of 72:</b> 72 &divide; rate = years to double. 4% &rarr; 18 years. 6% &rarr; 12 years. 9% &rarr; 8 years.</li>
+      <li><b>Real return</b> = (1 + interest) &divide; (1 + inflation) &minus; 1. Quick version: interest minus inflation.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="008-how-money-is-created.html">&larr; Day 8: How money is created</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 10, Interest rates and RBI (tomorrow)</span>
+</nav>
+
+</main>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var NS = 'http://www.w3.org/2000/svg';
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function el(tag, attrs, txt) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Small yearly rises pile up. 1.06 &times; 1.06 &times; ... twenty times = <b>3.2</b>. So prices are about 3.2 times higher. &#8377;10,000 &divide; 3.2 = about <b>&#8377;3,100</b> of 2006 shopping. The notes did not change. The prices did. Chapter 1 lets you try it.';
+    });
+  });
+
+  // Chapter 1: shrinking note
+  var infl = document.getElementById('infl'), yrs = document.getElementById('yrs');
+  function updShrink() {
+    var r = +infl.value / 100, n = +yrs.value, f = Math.pow(1 + r, n);
+    document.getElementById('inflVal').textContent = infl.value;
+    document.getElementById('yrsVal').textContent = n;
+    document.getElementById('buys').textContent = fmt(100 / f);
+    var c = 10 * f;
+    document.getElementById('chai').textContent = c < 100 ? c.toFixed(1) : fmt(c);
+    document.getElementById('dbl').textContent = r > 0 ? Math.round(72 / (r * 100)) : 'never';
+    document.getElementById('noteG').style.transform = 'scale(' + Math.sqrt(1 / f).toFixed(3) + ')';
+  }
+  infl.addEventListener('input', updShrink); yrs.addEventListener('input', updShrink); updShrink();
+
+  // Chapter 1: family calculator
+  function updFam() {
+    var o = +document.getElementById('oldP').value, p = +document.getElementById('newP').value, y = +document.getElementById('gapY').value;
+    var out = document.getElementById('famOut');
+    if (!(o > 0 && p > 0 && y >= 1)) { out.className = 'status bad'; out.textContent = 'Type a price above zero, and at least 1 year.'; return; }
+    var rate = (Math.pow(p / o, 1 / y) - 1) * 100;
+    var times = p / o;
+    out.className = 'status ' + (rate > 6 ? 'bad' : 'ok');
+    out.textContent = 'The price became ' + (times < 10 ? times.toFixed(1) : fmt(times)) + ' times bigger. That is about ' + rate.toFixed(1) + '% a year. ' +
+      (rate > 6 ? 'Faster than India\'s usual 4 to 6%.' : (rate < 0 ? 'It got cheaper, like phones and TVs often do.' : 'Close to or below India\'s usual 4 to 6%.'));
+  }
+  ['oldP', 'newP', 'gapY'].forEach(function (id) { document.getElementById(id).addEventListener('input', updFam); });
+  updFam();
+
+  // Chapter 2: weights
+  var W = [
+    ['Food and drinks', 36.75, 'Rice, dal, milk, vegetables, oil, fruit, tea. The biggest part. When onions or tomatoes jump, the whole number feels it.'],
+    ['Rent, power, gas', 17.66, 'House rent, electricity, LPG, water. The second biggest part.'],
+    ['Transport', 8.80, 'Petrol, bus and train fares, buying and running a scooter or car.'],
+    ['Clothes, shoes', 6.38, 'Shirts, sarees, school uniforms, chappals, tailoring.'],
+    ['Health', 6.10, 'Medicines, doctor fees, tests.'],
+    ['Personal care, other', 5.04, 'Soap, shampoo, haircuts, jewellery, insurance.'],
+    ['Household items', 4.47, 'Furniture, fans, utensils, a maid\'s or cleaner\'s pay.'],
+    ['Phone, internet', 3.61, 'Mobile phones, recharges, broadband.'],
+    ['Eating out', 3.35, 'Restaurants, dhabas, hotel stays.'],
+    ['Education', 3.33, 'School and college fees, tuition, books.'],
+    ['Paan, tobacco', 2.99, 'Paan, beedi, cigarettes, alcohol.'],
+    ['Fun, sport', 1.52, 'Cinema, OTT, toys, sports gear, trips.']
+  ];
+  var wBars = document.getElementById('wBars'), wOut = document.getElementById('wOut'), wEls = [];
+  W.forEach(function (w, i) {
+    var y = 26 + i * 18.5;
+    var g = el('g', { 'class': 'pt', tabindex: '0', role: 'button', 'aria-label': w[0] + ', weight ' + w[1] });
+    g.appendChild(el('text', { x: 118, y: y + 11, 'text-anchor': 'end', 'class': 'plotlab' }, w[0]));
+    var r = el('rect', { x: 124, y: y, width: (w[1] * 5.6).toFixed(1), height: 14, rx: 3, fill: 'var(--water)' });
+    g.appendChild(r);
+    g.appendChild(el('text', { x: 128 + w[1] * 5.6, y: y + 11, 'class': 'plotlab' }, w[1].toFixed(1)));
+    g.appendChild(el('rect', { x: 0, y: y - 2, width: 360, height: 18, fill: 'transparent' }));
+    wBars.appendChild(g); wEls.push(r);
+    function show() {
+      wEls.forEach(function (x, j) { x.setAttribute('fill', j === i ? 'var(--accent)' : 'var(--water)'); });
+      wOut.innerHTML = '<b>' + w[0] + ': &#8377;' + w[1].toFixed(2) + ' of every &#8377;100</b><br>' + w[2];
+    }
+    g.addEventListener('click', show);
+    g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } });
+    if (i === 0) show();
+  });
+
+  // Chapter 2: inside the average
+  var V = [['Onion', 116.2], ['Garlic', 60.7], ['Food', 8.5], ['All items', 6.1], ['Health', 2.1], ['Potato', -14.2]];
+  var vBars = document.getElementById('vBars');
+  V.forEach(function (v, i) {
+    var y = 22 + i * 23, w = v[1] * 1.3;
+    vBars.appendChild(el('text', { x: v[1] >= 0 ? 132 : 132 + w - 4, y: y + 13, 'text-anchor': 'end', 'class': 'svlab' }, v[0]));
+    vBars.appendChild(el('rect', { x: v[1] >= 0 ? 140 : 140 + w, y: y, width: Math.max(2, Math.abs(w)).toFixed(1), height: 17, rx: 3,
+      fill: v[0] === 'All items' ? 'var(--accent)' : (v[1] < 0 ? 'var(--good)' : 'var(--warn)') }));
+    vBars.appendChild(el('text', { x: v[1] >= 0 ? 144 + w : 144, y: y + 13, 'text-anchor': 'start', 'class': 'plotlab' },
+      (v[1] > 0 ? '+' : '') + v[1] + '%'));
+  });
+
+  // Chapter 2: personal inflation
+  var SL = [['sF', 8.51], ['sH', 2.90], ['sT', 7.52], ['sE', 10.06], ['sO', 3.0]];
+  function updMine() {
+    var tot = 0, sum = 0;
+    SL.forEach(function (s) {
+      var v = +document.getElementById(s[0]).value;
+      document.getElementById(s[0] + 'v').textContent = v;
+      tot += v; sum += v * s[1];
+    });
+    var st = document.getElementById('myStatus');
+    if (tot === 0) { document.getElementById('myInf').textContent = '0.0'; st.className = 'status bad'; st.textContent = 'Move at least one slider above zero.'; return; }
+    var mine = sum / tot;
+    document.getElementById('myInf').textContent = mine.toFixed(1);
+    var food = +document.getElementById('sF').value / tot;
+    if (mine > 6.6) { st.className = 'status bad'; st.textContent = 'Higher than India\'s number. You spend a lot on the things that rose fastest this year' + (food > 0.45 ? ', mostly food.' : '.'); }
+    else if (mine < 5.5) { st.className = 'status ok'; st.textContent = 'Lower than India\'s number. Much of your money goes to things like rent that rose slowly this year.'; }
+    else { st.className = 'status ok'; st.textContent = 'Close to India\'s number. Your basket looks like an average family\'s.'; }
+  }
+  SL.forEach(function (s) { document.getElementById(s[0]).addEventListener('input', updMine); }); updMine();
+
+  // Chapter 3: engines step-through
+  var STEPS = [
+    { t: 'A normal day', d: 'The thali costs &#8377;100. Rice, dal, vegetables, gas, rent and the cook\'s pay are all inside that price.', w: '', p: 100, on: [] },
+    { t: 'Engine 1: too much money', d: 'Loans are easy and cheap. More people get salaries and bonuses. More people want lunch out. But the hotel has the same 40 seats and one cook. There is a queue. The owner raises the price, and people still come.', w: 'Same lunches, more rupees chasing them. You saw this with the mangoes yesterday.', p: 104, on: ['eng1'] },
+    { t: 'Engine 2: costs go up', d: 'A weak monsoon. Onions double. Diesel goes up, so every truck of vegetables costs more to bring. The LPG cylinder costs more. The owner is not greedy. His own costs went up, so he must pass them on.', w: 'Even with no extra money in the economy, prices can rise.', p: 109, on: ['eng1', 'eng2'] },
+    { t: 'Engine 3: expectations', d: 'Now everyone expects prices to keep rising. The owner raises prices early, "to be safe". The cook asks for a raise, because his own rent and food went up. The shops nearby do the same.', w: 'Expecting inflation helps cause it. This is why the RBI tries hard to look believable.', p: 113, on: ['eng1', 'eng2', 'eng3'] },
+    { t: 'The spiral', d: 'Higher prices lead to higher pay. Higher pay leads to higher prices. Round and round. Each turn is small, but it does not stop by itself. Someone has to slow the whole loop down.', w: 'That someone is the RBI. Its tool is the interest rate (Day 10).', p: 118, on: ['eng1', 'eng2', 'eng3', 'loop'] }
+  ];
+  var step = 0, stepbar = document.getElementById('stepbar'), cap = document.getElementById('cap');
+  for (var i = 0; i < STEPS.length; i++) stepbar.appendChild(document.createElement('i'));
+  function showStep() {
+    var s = STEPS[step];
+    var html = '<span class="small">Step ' + (step + 1) + ' of ' + STEPS.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    cap.innerHTML = html;
+    ['eng1', 'eng2', 'eng3', 'loop'].forEach(function (id) { document.getElementById(id).classList.toggle('off', s.on.indexOf(id) < 0); });
+    document.getElementById('thaliP').textContent = '₹' + s.p;
+    stepbar.querySelectorAll('i').forEach(function (b, idx) { b.classList.toggle('on', idx <= step); });
+    document.getElementById('prevBtn').disabled = step <= 0;
+    document.getElementById('nextBtn').disabled = step >= STEPS.length - 1;
+  }
+  document.getElementById('nextBtn').addEventListener('click', function () { if (step < STEPS.length - 1) { step++; showStep(); } });
+  document.getElementById('prevBtn').addEventListener('click', function () { if (step > 0) { step--; showStep(); } });
+  if (location.hash === '#full') step = STEPS.length - 1;
+  showStep();
+
+  // Chapter 4: band
+  var BAND = {
+    t: ['Target: 4%', 'The middle point the RBI aims for. Prices double about every 18 years. Slow enough that you hardly notice. Fast enough to stay far from deflation.', 'Without it: nobody would know what "normal" is. Shops and workers would guess, and guesses push prices around.'],
+    u: ['Upper limit: 6%', 'If inflation stays above 6% on average for three quarters in a row, the RBI has failed its target. It must write to the government and say why, and how it will fix it.', 'Without it: the RBI could let prices run hot for years, and savers would quietly lose.'],
+    l: ['Lower limit: 2%', 'Below 2% is also a failure. Prices rising too slowly can slide into falling prices.', 'Without it: the RBI might squeeze too hard and push India toward the deflation trap.'],
+    m: ['The team: the MPC', 'The Monetary Policy Committee has 6 members. 3 from the RBI, including the Governor, and 3 outside experts. They meet about every two months and vote on the key interest rate.', 'Without it: one person would decide alone. A team with outside members is harder to pressure.']
+  };
+  var bBtns = document.querySelectorAll('#bandBtns button'), bOut = document.getElementById('bandOut');
+  function showBand(k) {
+    bBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-k') === k ? 'true' : 'false'); });
+    bOut.innerHTML = '<b>' + BAND[k][0] + '</b><br>' + BAND[k][1] + '<br><span class="hot">' + BAND[k][2] + '</span>';
+  }
+  bBtns.forEach(function (b) { b.addEventListener('click', function () { showBand(b.getAttribute('data-k')); }); });
+  showBand('t');
+
+  // Chapter 4: 2026 chart
+  var CPI = [['Jan', 2.74], ['Feb', 3.21], ['Mar', 3.40], ['Apr', 3.48], ['May', 3.93], ['Jun', 4.38], ['Jul', 4.45], ['Aug', 4.83], ['Sep', 5.54], ['Oct', 6.09]];
+  function cx(i) { return 56 + i * 31.5; }
+  function cy(v) { return 170 - (v - 2) * 30; }
+  document.getElementById('cLine').setAttribute('points', CPI.map(function (c, i) { return cx(i) + ',' + cy(c[1]).toFixed(1); }).join(' '));
+  var cPts = document.getElementById('cPts'), cMonths = document.getElementById('cMonths'), cOut = document.getElementById('cOut'), pts = [];
+  CPI.forEach(function (c, i) {
+    cMonths.appendChild(el('text', { x: cx(i), y: 192, 'text-anchor': 'middle', 'class': 'plotlab' }, c[0]));
+    var g = el('g', { 'class': 'pt' + (c[1] > 6 ? ' hi' : ''), tabindex: '0', role: 'button', 'aria-label': c[0] + ' 2026: ' + c[1] + ' percent' });
+    g.appendChild(el('circle', { cx: cx(i), cy: cy(c[1]).toFixed(1), r: 13, 'class': 'hit' }));
+    g.appendChild(el('circle', { cx: cx(i), cy: cy(c[1]).toFixed(1), r: 6 }));
+    cPts.appendChild(g); pts.push(g);
+    function show() {
+      pts.forEach(function (p, j) { p.classList.toggle('on', j === i); });
+      var note = c[1] > 6 ? 'Above the 6% upper limit. Food was up almost 9%, led by onion and garlic.' :
+        (c[1] < 4 ? 'Below the 4% target, but inside the band. Comfortable.' : 'Above the 4% target, but still inside the band. Rising every month.');
+      cOut.innerHTML = '<b>' + c[0] + ' 2026: ' + c[1].toFixed(2) + '%</b><br>' + note;
+    }
+    g.addEventListener('click', show);
+    g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } });
+    if (i === CPI.length - 1) show();
+  });
+
+  // Chapter 5: real return
+  var fd = document.getElementById('fd'), pi = document.getElementById('pi'), fy = document.getElementById('fy');
+  function updFD() {
+    var i = +fd.value / 100, p = +pi.value / 100, n = +fy.value;
+    document.getElementById('fdVal').textContent = fd.value;
+    document.getElementById('piVal').textContent = pi.value;
+    document.getElementById('fyVal').textContent = n;
+    var nom = 100000 * Math.pow(1 + i, n), real = nom / Math.pow(1 + p, n), rr = ((1 + i) / (1 + p) - 1) * 100;
+    document.getElementById('fN').textContent = fmt(nom);
+    document.getElementById('fR').textContent = fmt(Math.round(real / 100) * 100);
+    document.getElementById('fRr').textContent = rr.toFixed(1);
+    var max = Math.max(nom, real, 100000) * 1.05, sc = 340 / max;
+    document.getElementById('fNom').setAttribute('width', (nom * sc).toFixed(1));
+    document.getElementById('fReal').setAttribute('width', (real * sc).toFixed(1));
+    var sx = 10 + 100000 * sc;
+    var ln = document.getElementById('fStart'); ln.setAttribute('x1', sx.toFixed(1)); ln.setAttribute('x2', sx.toFixed(1));
+    var lt = document.getElementById('fStartT'); lt.setAttribute('x', Math.min(310, Math.max(50, sx)).toFixed(1));
+    var st = document.getElementById('fStatus');
+    if (rr < -0.05) { st.className = 'status bad'; st.textContent = 'You are getting poorer. More rupees, but they buy less than your first ₹1 lakh did.'; }
+    else if (rr < 0.5) { st.className = 'status ok'; st.textContent = 'You are only just keeping up. Your money is safe from inflation, but not growing.'; }
+    else { st.className = 'status ok'; st.textContent = 'Real growth. Your money beats inflation by about ' + rr.toFixed(1) + '% a year.'; }
+  }
+  [fd, pi, fy].forEach(function (x) { x.addEventListener('input', updFD); }); updFD();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl9-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl9-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl9-explain') || '';
+  box.addEventListener('input', function () { store.set('dl9-explain', box.value); });
+})();
+</script>
+</body>
+</html>
