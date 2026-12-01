@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 10: Interest rates and RBI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* Step-through stage (same pattern as the 3D builder) */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; padding: 10px 6px; }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+/* Day 10 extras */
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.svbig { font-family: var(--font-display); font-size: 17px; font-weight: 800; fill: var(--ink); }
+.hot { color: var(--warn); font-weight: 700; }
+.grow { transition: width .6s ease, x .6s ease; }
+.pt { cursor: pointer; }
+.pt circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.pt.on circle { stroke: var(--ink); stroke-width: 3; }
+.pt circle.hit, .pt.on circle.hit { fill: transparent; stroke: none; }
+.flow { stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.part { transition: opacity .45s; }
+.part.off { opacity: 0; }
+.part.dim { opacity: .25; }
+.part.off .flow, .part.dim .flow { animation: none; }
+.box { cursor: pointer; }
+.box rect { fill: var(--bg); stroke: var(--line); stroke-width: 2; transition: fill .3s, stroke .3s; }
+.box.lit rect { fill: var(--accent-soft); stroke: var(--accent); }
+.box.sel rect { stroke: var(--ink); stroke-width: 3; }
+.box .arr { font-family: var(--font-display); font-size: 16px; font-weight: 800; opacity: 0; transition: opacity .3s; }
+.box.lit .arr { opacity: 1; }
+.link { stroke: var(--line); stroke-width: 3; fill: none; transition: stroke .3s; }
+.link.lit { stroke: var(--accent); stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+#needle { transform-origin: 180px 130px; transition: transform .6s ease; }
+.band { display: grid; gap: 8px; }
+.band button { text-align: left; }
+@media (prefers-reduced-motion: reduce) {
+  .grow, .part, .box rect, .box .arr, .link, #needle { transition: none; }
+  .flow, .link.lit { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 10 of 365</span>
+    <span class="chip">Week 2: Money</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How can one number in Mumbai change your EMI?</h1>
+  <p class="lead">Today you will see what interest really is, follow one RBI decision all the way to your shopping bag, and make your own guess for this Friday's RBI meeting.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Your friend takes a &#8377;30 lakh home loan for 20 years at 8%. His EMI is about &#8377;25,100 a month.</p>
+  <p class="say">Then, in Mumbai, the RBI raises one rate by just 0.25%. His bank passes it on. His loan is now 8.25%.</p>
+  <p class="say"><b>Over the 20 years, how much more will he pay?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">About &#8377;500 in total. 0.25% is tiny.</button>
+    <button type="button" data-a="1">About &#8377;1.1 lakh. Or even &#8377;3 lakh.</button>
+    <button type="button" data-a="0">About &#8377;10 lakh.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Interest is rent for money</h2>
+  <p>You rent a room. You pay rent each month. Then you give the room back.</p>
+  <p>A loan is the same. You "rent" the bank's money. You give it back slowly. The rent is called <b>interest</b>. The yearly rent, as a share of the loan, is the <b>interest rate</b>.</p>
+  <p>Why should anyone charge rent for money? Three reasons:</p>
+  <ul class="plain">
+    <li><b>Waiting.</b> The lender cannot use the money until you pay it back.</li>
+    <li><b>Risk.</b> You might not pay it back at all.</li>
+    <li><b>Inflation.</b> Yesterday you saw the rupee shrink every year. The lender wants back more rupees, so they can still buy the same things.</li>
+  </ul>
+  <p class="hot">Without interest: nobody would lend their savings. No home loans, no car loans, no new factories.</p>
+  <p>Now play with a loan. Watch the orange part. That is the rent you pay on top.</p>
+  <label for="lAmt" class="ctrl"><span><b>Loan:</b> &#8377;<span id="lAmtV" class="mono">30</span> lakh</span><input id="lAmt" type="range" min="2" max="100" step="1" value="30"></label>
+  <label for="lRate" class="ctrl"><span><b>Interest rate:</b> <span id="lRateV" class="mono">8.00</span>% a year</span><input id="lRate" type="range" min="5" max="14" step="0.25" value="8"></label>
+  <label for="lYrs" class="ctrl"><span><b>Years:</b> <span id="lYrsV" class="mono">20</span></span><input id="lYrs" type="range" min="1" max="30" step="1" value="20"></label>
+  <div class="fig">
+    <svg viewBox="0 0 360 96" role="img" aria-labelledby="lTitle">
+      <title id="lTitle">One bar split into the loan you took (blue) and the total interest you pay on top (orange).</title>
+      <text x="10" y="18" class="plotlab">Everything you pay back</text>
+      <rect x="10" y="26" width="340" height="34" rx="6" fill="var(--bg)"/>
+      <rect id="lP" class="grow" x="10" y="26" width="170" height="34" fill="var(--water)"/>
+      <rect id="lI" class="grow" x="180" y="26" width="170" height="34" fill="var(--accent)"/>
+      <text id="lPt" x="16" y="80" class="plotlab">loan</text>
+      <text id="lIt" x="344" y="80" text-anchor="end" class="plotlab">interest</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">EMI each month</div><div class="big">&#8377;<span id="lEmi">25,093</span></div></div>
+    <div class="tile"><div class="small">Total interest</div><div class="big">&#8377;<span id="lInt">30.2</span> L</div></div>
+    <div class="tile"><div class="small">Interest in your 1st EMI</div><div class="big"><span id="lFirst">80</span>%</div></div>
+  </div>
+  <p id="lStatus" class="status ok"></p>
+  <p class="small">The EMI formula: EMI = P &times; r &times; (1 + r)<sup>n</sup> &divide; ((1 + r)<sup>n</sup> &minus; 1). P is the loan, r is the yearly rate &divide; 12, n is the number of months. For &#8377;30 lakh at 8% for 240 months: r = 0.00667. You get about &#8377;25,093.</p>
+  <details>
+    <summary>Quick check: why is your first EMI mostly interest?</summary>
+    <p>Interest is charged on what you still owe. At the start you owe all &#8377;30 lakh. One month's rent on that is 30,00,000 &times; 0.00667 = &#8377;20,000. So &#8377;20,000 of your &#8377;25,093 is rent. Only about &#8377;5,000 cuts the loan. Later, as the loan shrinks, more of each EMI cuts the loan.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>The banks' bank</h2>
+  <p>Day 8 showed that banks create money when they lend. So who controls the price of that money? The <b>Reserve Bank of India</b>, in Mumbai. You cannot open an account there. Its customers are banks and the government.</p>
+  <p>Press <b>Next</b> to build the RBI's control system, one piece at a time.</p>
+  <div class="stage" id="rbiStage">
+    <svg viewBox="0 0 360 250" role="img" aria-labelledby="rTitle">
+      <title id="rTitle">The RBI at the top, a bank in the middle, and you at the bottom. Arrows show overnight loans, parked cash, and a rate corridor from 5.25 to 5.75 percent.</title>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker></defs>
+      <g class="part" id="p1">
+        <rect x="120" y="110" width="120" height="44" rx="10" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>
+        <text x="180" y="137" text-anchor="middle" class="svlab">YOUR BANK</text>
+        <rect x="120" y="200" width="120" height="40" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="180" y="225" text-anchor="middle" class="svlab">YOU</text>
+        <path class="flow" d="M165,196 L165,158" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <path class="flow" d="M195,158 L195,196" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="158" y="182" text-anchor="end" class="plotlab">deposits</text>
+        <text x="202" y="182" class="plotlab">loans</text>
+      </g>
+      <g class="part off" id="p2">
+        <rect x="110" y="10" width="140" height="50" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="31" text-anchor="middle" class="svlab">RBI, MUMBAI</text>
+        <text x="180" y="49" text-anchor="middle" class="plotlab">banks keep 4.5% here (CRR)</text>
+      </g>
+      <g class="part off" id="p3">
+        <path class="flow" d="M150,62 L150,106" fill="none" stroke="var(--accent)" stroke-width="3" marker-end="url(#ah)"/>
+        <text x="144" y="82" text-anchor="end" class="svlab">REPO 5.50%</text>
+        <text x="144" y="96" text-anchor="end" class="plotlab">overnight loan</text>
+      </g>
+      <g class="part off" id="p4">
+        <path class="flow" d="M210,106 L210,62" fill="none" stroke="var(--water)" stroke-width="3" marker-end="url(#ah)"/>
+        <text x="216" y="82" class="svlab">SDF 5.25%</text>
+        <text x="216" y="96" class="plotlab">park cash</text>
+      </g>
+      <g class="part off" id="p5">
+        <path class="flow" d="M100,40 C40,40 40,130 112,132" fill="none" stroke="var(--warn)" stroke-width="3" marker-end="url(#ah)"/>
+        <text x="8" y="160" class="svlab">MSF 5.75%</text>
+        <text x="8" y="174" class="plotlab">emergency</text>
+      </g>
+      <g class="part off" id="p6">
+        <rect x="290" y="20" width="62" height="200" rx="8" fill="var(--bg)" stroke="var(--line)"/>
+        <rect x="290" y="70" width="62" height="100" fill="var(--good)" opacity=".18"/>
+        <line x1="290" y1="70" x2="352" y2="70" stroke="var(--warn)" stroke-width="2"/>
+        <line x1="290" y1="170" x2="352" y2="170" stroke="var(--water)" stroke-width="2"/>
+        <line x1="290" y1="120" x2="352" y2="120" stroke="var(--accent)" stroke-width="3"/>
+        <text x="321" y="36" text-anchor="middle" class="plotlab">ceiling</text>
+        <text x="321" y="62" text-anchor="middle" class="svlab">5.75</text>
+        <text x="348" y="114" text-anchor="end" class="svlab">5.50</text>
+        <text x="321" y="186" text-anchor="middle" class="svlab">5.25</text>
+        <text x="321" y="212" text-anchor="middle" class="plotlab">floor</text>
+        <circle id="mkt" cx="302" cy="126" r="6" fill="var(--ink)"/>
+        <text x="321" y="236" text-anchor="middle" class="plotlab">market rate</text>
+      </g>
+    </svg>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next piece</button>
+  </div>
+  <p class="note"><b>Remember this picture:</b> the RBI sets the price of the shortest loan in India, for one night. Every other rate, for months and years, is built on top of it. Like a building on its foundation.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>From Mumbai to your onion</h2>
+  <p>So the RBI changes the overnight rate. How can that change the price of a thali in Pune? It travels, step by step. Press a button and watch it move. Then tap any box to read it.</p>
+  <div class="row" id="dirBtns">
+    <button type="button" data-d="up" aria-pressed="true">RBI raises the rate</button>
+    <button type="button" data-d="down">RBI cuts the rate</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 300" role="img" aria-labelledby="chTitle" id="chain">
+      <title id="chTitle">A chain of six boxes: repo rate, bank costs, loan and FD rates, spending, shop prices, inflation. A side box shows the rupee.</title>
+      <path class="link" id="k1" d="M115,40 L150,40"/>
+      <path class="link" id="k2" d="M290,62 L290,100"/>
+      <path class="link" id="k3" d="M210,122 L150,122"/>
+      <path class="link" id="k4" d="M70,144 L70,182"/>
+      <path class="link" id="k5" d="M140,204 L200,204"/>
+      <path class="link" id="k6" d="M290,226 L290,252"/>
+      <path class="link" id="k7" d="M70,62 L70,100" style="display:none"/>
+      <g class="box" data-b="0" tabindex="0" role="button"><rect x="10" y="18" width="105" height="44" rx="10"/><text x="62" y="45" text-anchor="middle" class="svlab">1. REPO</text><text class="arr" x="102" y="34" text-anchor="middle" fill="var(--warn)">&#8593;</text></g>
+      <g class="box" data-b="1" tabindex="0" role="button"><rect x="150" y="18" width="200" height="44" rx="10"/><text x="250" y="45" text-anchor="middle" class="svlab">2. BANKS' COST OF MONEY</text><text class="arr" x="340" y="34" text-anchor="middle" fill="var(--warn)">&#8593;</text></g>
+      <g class="box" data-b="2" tabindex="0" role="button"><rect x="210" y="100" width="140" height="44" rx="10"/><text x="280" y="127" text-anchor="middle" class="svlab">3. LOAN + FD RATES</text><text class="arr" x="340" y="116" text-anchor="middle" fill="var(--warn)">&#8593;</text></g>
+      <g class="box" data-b="3" tabindex="0" role="button"><rect x="10" y="100" width="140" height="44" rx="10"/><text x="80" y="120" text-anchor="middle" class="svlab">4. PEOPLE BORROW</text><text x="80" y="135" text-anchor="middle" class="svlab">AND SPEND</text><text class="arr" x="140" y="116" text-anchor="middle" fill="var(--good)">&#8595;</text></g>
+      <g class="box" data-b="4" tabindex="0" role="button"><rect x="10" y="182" width="130" height="44" rx="10"/><text x="75" y="209" text-anchor="middle" class="svlab">5. SHOP PRICES</text><text class="arr" x="130" y="198" text-anchor="middle" fill="var(--good)">&#8595;</text></g>
+      <g class="box" data-b="5" tabindex="0" role="button"><rect x="200" y="182" width="150" height="44" rx="10"/><text x="275" y="209" text-anchor="middle" class="svlab">6. INFLATION</text><text class="arr" x="340" y="198" text-anchor="middle" fill="var(--good)">&#8595;</text></g>
+      <g class="box" data-b="6" tabindex="0" role="button"><rect x="200" y="252" width="150" height="40" rx="10"/><text x="275" y="277" text-anchor="middle" class="svlab">BONUS: THE RUPEE</text><text class="arr" x="340" y="266" text-anchor="middle" fill="var(--warn)">&#8593;</text></g>
+      <text id="lagT" x="10" y="284" class="plotlab">whole trip: about 1 to 1.5 years</text>
+    </svg>
+  </div>
+  <div class="explain" id="chOut" aria-live="polite"></div>
+  <p>Notice the delay. The RBI acts today, but prices react a year later. It is like braking a loaded truck on a ghat road (Day 2). You must brake early, and gently. If you wait until the bend, it is too late.</p>
+  <p class="small">The official name for this trip is <b>transmission</b>.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Brake or accelerator?</h2>
+  <p>A repo of 5.5% sounds high. Is the RBI pressing the brake hard? Not really. You must compare it with inflation.</p>
+  <p>Think of it like this. If money costs 5.5% to borrow, but prices rise 6.1% a year, borrowing is almost free. You pay back with weaker rupees. So the useful number is the <b>real rate</b> = repo &minus; inflation.</p>
+  <p>Move the sliders. You are the RBI now.</p>
+  <label for="rRepo" class="ctrl"><span><b>Repo rate:</b> <span id="rRepoV" class="mono">5.50</span>%</span><input id="rRepo" type="range" min="3" max="9" step="0.25" value="5.5"></label>
+  <label for="rInf" class="ctrl"><span><b>Inflation:</b> <span id="rInfV" class="mono">6.1</span>%</span><input id="rInf" type="range" min="1" max="10" step="0.1" value="6.1"></label>
+  <div class="fig">
+    <svg viewBox="0 -24 360 204" role="img" aria-labelledby="gTitle">
+      <title id="gTitle">A dial from Accelerator on the left, through Neutral, to Brake on the right. The needle shows the real rate.</title>
+      <path d="M50,130 A130,130 0 0 1 116,17" fill="none" stroke="var(--warn)" stroke-width="16" opacity=".55"/>
+      <path d="M118,16 A130,130 0 0 1 242,16" fill="none" stroke="var(--good)" stroke-width="16" opacity=".55"/>
+      <path d="M244,17 A130,130 0 0 1 310,130" fill="none" stroke="var(--water)" stroke-width="16" opacity=".55"/>
+      <text x="40" y="150" class="svlab">ACCELERATOR</text>
+      <text x="180" y="-10" text-anchor="middle" class="svlab">NEUTRAL</text>
+      <text x="320" y="150" text-anchor="end" class="svlab">BRAKE</text>
+      <g id="needle"><line x1="180" y1="130" x2="180" y2="30" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></g>
+      <circle cx="180" cy="130" r="8" fill="var(--ink)"/>
+      <text id="gVal" x="180" y="168" text-anchor="middle" class="svbig">-0.6%</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Home loan (about)</div><div class="big"><span id="rHome">7.75</span>%</div></div>
+    <div class="tile"><div class="small">EMI on &#8377;30 L, 20 yrs</div><div class="big">&#8377;<span id="rEmi">24,628</span></div></div>
+    <div class="tile"><div class="small">FD rate (about)</div><div class="big"><span id="rFd">6.50</span>%</div></div>
+    <div class="tile"><div class="small">FD after inflation</div><div class="big"><span id="rFdR">0.4</span>%</div></div>
+  </div>
+  <p id="rStatus" class="status ok"></p>
+  <p class="small">Rough model: home loan &asymp; repo + 2.25%, FD &asymp; repo + 1%. Real banks differ. Real FD = (1 + FD) &divide; (1 + inflation) &minus; 1. Many economists think India's "neutral" real rate is about 1% to 1.5%. Above that, the RBI is braking. Below zero, it is pressing the accelerator.</p>
+  <h3>The RBI's foot, since 2020</h3>
+  <p>Tap a dot to see what was happening.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="tTitle">
+      <title id="tTitle">India's repo rate from 2020 to 2026: 5.15 percent, cut to 4 percent in 2020, raised to 6.5 percent by 2023, cut to 5.25 percent in 2025, raised to 5.5 percent in October 2026.</title>
+      <g id="tGrid"></g>
+      <polyline id="tLine" fill="none" stroke="var(--accent)" stroke-width="3"/>
+      <g id="tPts"></g>
+    </svg>
+  </div>
+  <div class="explain" id="tOut" aria-live="polite"></div>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Your call: what happens this Friday?</h2>
+  <p>The RBI's rate team, the <b>MPC</b> (6 members, Day 9), is meeting right now: 2 to 4 December 2026. The Governor will announce the decision on <b>Friday, 4 December</b>.</p>
+  <p>Look at the evidence, like a judge. Then make your own call.</p>
+  <ul class="plain">
+    <li><b>Inflation is too high.</b> 6.09% in October. Above the 6% upper limit. Food was up almost 9%.</li>
+    <li><b>Oil is expensive.</b> India's crude oil cost about $116 a barrel in September, up from $82 in July, after tension in West Asia.</li>
+    <li><b>The monsoon was weak.</b> 13% below normal. That can keep food prices high.</li>
+    <li><b>People expect more rises.</b> In an RBI survey, households expected about 10% inflation. Remember engine 3 from yesterday.</li>
+    <li><b>The economy is strong.</b> GDP grew 7.9% in July to September. So a small brake will not hurt much.</li>
+    <li><b>The last move:</b> on 7 October the RBI raised the repo from 5.25% to 5.50%. All 6 members voted yes. It said cuts are "off the table".</li>
+  </ul>
+  <p><b>Your prediction for Friday:</b></p>
+  <div class="band" id="predBtns">
+    <button type="button" data-p="cut">Cut to 5.25%</button>
+    <button type="button" data-p="hold">No change: stay at 5.50%</button>
+    <button type="button" data-p="25">Raise by 0.25% to 5.75%</button>
+    <button type="button" data-p="50">Raise by 0.50% to 6.00%</button>
+  </div>
+  <div class="reveal" id="predOut" hidden></div>
+  <p class="small">Sources: RBI policy of 7 October 2026 and its minutes; Business Standard poll of 10 economists, 30 November 2026; MoSPI and NSO data. Your pick is saved in this browser, so you can check it on Friday.</p>
+  <h3>Why not just raise it a lot, and finish inflation fast?</h3>
+  <p>Because the brake hurts too. Very high rates mean fewer homes and cars sold, fewer new factories, and fewer jobs. Too low, and prices run away. The RBI's job is to find the middle. Like driving down a ghat: not too fast, not stalling.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"The RBI raised rates, so every loan's EMI goes up next month."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Fixed-rate loans do not change. Floating loans linked to the repo change at their next reset, often after up to 3 months. And many banks make the loan longer instead of raising the EMI. You can ask to raise the EMI instead, which saves a lot of interest.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"The RBI gives loans to people and companies."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The RBI lends only to banks and the government. It changes your loan rate indirectly, by changing the banks' cost of money.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Higher interest rates are always bad news."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Borrowers pay more. But savers earn more on FDs, and slower inflation protects everyone's salary and savings. It depends which side you are on.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (SHORT)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/L-mT7o-0PkY" title="Why do interest rates matter to me? by the Bank of England" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=L-mT7o-0PkY" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Why do interest rates matter to me?</b><br><span style="color:#C3CAD1;font-size:.9rem">Bank of England, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 3. The UK's "Bank Rate" does the same job as our repo rate. Pause when they explain why spending slows, and point to that box in the chain.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small checks with your own money</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Make your prediction in Chapter 5. On Friday 4 December, check the news. Were you right?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>If you or your family have a loan, find out: fixed or floating? If floating, what is it linked to (repo, MCLR)? It is in the loan letter or the bank app.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Check today's 1-year FD rate at two banks. Write them down. Look again in a month. Did they move after Friday?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Put a real loan into the Chapter 1 tool. How much of the total is interest?</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. What is the repo rate, in one sentence?</summary><p>The rate at which the RBI lends to banks for one night, with government bonds kept as a guarantee. Now 5.50%.</p></details>
+  <details><summary>2. Name the steps from "RBI raises repo" to "inflation falls".</summary><p>Banks' cost of money rises. Loan and FD rates rise. People and companies borrow and spend less, and save more. Shops cannot raise prices as easily. Inflation slows, after about a year or more.</p></details>
+  <details><summary>3. Repo is 5.5% and inflation is 6.1%. Is the RBI braking hard?</summary><p>No. The real rate is 5.5 &minus; 6.1 = about &minus;0.6%. Below zero means money is still cheap. That is why economists expect more hikes.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 9, Inflation):</b></p>
+  <details><summary>4. Inflation is 6%. About how long until prices double?</summary><p>About 12 years. Rule of 72: 72 &divide; 6 = 12.</p></details>
+  <details><summary>5. Your FD pays 7% and inflation is 6%. What is your real return?</summary><p>About 1% a year. 1.07 &divide; 1.06 &minus; 1 = 0.94%.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 3, Suspension and steering):</b></p>
+  <details><summary>6. Which part holds up the car, and which part stops the bouncing?</summary><p>The spring holds the weight. The shock absorber (damper) stops the bouncing by pushing oil through small holes. Like the RBI: a good system calms swings, it does not stop all movement.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what interest is, what the repo rate is, how a hike reaches prices, why it takes time, and what you expect on Friday.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Interest is..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 8:</b> banks create money when they lend. The repo rate is the RBI's handle on how much they want to lend.</li>
+    <li><b>Day 9:</b> the RBI's target is 4% inflation. The repo rate is the main tool it uses to hit it.</li>
+    <li><b>Day 2, Brakes:</b> braking has a delay, and you brake early on a ghat. Rates work the same way, with a delay of about a year.</li>
+    <li><b>Tomorrow, the stock market:</b> why do share prices often fall when the RBI raises rates? Because an FD at 7% suddenly looks better than a risky share.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">RBI rates as of 1 December 2026 (set on 7 October 2026)</caption>
+        <thead><tr><th>Name</th><th>Rate</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td>Repo rate</td><td class="mono">5.50%</td><td>RBI lends to banks overnight, against bonds. The key rate.</td></tr>
+          <tr><td>SDF (floor)</td><td class="mono">5.25%</td><td>Banks park spare cash with the RBI.</td></tr>
+          <tr><td>MSF / Bank Rate (ceiling)</td><td class="mono">5.75%</td><td>Emergency overnight borrowing.</td></tr>
+          <tr><td>CRR</td><td class="mono">4.50%</td><td>Share of deposits banks must keep as cash at the RBI. Earns nothing.</td></tr>
+          <tr><td>SLR</td><td class="mono">18.00%</td><td>Share of deposits banks must keep in safe assets like government bonds.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Basis point (bps):</b> one hundredth of 1%. 0.25% = 25 bps.</li>
+      <li><b>Repo:</b> short for "repurchase". The bank sells bonds to the RBI and promises to buy them back. Like pawning gold for a short loan.</li>
+      <li><b>EBLR:</b> External Benchmark Lending Rate. Since October 2019, most new floating home loans are linked to an outside rate, usually the repo. So they move with it. <b>MCLR:</b> the older system, based on the bank's own costs. Moves slower.</li>
+      <li><b>Stance:</b> the RBI's hint about what comes next. "Neutral" = could go either way. Since October 2026: "calibrated tightening" = only hikes or pauses for now.</li>
+      <li><b>Hawkish:</b> worried about inflation, likes higher rates. <b>Dovish:</b> worried about growth, likes lower rates.</li>
+      <li><b>MPC:</b> 6 members, 3 from the RBI and 3 outside experts. Meets 6 times a year. The Governor has a casting vote in a tie.</li>
+      <li><b>Repo since 2020:</b> 4.0% (May 2020, Covid) &rarr; 6.5% (Feb 2023) &rarr; 5.25% (Dec 2025, after 1.25% of cuts in 2025) &rarr; 5.5% (Oct 2026).</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="009-inflation.html">&larr; Day 9: Inflation</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 11, Stock market basics (tomorrow)</span>
+</nav>
+
+</main>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var NS = 'http://www.w3.org/2000/svg';
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function el(tag, attrs, txt) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function emi(P, annual, months) {
+    var r = annual / 1200;
+    if (r === 0) return P / months;
+    var f = Math.pow(1 + r, months);
+    return P * r * f / (f - 1);
+  }
+  function onKey(g, fn) { g.addEventListener('click', fn); g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      var e1 = emi(3000000, 8, 240), e2 = emi(3000000, 8.25, 240);
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'His EMI goes from &#8377;' + fmt(e1) + ' to &#8377;' + fmt(e2) + '. That is only &#8377;' + fmt(e2 - e1) + ' a month. But it repeats 240 times: about <b>&#8377;1.1 lakh</b> more. ' +
+        'Many banks do not raise the EMI. They make the loan longer instead. Then he pays about 12 extra EMIs: almost <b>&#8377;3 lakh</b> more. Small rates, big money, because of time.';
+    });
+  });
+
+  // Chapter 1: loan
+  var lAmt = document.getElementById('lAmt'), lRate = document.getElementById('lRate'), lYrs = document.getElementById('lYrs');
+  function updLoan() {
+    var P = +lAmt.value * 100000, a = +lRate.value, n = +lYrs.value * 12;
+    var e = emi(P, a, n), tot = e * n, intr = tot - P;
+    document.getElementById('lAmtV').textContent = lAmt.value;
+    document.getElementById('lRateV').textContent = a.toFixed(2);
+    document.getElementById('lYrsV').textContent = lYrs.value;
+    document.getElementById('lEmi').textContent = fmt(e);
+    document.getElementById('lInt').textContent = (intr / 100000).toFixed(1);
+    document.getElementById('lFirst').textContent = Math.round(P * a / 1200 / e * 100);
+    var wp = 340 * P / tot;
+    var p = document.getElementById('lP'), i = document.getElementById('lI');
+    p.setAttribute('width', wp.toFixed(1)); i.setAttribute('x', (10 + wp).toFixed(1)); i.setAttribute('width', (340 - wp).toFixed(1));
+    document.getElementById('lPt').textContent = 'loan ₹' + lAmt.value + ' L';
+    document.getElementById('lIt').textContent = 'interest ₹' + (intr / 100000).toFixed(1) + ' L';
+    var st = document.getElementById('lStatus'), ratio = tot / P;
+    if (intr >= P) { st.className = 'status bad'; st.textContent = 'You pay back ' + ratio.toFixed(1) + ' times what you borrowed. The interest is bigger than the loan itself.'; }
+    else { st.className = 'status ok'; st.textContent = 'You pay back ' + ratio.toFixed(2) + ' times what you borrowed. Shorter loans or lower rates keep the orange part small.'; }
+  }
+  [lAmt, lRate, lYrs].forEach(function (x) { x.addEventListener('input', updLoan); }); updLoan();
+
+  // Chapter 2: RBI step-through
+  var STEPS = [
+    { t: 'You and your bank', d: 'You keep deposits in a bank. The bank gives loans. Every day, money flows in and out. At the end of some days, a bank is short of cash. On other days, it has extra.', w: '', on: ['p1'], dim: [] },
+    { t: 'The RBI: the banks\' bank', d: 'Every bank must keep 4.5% of its deposits as cash in its account at the RBI. This is the CRR. Banks also settle payments with each other through the RBI.', w: 'Without it: there would be no safe place for banks to settle up, and no one to lend to them in a crunch.', on: ['p1', 'p2'], dim: [] },
+    { t: 'Repo: the overnight loan', d: 'A bank short of cash borrows from the RBI for one night. It hands over government bonds as a guarantee and buys them back the next day. Like pawning gold for a short loan. The price is the repo rate: now 5.50% a year.', w: 'Without it: a bank short of cash at night might fail, even if it is healthy.', on: ['p1', 'p2', 'p3'], dim: [] },
+    { t: 'The floor: SDF at 5.25%', d: 'A bank with extra cash can park it at the RBI and earn 5.25%. So no bank will lend spare cash to another bank for less than that.', w: 'Without it: on days with lots of spare cash, overnight rates would crash far below what the RBI wants.', on: ['p1', 'p2', 'p3', 'p4'], dim: [] },
+    { t: 'The ceiling: MSF at 5.75%', d: 'In an emergency, a bank can always borrow from the RBI at 5.75%. So no bank will pay another bank more than that.', w: 'Without it: in a cash crunch, a desperate bank could be charged any price.', on: ['p1', 'p2', 'p3', 'p4', 'p5'], dim: [] },
+    { t: 'The corridor', d: 'Now the overnight rate between banks is trapped between 5.25% and 5.75%. It stays close to the repo rate in the middle. Move the repo and the whole corridor moves with it.', w: 'This is how one number in Mumbai becomes the price of money in all of India.', on: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'], dim: [] }
+  ];
+  var step = 0, stepbar = document.getElementById('stepbar'), cap = document.getElementById('cap');
+  for (var i = 0; i < STEPS.length; i++) stepbar.appendChild(document.createElement('i'));
+  function showStep() {
+    var s = STEPS[step];
+    var html = '<span class="small">Piece ' + (step + 1) + ' of ' + STEPS.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    cap.innerHTML = html;
+    ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].forEach(function (id) { document.getElementById(id).classList.toggle('off', s.on.indexOf(id) < 0); });
+    stepbar.querySelectorAll('i').forEach(function (b, idx) { b.classList.toggle('on', idx <= step); });
+    document.getElementById('prevBtn').disabled = step <= 0;
+    document.getElementById('nextBtn').disabled = step >= STEPS.length - 1;
+  }
+  document.getElementById('nextBtn').addEventListener('click', function () { if (step < STEPS.length - 1) { step++; showStep(); } });
+  document.getElementById('prevBtn').addEventListener('click', function () { if (step > 0) { step--; showStep(); } });
+  if (location.hash === '#full') step = STEPS.length - 1;
+  showStep();
+  // Market rate dot wobbles inside the corridor
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var mkt = document.getElementById('mkt');
+  if (!reduced) setInterval(function () { mkt.setAttribute('cy', (120 + (Math.random() - 0.5) * 30).toFixed(1)); }, 900);
+
+  // Chapter 3: transmission chain
+  var UP = [
+    ['1. Repo goes up', 'The RBI raises the repo, say from 5.50% to 5.75%. The whole corridor moves up with it.'],
+    ['2. Banks pay more for money', 'Overnight money now costs every bank more. Banks also must pay more to attract deposits.'],
+    ['3. Loan and FD rates rise', 'Home loans linked to the repo go up at their next reset, often within 3 months. Car and business loans follow. FD rates also rise, more slowly.'],
+    ['4. People borrow and spend less', 'A higher EMI leaves less money for shopping. Some families delay a car or flat. Companies delay a new factory. An FD now pays more, so saving looks better than spending.'],
+    ['5. Shops find it harder to raise prices', 'With fewer buyers, the hotel from yesterday has no queue. The owner cannot raise the thali price so easily. This cools engine 1 and engine 3 from Day 9.'],
+    ['6. Inflation slows', 'After about 1 to 1.5 years, the full effect shows up in prices. That is why the RBI must act before inflation peaks, not after.'],
+    ['Bonus: the rupee gets stronger', 'Higher rates in India attract money from abroad. Buyers need rupees, so the rupee tends to rise. A stronger rupee makes imported oil cheaper, which also lowers prices.']
+  ];
+  var DOWN = [
+    ['1. Repo goes down', 'The RBI cuts the repo. The whole corridor moves down.'],
+    ['2. Banks pay less for money', 'Money is cheaper for every bank.'],
+    ['3. Loan and FD rates fall', 'EMIs on floating loans fall. FDs pay less, which hurts savers and many retired people.'],
+    ['4. People borrow and spend more', 'Cheaper EMIs make cars, flats and new factories easier to afford. Saving looks less attractive.'],
+    ['5. Shops sell more', 'More buyers, more jobs. But if spending grows faster than what India makes, shops can raise prices.'],
+    ['6. Growth up, inflation may rise', 'The RBI cuts when growth is weak and inflation is low. In 2025 it cut by 1.25% because inflation had fallen very low.'],
+    ['Bonus: the rupee gets weaker', 'Lower rates make India less attractive for foreign money. The rupee tends to fall, so oil imports cost more.']
+  ];
+  var dir = 'up', boxes = document.querySelectorAll('#chain .box'), links = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'], chOut = document.getElementById('chOut'), timers = [];
+  var ARR = { up: ['↑', '↑', '↑', '↓', '↓', '↓', '↑'], down: ['↓', '↓', '↓', '↑', '↑', '↑', '↓'] };
+  function showBox(i) {
+    boxes.forEach(function (b, j) { b.classList.toggle('sel', j === i); });
+    var D = dir === 'up' ? UP : DOWN;
+    chOut.innerHTML = '<b>' + D[i][0] + '</b><br>' + D[i][1];
+  }
+  function play() {
+    timers.forEach(clearTimeout); timers = [];
+    boxes.forEach(function (b, j) {
+      var a = b.querySelector('.arr'); a.textContent = ARR[dir][j];
+      a.setAttribute('fill', 'var(--accent)');
+      b.classList.remove('lit');
+    });
+    links.forEach(function (id) { document.getElementById(id).classList.remove('lit'); });
+    var delay = reduced ? 0 : 550;
+    boxes.forEach(function (b, j) {
+      if (j === 6) return;
+      timers.push(setTimeout(function () {
+        b.classList.add('lit'); showBox(j);
+        if (j > 0) document.getElementById(links[j - 1]).classList.add('lit');
+        if (j === 5) { document.getElementById('k6').classList.add('lit'); boxes[6].classList.add('lit'); }
+      }, j * delay));
+    });
+  }
+  boxes.forEach(function (b, j) { onKey(b, function () { showBox(j); }); });
+  var dBtns = document.querySelectorAll('#dirBtns button');
+  dBtns.forEach(function (b) { b.addEventListener('click', function () {
+    dir = b.getAttribute('data-d');
+    dBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    play();
+  }); });
+  play();
+
+  // Chapter 4: dial
+  var rRepo = document.getElementById('rRepo'), rInf = document.getElementById('rInf');
+  function updDial() {
+    var r = +rRepo.value, p = +rInf.value, real = r - p;
+    document.getElementById('rRepoV').textContent = r.toFixed(2);
+    document.getElementById('rInfV').textContent = p.toFixed(1);
+    var home = r + 2.25, fdr = r + 1;
+    document.getElementById('rHome').textContent = home.toFixed(2);
+    document.getElementById('rEmi').textContent = fmt(emi(3000000, home, 240));
+    document.getElementById('rFd').textContent = fdr.toFixed(2);
+    document.getElementById('rFdR').textContent = (((1 + fdr / 100) / (1 + p / 100) - 1) * 100).toFixed(1);
+    document.getElementById('gVal').textContent = (real > 0 ? '+' : '') + real.toFixed(1) + '%';
+    var ang = Math.max(-80, Math.min(80, (real - 1.25) * 32));
+    document.getElementById('needle').style.transform = 'rotate(' + ang.toFixed(1) + 'deg)';
+    var st = document.getElementById('rStatus');
+    if (real < 0) { st.className = 'status bad'; st.textContent = 'Accelerator. Money is cheaper than inflation. Borrowing is almost free, so spending and prices keep rising.'; }
+    else if (real < 0.75) { st.className = 'status ok'; st.textContent = 'Light accelerator. Close to neutral, but still a little loose.'; }
+    else if (real <= 1.75) { st.className = 'status ok'; st.textContent = 'About neutral. Neither pushing the economy nor holding it back.'; }
+    else if (real <= 3) { st.className = 'status ok'; st.textContent = 'Brake. Money is expensive after inflation. Spending and inflation will slow.'; }
+    else { st.className = 'status bad'; st.textContent = 'Hard brake. Inflation will fall, but loans get very costly and jobs may be lost.'; }
+  }
+  [rRepo, rInf].forEach(function (x) { x.addEventListener('input', updDial); }); updDial();
+
+  // Chapter 4: timeline
+  var T = [
+    [2020.0, 5.15, 'Jan 2020: 5.15%', 'Before Covid. Growth was slowing, so the RBI had been cutting in 2019.'],
+    [2020.4, 4.0, 'May 2020: 4.00%', 'Covid lockdown. The RBI cut hard to the lowest repo ever, to keep businesses alive. Full accelerator.'],
+    [2022.35, 4.4, 'May 2022: 4.40%', 'War in Ukraine pushed up oil and food. Inflation went above 7%. A surprise hike between meetings.'],
+    [2023.1, 6.5, 'Feb 2023: 6.50%', 'Six hikes in 9 months, 2.5% in total. Then a long pause at 6.5% for two years.'],
+    [2025.1, 6.25, 'Feb 2025: 6.25%', 'Inflation had cooled. The first cut in almost five years.'],
+    [2025.45, 5.5, 'Jun 2025: 5.50%', 'A big 0.5% cut. Inflation was very low, near 2 to 3%.'],
+    [2025.93, 5.25, 'Dec 2025: 5.25%', 'One more cut. 1.25% of cuts in 2025 in total.'],
+    [2026.77, 5.5, 'Oct 2026: 5.50%', 'Oil, a weak monsoon and food prices. The first hike since 2023. Next decision: 4 December 2026.']
+  ];
+  var STEPPTS = [[2020.0, 5.15], [2020.22, 4.4], [2020.4, 4.0], [2022.35, 4.4], [2022.45, 4.9], [2022.6, 5.4], [2022.75, 5.9], [2022.93, 6.25], [2023.1, 6.5], [2025.1, 6.25], [2025.27, 6.0], [2025.45, 5.5], [2025.93, 5.25], [2026.77, 5.5], [2026.92, 5.5]];
+  function tx(y) { return 40 + (y - 2020) / 7 * 310; }
+  function ty(v) { return 160 - (v - 3.5) * 40; }
+  var grid = document.getElementById('tGrid');
+  [4, 5, 6].forEach(function (v) {
+    grid.appendChild(el('line', { x1: 40, x2: 350, y1: ty(v), y2: ty(v), stroke: 'var(--line)', 'stroke-width': 1 }));
+    grid.appendChild(el('text', { x: 34, y: ty(v) + 4, 'text-anchor': 'end', 'class': 'plotlab' }, v + '%'));
+  });
+  [2020, 2022, 2024, 2026].forEach(function (y) { grid.appendChild(el('text', { x: tx(y), y: 190, 'text-anchor': 'middle', 'class': 'plotlab' }, y)); });
+  var pts = '', prev = null;
+  STEPPTS.forEach(function (s) { if (prev) pts += tx(s[0]).toFixed(1) + ',' + ty(prev[1]).toFixed(1) + ' '; pts += tx(s[0]).toFixed(1) + ',' + ty(s[1]).toFixed(1) + ' '; prev = s; });
+  document.getElementById('tLine').setAttribute('points', pts);
+  var tPts = document.getElementById('tPts'), tOut = document.getElementById('tOut'), tEls = [];
+  T.forEach(function (t, i) {
+    var g = el('g', { 'class': 'pt', tabindex: '0', role: 'button', 'aria-label': t[2] });
+    g.appendChild(el('circle', { cx: tx(t[0]).toFixed(1), cy: ty(t[1]).toFixed(1), r: 13, 'class': 'hit' }));
+    g.appendChild(el('circle', { cx: tx(t[0]).toFixed(1), cy: ty(t[1]).toFixed(1), r: 6 }));
+    tPts.appendChild(g); tEls.push(g);
+    function show() { tEls.forEach(function (x, j) { x.classList.toggle('on', j === i); }); tOut.innerHTML = '<b>' + t[2] + '</b><br>' + t[3]; }
+    onKey(g, show);
+    if (i === T.length - 1) show();
+  });
+
+  // Chapter 5: prediction
+  var pBtns = document.querySelectorAll('#predBtns button'), pOut = document.getElementById('predOut');
+  var PRED = {
+    cut: 'Very unlikely. The RBI said in October that cuts are "off the table", and inflation is above 6%. Cutting now would press the accelerator while the car is speeding.',
+    hold: 'Possible, but few expect it. A pause would give October\'s hike time to work (remember the 1-year delay). But inflation crossed 6% and people expect more rises.',
+    '25': 'This is what most economists expect: 7 out of 10 in a Business Standard poll. Strong growth gives the RBI room to brake a little more.',
+    '50': '3 out of 10 economists expect this bigger step, including SBI. It would show the RBI is serious, and could calm people\'s expectations faster.'
+  };
+  function showPred(k) {
+    pBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-p') === k ? 'true' : 'false'); });
+    pOut.hidden = false;
+    pOut.innerHTML = '<b>Your call is saved.</b> ' + PRED[k] + '<br><span class="small">Check the news on Friday 4 December, around 10 am.</span>';
+  }
+  pBtns.forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-p'); store.set('dl10-pred', k); showPred(k); }); });
+  var saved = store.get('dl10-pred'); if (saved && PRED[saved]) showPred(saved);
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl10-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl10-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl10-explain') || '';
+  box.addEventListener('input', function () { store.set('dl10-explain', box.value); });
+})();
+</script>
+</body>
+</html>
