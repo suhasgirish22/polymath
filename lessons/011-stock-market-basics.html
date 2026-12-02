@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 11: Stock market basics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* Step-through stage (same pattern as the 3D builder) */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; padding: 10px 6px; }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+/* Day 11 extras */
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.svbig { font-family: var(--font-display); font-size: 17px; font-weight: 800; fill: var(--ink); }
+.hot { color: var(--warn); font-weight: 700; }
+.flow { stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.part { transition: opacity .45s; }
+.part.off { opacity: 0; }
+.part.off .flow { animation: none; }
+.sq { transition: fill .3s; }
+.box { cursor: pointer; }
+.box rect { fill: var(--bg); stroke: var(--line); stroke-width: 2; transition: fill .3s, stroke .3s; }
+.box.lit rect { fill: var(--accent-soft); stroke: var(--accent); }
+.box.sel rect { stroke: var(--ink); stroke-width: 3; }
+.link { stroke: var(--line); stroke-width: 3; fill: none; transition: stroke .3s; }
+.link.lit { stroke: var(--accent); stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+.pt { cursor: pointer; }
+.pt circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.pt.on circle { stroke: var(--ink); stroke-width: 3; }
+.pt circle.hit, .pt.on circle.hit { fill: transparent; stroke: none; }
+.book { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.book .side { background: var(--bg); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
+.book .side b { font-family: var(--font-display); }
+.book .lv { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.book .lv.best { font-weight: 600; }
+.buy .lv.best { color: var(--good); }
+.sell .lv.best { color: var(--warn); }
+.ltp { text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.flash { animation: fl .7s ease; }
+@keyframes fl { from { background: var(--accent-soft); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .part, .box rect, .link, .sq { transition: none; }
+  .flow, .link.lit, .flash { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 11 of 365</span>
+    <span class="chip">Week 2: Money</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why can good news make a share price fall?</h1>
+  <p class="lead">Today you will split a dosa business into shares, follow your "Buy" tap all the way to your demat account, and set a share price yourself.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">A big Indian company shares its results. Profit is up 10% from last year. Good news, right?</p>
+  <p class="say">The next morning, its share price falls 4%.</p>
+  <p class="say"><b>Why would the price fall after good news?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The results must be fake</button>
+    <button type="button" data-a="1">People had expected even more than 10%</button>
+    <button type="button" data-a="0">Big traders pushed it down to trick small people</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>A share is a slice of a business</h2>
+  <p>Meet Ramesh. He runs one busy dosa shop in Bengaluru. It makes about &#8377;10 lakh profit a year.</p>
+  <p>He wants 10 more shops. He needs about &#8377;50 lakh. He has two choices.</p>
+  <ul class="plain">
+    <li><b>Take a loan.</b> Yesterday you saw the cost: he pays rent (interest) every month, even in a bad month.</li>
+    <li><b>Sell slices of the business.</b> No EMI. But the people who buy slices now own part of his shops, and get part of every future profit.</li>
+  </ul>
+  <p>A slice is called a <b>share</b>. The people who own shares are <b>shareholders</b>. Below, the business is cut into 100 equal slices. Buy some.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="sqTitle">
+      <title id="sqTitle">A ten by ten grid of 100 squares, one per share. Your shares are orange. Ramesh's are blue.</title>
+      <g id="grid"></g>
+      <text x="250" y="30" class="svlab">RAMESH</text>
+      <rect x="250" y="38" width="14" height="14" rx="3" fill="var(--water)"/>
+      <text id="rOwn" x="270" y="50" class="plotlab">owns 80</text>
+      <text x="250" y="82" class="svlab">YOU</text>
+      <rect x="250" y="90" width="14" height="14" rx="3" fill="var(--accent)"/>
+      <text id="yOwn" x="270" y="102" class="plotlab">own 10</text>
+      <text x="250" y="134" class="svlab">OTHERS</text>
+      <rect x="250" y="142" width="14" height="14" rx="3" fill="var(--line)"/>
+      <text id="oOwn" x="270" y="154" class="plotlab">own 10</text>
+    </svg>
+  </div>
+  <label for="sh" class="ctrl"><span><b>Shares you buy:</b> <span id="shV" class="mono">10</span> of 100</span><input id="sh" type="range" min="1" max="49" step="1" value="10"></label>
+  <label for="pr" class="ctrl"><span><b>Business profit this year:</b> &#8377;<span id="prV" class="mono">10</span> lakh</span><input id="pr" type="range" min="-5" max="40" step="1" value="10"></label>
+  <div class="readouts">
+    <div class="tile"><div class="small">You own</div><div class="big"><span id="pct">10</span>%</div></div>
+    <div class="tile"><div class="small">Your part of the profit</div><div class="big">&#8377;<span id="yProf">1,00,000</span></div></div>
+    <div class="tile"><div class="small">You paid (&#8377;50,000 each)</div><div class="big">&#8377;<span id="paid">5,00,000</span></div></div>
+  </div>
+  <p id="shStatus" class="status ok"></p>
+  <p>Notice two things. First, profit can be <b>negative</b>. A loan EMI never changes, but a shareholder's money rises and falls with the business. Second, Ramesh never sells more than 49. With 51 or more, he keeps <b>control</b>: he wins every vote.</p>
+  <details>
+    <summary>Quick check: how is a share different from an FD?</summary>
+    <p>An FD is a loan you give a bank. It pays a fixed interest. A share is ownership. It pays nothing fixed. You get a part of the profits, good or bad, and the value of the business can grow a lot, or shrink.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>From one shop to the stock market</h2>
+  <p>Ramesh's 100 slices are sold to friends. But what if he needs &#8377;200 crore, for 500 shops? Friends cannot pay that. He must sell to the whole country.</p>
+  <p>Press <b>Next</b> to build a company on the stock market, one piece at a time.</p>
+  <div class="stage" id="coStage">
+    <svg viewBox="0 0 360 270" role="img" aria-labelledby="coTitle">
+      <title id="coTitle">The company at the top, split into many shares. Money flows from the public to the company in the IPO. Later, a seller and a buyer trade on NSE or BSE. The company pays a dividend. The price line moves.</title>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker></defs>
+      <g class="part" id="q1">
+        <rect x="100" y="10" width="160" height="50" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="31" text-anchor="middle" class="svlab">RAMESH DOSA LTD</text>
+        <text x="180" y="49" text-anchor="middle" class="plotlab">a company: a "person" in law</text>
+      </g>
+      <g class="part off" id="q2">
+        <g id="mini"></g>
+        <text x="180" y="100" text-anchor="middle" class="plotlab">cut into 10 crore shares</text>
+      </g>
+      <g class="part off" id="q3">
+        <rect x="10" y="150" width="110" height="44" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="65" y="170" text-anchor="middle" class="svlab">PUBLIC</text>
+        <text x="65" y="185" text-anchor="middle" class="plotlab">people like you</text>
+        <path class="flow" d="M85,146 L125,64" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="8" y="110" class="svlab">IPO: &#8377;200 cr</text>
+        <text x="8" y="124" class="plotlab">to the company</text>
+      </g>
+      <g class="part off" id="q4">
+        <rect x="240" y="150" width="110" height="44" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="295" y="170" text-anchor="middle" class="svlab">BUYER</text>
+        <text x="295" y="185" text-anchor="middle" class="plotlab">a stranger</text>
+        <rect x="125" y="212" width="110" height="40" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="237" text-anchor="middle" class="svlab">NSE / BSE</text>
+        <path class="flow" d="M70,198 C70,232 100,232 121,232" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <path class="flow" d="M239,232 C290,232 295,226 295,198" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="180" y="266" text-anchor="middle" class="plotlab">company gets &#8377;0 from these trades</text>
+      </g>
+      <g class="part off" id="q5">
+        <path class="flow" d="M262,42 C320,50 330,110 302,146" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="352" y="22" text-anchor="end" class="svlab">DIVIDEND</text>
+        <text x="352" y="36" text-anchor="end" class="plotlab">profit shared</text>
+      </g>
+      <g class="part off" id="q6">
+        <polyline points="140,140 152,128 162,134 174,118 186,124 198,108 210,114 222,100" fill="none" stroke="var(--warn)" stroke-width="2.5"/>
+        <text x="180" y="158" text-anchor="middle" class="plotlab">price moves all day</text>
+      </g>
+    </svg>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next piece</button>
+  </div>
+  <p class="note"><b>Remember this picture:</b> the company gets money only once, at the IPO. After that, the stock market is like OLX for shares. Strangers buy and sell old shares to each other.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>What happens when you tap "Buy"?</h2>
+  <p>You open Zerodha or Groww and buy 1 share. It feels like one tap. Behind it, six players do a job each. Press Play, then tap any box.</p>
+  <div class="row"><button type="button" id="playBtn" class="primary">Play the trip</button></div>
+  <div class="fig">
+    <svg viewBox="0 0 360 300" role="img" aria-labelledby="chTitle" id="chain">
+      <title id="chTitle">Six boxes: you, your broker, the exchange, the clearing corporation, the depository, and shares in your demat account. A side box shows SEBI watching.</title>
+      <path class="link" id="k1" d="M115,40 L150,40"/>
+      <path class="link" id="k2" d="M290,62 L290,100"/>
+      <path class="link" id="k3" d="M210,122 L150,122"/>
+      <path class="link" id="k4" d="M70,144 L70,182"/>
+      <path class="link" id="k5" d="M140,204 L200,204"/>
+      <g class="box" data-b="0" tabindex="0" role="button"><rect x="10" y="18" width="105" height="44" rx="10"/><text x="62" y="37" text-anchor="middle" class="svlab">1. YOU</text><text x="62" y="52" text-anchor="middle" class="plotlab">tap Buy</text></g>
+      <g class="box" data-b="1" tabindex="0" role="button"><rect x="150" y="18" width="200" height="44" rx="10"/><text x="250" y="37" text-anchor="middle" class="svlab">2. BROKER</text><text x="250" y="52" text-anchor="middle" class="plotlab">Zerodha, Groww, bank app</text></g>
+      <g class="box" data-b="2" tabindex="0" role="button"><rect x="210" y="100" width="140" height="44" rx="10"/><text x="280" y="119" text-anchor="middle" class="svlab">3. EXCHANGE</text><text x="280" y="134" text-anchor="middle" class="plotlab">NSE or BSE</text></g>
+      <g class="box" data-b="3" tabindex="0" role="button"><rect x="10" y="100" width="140" height="44" rx="10"/><text x="80" y="119" text-anchor="middle" class="svlab">4. CLEARING</text><text x="80" y="134" text-anchor="middle" class="plotlab">the guarantor</text></g>
+      <g class="box" data-b="4" tabindex="0" role="button"><rect x="10" y="182" width="130" height="44" rx="10"/><text x="75" y="201" text-anchor="middle" class="svlab">5. DEPOSITORY</text><text x="75" y="216" text-anchor="middle" class="plotlab">CDSL or NSDL</text></g>
+      <g class="box" data-b="5" tabindex="0" role="button"><rect x="200" y="182" width="150" height="44" rx="10"/><text x="275" y="201" text-anchor="middle" class="svlab">6. YOUR DEMAT</text><text x="275" y="216" text-anchor="middle" class="plotlab">share arrives next day</text></g>
+      <g class="box" data-b="6" tabindex="0" role="button"><rect x="10" y="250" width="340" height="40" rx="10"/><text x="180" y="275" text-anchor="middle" class="svlab">WATCHING EVERYONE: SEBI</text></g>
+    </svg>
+  </div>
+  <div class="explain" id="chOut" aria-live="polite"></div>
+  <p>The whole trip finishes the next working day. This is called <b>T+1</b>: trade day plus one. India was one of the first big markets to do this, in 2023.</p>
+  <p class="small">Your share is not a paper certificate. It is a line in a computer at CDSL or NSDL, under your name. That is what "demat" means: dematerialised, no paper.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Who sets the price?</h2>
+  <p>No one. Not the company, not NSE, not SEBI. The price is simply <b>the last deal</b> between one buyer and one seller.</p>
+  <p>The exchange keeps two queues. Buyers say the most they will pay. Sellers say the least they will take. When a buyer is ready to pay what a seller asks, a deal happens. Try it:</p>
+  <div class="ltp" id="ltp" aria-live="polite">&#8377;500.00</div>
+  <div class="book">
+    <div class="side buy"><b>Buyers want to pay</b><div id="bids"></div></div>
+    <div class="side sell"><b>Sellers want to get</b><div id="asks"></div></div>
+  </div>
+  <div class="row" id="newsBtns">
+    <button type="button" data-n="good">Good news arrives</button>
+    <button type="button" data-n="bad">Bad news arrives</button>
+    <button type="button" data-n="calm">Quiet day</button>
+  </div>
+  <p id="bookOut" class="explain" aria-live="polite"></p>
+  <p>So why do buyers suddenly want to pay more? Because a share is a slice of <b>future</b> profit. People pay for what they <b>expect</b>, not for last year.</p>
+  <h3>Set a price yourself</h3>
+  <p>A simple way to think about it: price = expected profit per share &times; how many years of profit people will pay for. That second number is called the <b>P/E</b> (price to earnings).</p>
+  <label for="eps" class="ctrl"><span><b>Expected profit per share, next year:</b> &#8377;<span id="epsV" class="mono">25</span></span><input id="eps" type="range" min="5" max="60" step="1" value="25"></label>
+  <label for="pe" class="ctrl"><span><b>P/E (people's mood):</b> <span id="peV" class="mono">20</span></span><input id="pe" type="range" min="8" max="50" step="1" value="20"></label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Share price</div><div class="big">&#8377;<span id="price">500</span></div></div>
+    <div class="tile"><div class="small">Profit per &#8377;100 you pay</div><div class="big">&#8377;<span id="ey">5.0</span></div></div>
+    <div class="tile"><div class="small">An FD pays per &#8377;100</div><div class="big">&#8377;6.5</div></div>
+  </div>
+  <p id="peStatus" class="status ok"></p>
+  <details>
+    <summary>Now solve the puzzle with the sliders</summary>
+    <p>Last year, profit per share was &#8377;25. People hoped for 20% growth, so they expected &#8377;30 next year. Set profit to 30 and P/E to 20: price &#8377;600.</p>
+    <p>Then the result: only 10% growth. People lower their guess for next year a little, to about &#8377;29. Move the slider to 29: price &#8377;580. That is about 4% less.</p>
+    <p>Profit went up. But it was less than people <b>expected</b>, so the price fell.</p>
+  </details>
+  <p class="small">Link to yesterday: when the RBI raises rates, FDs pay more. Then a share that gives &#8377;5 of profit per &#8377;100 looks less attractive. People will only pay a lower P/E. That is why share prices often fall when rates rise.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>The Sensex: a rollercoaster that climbs</h2>
+  <p>On the news you hear "Sensex up 600 points". The <b>Sensex</b> is like the average marks of the 30 biggest students in a class (30 big BSE companies). The <b>Nifty 50</b> is the same idea with 50 companies on NSE.</p>
+  <p>The Sensex started at 100 in 1979. On 30 November 2026 it closed at about 85,000. That is 850 times. Worked out, about <b>15% a year</b>, before dividends. But look at the road. Tap the dots.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="sxTitle">
+      <title id="sxTitle">The Sensex from 1979 to 2026 on a stretched scale: from 100 to about 85,000, with big crashes in 1992, 2000, 2008 and 2020.</title>
+      <g id="sxGrid"></g>
+      <polyline id="sxLine" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <g id="sxPts"></g>
+    </svg>
+  </div>
+  <div class="explain" id="sxOut" aria-live="polite"></div>
+  <p class="small">On this chart, each grid line is 10 times the one below. So a crash that looks small here is still a big fall.</p>
+  <h3>The test: what would you do in a crash?</h3>
+  <p>In January 2020, you put &#8377;1 lakh into the Nifty 50 at about 12,200. In March 2020, Covid hits. It falls to about 7,600. Your &#8377;1 lakh is now &#8377;62,000. Your friends say "sell everything". What do you do?</p>
+  <div class="row" id="panicBtns">
+    <button type="button" data-c="hold" aria-pressed="true">Stay calm and hold</button>
+    <button type="button" data-c="sell">Panic: sell, put it in an FD at 6%</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">You put in</div><div class="big">&#8377;1,00,000</div></div>
+    <div class="tile"><div class="small">By 30 Nov 2026</div><div class="big">&#8377;<span id="pEnd">2,14,000</span></div></div>
+  </div>
+  <p id="pStatus" class="status ok"></p>
+  <p>Now the dark side. Some people do not buy slices of businesses. They make short bets on tomorrow's price, often in <b>F&amp;O</b> (futures and options). SEBI checked. In the year to March 2026, about <b>88 out of every 100</b> such traders lost money. Together they lost about &#8377;91,700 crore.</p>
+  <p class="hot">Investing = owning a business for years. Trading bets = guessing next week's mood. They are different games.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"A share at &#8377;50 is cheaper than a share at &#8377;3,000."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The price of one share tells you nothing alone. A company can split each share into 10. The price falls 10 times, but nothing real changes. Compare price with profit (the P/E) instead.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"When I buy a share on the app, my money goes to the company."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Your money goes to another person who is selling. The company got its money only at the IPO.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"The stock market is just gambling."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False, if you own good businesses for many years. Their profits grow, and so does your slice. But short-term betting on price moves does behave like gambling, and most people lose.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (4 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/p7HKvqRI_Bo" title="How does the stock market work? by TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=p7HKvqRI_Bo" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>How does the stock market work?</b><br><span style="color:#C3CAD1;font-size:.9rem">TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 2. It tells the story of the first shares ever, in 1602, for ships sailing to Asia for spices. Pause when the ship owners split the cost, and say which piece of Chapter 2 that is.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small steps, no money needed</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Look up today's Sensex and Nifty 50 levels. Write them down. Check again next Friday.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Pick one company whose product you use (your phone network, your bank, your car maker). Find its share price and its P/E on any market app or Google.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>If you have a demat account, open the CDSL or NSDL statement (CAS) that comes by email. See your shares listed under your name.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>On Friday 4 December, the RBI decides rates (Day 10). Watch the Sensex that morning. Did it go up or down?</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. When does a company get money from its shares?</summary><p>Only when it first sells them, at the IPO (or a later fresh issue). Daily trading on NSE and BSE is between other people.</p></details>
+  <details><summary>2. What sets a share's price?</summary><p>The last deal between a buyer and a seller. Buyers pay for expected future profit, so the price moves when expectations change.</p></details>
+  <details><summary>3. Profit per share is &#8377;20 and the P/E is 25. What is the price?</summary><p>20 &times; 25 = &#8377;500. Each &#8377;100 you pay buys &#8377;4 of yearly profit.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 10, Interest rates and RBI):</b></p>
+  <details><summary>4. Why is the first EMI of a home loan mostly interest?</summary><p>Interest is charged on what you still owe. At the start you owe the whole loan, so most of the EMI is rent. Later, more of each EMI cuts the loan.</p></details>
+  <details><summary>5. The RBI raises the repo rate. Name two steps before prices slow down.</summary><p>Banks' cost of money rises, so loan and FD rates rise. People and companies borrow and spend less. Shops cannot raise prices easily. It takes about a year.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 4, How a petrol engine works):</b></p>
+  <details><summary>6. Name the four strokes in order. Which one makes power?</summary><p>Intake, compression, power, exhaust (suck, squeeze, bang, blow). Only the power stroke pushes the piston.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what a share is, when the company gets money, who sets the price, why good news can make it fall, and investing versus betting.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. A share is..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 9, Inflation:</b> a business can raise its prices with inflation, so its profits often grow too. That is why shares beat FDs over long periods, while FDs barely beat inflation.</li>
+    <li><b>Day 10, Interest rates:</b> higher rates make FDs look better, so people pay a lower P/E for shares.</li>
+    <li><b>History:</b> the first shares were sold in 1602 by the Dutch East India Company, to pay for ships sailing to Asia for spices, including India.</li>
+    <li><b>Tomorrow, mutual funds and index funds:</b> picking single shares is hard. What if you could buy all 50 Nifty companies in one go, for a few rupees?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Who does what in India's stock market</caption>
+        <thead><tr><th>Player</th><th>Examples</th><th>Job</th></tr></thead>
+        <tbody>
+          <tr><td>Regulator</td><td>SEBI</td><td>Makes rules, punishes cheating, protects investors.</td></tr>
+          <tr><td>Exchanges</td><td>NSE (Nifty 50), BSE (Sensex)</td><td>Match buyers and sellers.</td></tr>
+          <tr><td>Clearing corporations</td><td>NSE Clearing, ICCL</td><td>Guarantee every trade completes.</td></tr>
+          <tr><td>Depositories</td><td>CDSL, NSDL</td><td>Hold your shares electronically, in your demat account.</td></tr>
+          <tr><td>Brokers</td><td>Zerodha, Groww, Angel One, bank brokers</td><td>Take your order to the exchange.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Market hours:</b> 9:15 am to 3:30 pm, Monday to Friday, except holidays.</li>
+      <li><b>Settlement:</b> T+1. You get shares (and sellers get money) the next working day.</li>
+      <li><b>IPO:</b> Initial Public Offering. The first sale of shares to the public. <b>Listing:</b> the day shares start trading on the exchange.</li>
+      <li><b>Dividend:</b> part of the profit paid out per share. Many growing companies pay little and reinvest instead.</li>
+      <li><b>EPS:</b> earnings (profit) per share. <b>P/E:</b> price &divide; EPS. The Nifty 50's P/E has usually been around 20 to 24.</li>
+      <li><b>Market cap:</b> share price &times; number of shares. The value of the whole company.</li>
+      <li><b>Bull market:</b> prices rising for a long time. <b>Bear market:</b> a fall of 20% or more.</li>
+      <li><b>Demat accounts:</b> about 23.8 crore in August 2026. But only about 4.6 crore were active on NSE.</li>
+      <li><b>Levels on 30 Nov 2026:</b> Sensex about 85,021. Nifty 50 about 26,151.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="010-interest-rates-and-rbi.html">&larr; Day 10: Interest rates and RBI</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 12, Mutual funds and index funds (tomorrow)</span>
+</nav>
+
+</main>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var NS = 'http://www.w3.org/2000/svg';
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function el(tag, attrs, txt) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function onKey(g, fn) { g.addEventListener('click', fn); g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Most buyers had expected profit to grow about <b>20%</b>. The price already included that hope. When only 10% came, the hope shrank, and so did the price. Share prices move on <b>surprises</b>, not on news. Chapter 4 lets you try it.';
+    });
+  });
+
+  // Chapter 1: 100 slices
+  var grid = document.getElementById('grid'), sqs = [];
+  for (var i = 0; i < 100; i++) {
+    var r = el('rect', { x: 10 + (i % 10) * 22, y: 10 + Math.floor(i / 10) * 18, width: 19, height: 15, rx: 3, 'class': 'sq' });
+    grid.appendChild(r); sqs.push(r);
+  }
+  var sh = document.getElementById('sh'), pr = document.getElementById('pr');
+  function updSlice() {
+    var n = +sh.value, p = +pr.value, others = 10, ram = 100 - n - others;
+    if (ram < 51) { others = Math.max(0, 100 - n - 51); ram = 100 - n - others; }
+    sqs.forEach(function (s, j) { s.setAttribute('fill', j < ram ? 'var(--water)' : (j < ram + n ? 'var(--accent)' : 'var(--line)')); });
+    document.getElementById('shV').textContent = n;
+    document.getElementById('prV').textContent = p;
+    document.getElementById('rOwn').textContent = 'owns ' + ram;
+    document.getElementById('yOwn').textContent = 'own ' + n;
+    document.getElementById('oOwn').textContent = 'own ' + others;
+    document.getElementById('pct').textContent = n;
+    var mine = p * 100000 * n / 100;
+    document.getElementById('yProf').textContent = (mine < 0 ? '-' : '') + fmt(Math.abs(mine));
+    document.getElementById('paid').textContent = fmt(n * 50000);
+    var yld = mine / (n * 50000) * 100, st = document.getElementById('shStatus');
+    if (p < 0) { st.className = 'status bad'; st.textContent = 'A loss year. Your slice of the business shrank in value by ' + fmt(-mine) + ' rupees. No one pays you back. This is the risk of owning.'; }
+    else if (yld > 7) { st.className = 'status ok'; st.textContent = 'Your slice earned ' + yld.toFixed(0) + ' rupees for every 100 you paid this year. Better than an FD. If the business keeps growing, so does your slice.'; }
+    else { st.className = 'status ok'; st.textContent = 'Your slice earned only ' + yld.toFixed(1) + ' rupees for every 100 you paid this year. Less than an FD. You are betting the shops will grow.'; }
+  }
+  [sh, pr].forEach(function (x) { x.addEventListener('input', updSlice); }); updSlice();
+
+  // Chapter 2: mini share grid
+  var mini = document.getElementById('mini');
+  for (var m = 0; m < 24; m++) mini.appendChild(el('rect', { x: 132 + (m % 12) * 10.8, y: 66 + Math.floor(m / 12) * 11, width: 8.5, height: 8.5, rx: 1.5, fill: 'var(--water)' }));
+
+  var STEPS = [
+    { t: 'The company', d: 'Ramesh turns his shops into a company: Ramesh Dosa Ltd. In law, a company is like a separate person. It can own shops, sign contracts and borrow.', w: 'Without it: if the business failed, people could take Ramesh\'s own house. A company limits each owner\'s loss to what they put in.', on: 1 },
+    { t: 'Cut into shares', d: 'The company is cut into 10 crore equal slices. Big companies have even more. Reliance has over 1,300 crore shares.', w: 'Without it: you could only buy the whole business, or nothing.', on: 2 },
+    { t: 'The IPO: the company gets money', d: 'The company sells some new shares to the public for the first time. This is the IPO (Initial Public Offering). The money, say 200 crore rupees, goes to the company to open new shops.', w: 'Without it: Ramesh would need a giant loan with EMIs, or would never grow.', on: 3 },
+    { t: 'The exchange: strangers trade', d: 'After the IPO, shares are listed on NSE or BSE. Now anyone can sell their share to anyone else, any working day. The company is not part of these deals and gets nothing.', w: 'Without it: nobody would buy in the IPO, because they could never sell later. Easy selling makes people willing to invest.', on: 4 },
+    { t: 'Dividends: sharing the profit', d: 'When the company makes a profit, it can pay part of it to every shareholder. This is a dividend. Or it can keep the profit to open more shops, which makes each share worth more.', w: 'Without it: owning a share would only pay if someone bought it from you at a higher price.', on: 5 },
+    { t: 'The price moves', d: 'Every second, people buy and sell, so the price changes. It shows what people think the company\'s future profit is worth today. Chapter 4 shows how.', w: '', on: 6 }
+  ];
+  var step = 0, stepbar = document.getElementById('stepbar'), cap = document.getElementById('cap');
+  for (var s2 = 0; s2 < STEPS.length; s2++) stepbar.appendChild(document.createElement('i'));
+  function showStep() {
+    var s = STEPS[step];
+    var html = '<span class="small">Piece ' + (step + 1) + ' of ' + STEPS.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    cap.innerHTML = html;
+    for (var q = 1; q <= 6; q++) document.getElementById('q' + q).classList.toggle('off', q > s.on);
+    stepbar.querySelectorAll('i').forEach(function (b, idx) { b.classList.toggle('on', idx <= step); });
+    document.getElementById('prevBtn').disabled = step <= 0;
+    document.getElementById('nextBtn').disabled = step >= STEPS.length - 1;
+  }
+  document.getElementById('nextBtn').addEventListener('click', function () { if (step < STEPS.length - 1) { step++; showStep(); } });
+  document.getElementById('prevBtn').addEventListener('click', function () { if (step > 0) { step--; showStep(); } });
+  if (location.hash === '#full') step = STEPS.length - 1;
+  showStep();
+
+  // Chapter 3: the trip of a Buy order
+  var TRIP = [
+    ['1. You tap Buy', 'You say: buy 1 share at up to 500 rupees. Your bank account must have the money ready.', ''],
+    ['2. Your broker', 'The app checks you have the money, then sends your order to the exchange in a split second. Only SEBI-registered brokers can do this.', 'Without it: you cannot reach the exchange yourself. Exchanges only deal with brokers.'],
+    ['3. The exchange finds a seller', 'NSE or BSE keeps a queue of buyers and sellers. A computer matches your order with someone willing to sell at 500 or less. You will never know who it is.', 'Without it: you would have to find a seller yourself, like selling a used bike.'],
+    ['4. Clearing: the guarantee', 'The clearing corporation steps in the middle. It promises the seller will get money and you will get the share, even if one side fails to pay.', 'Without it: you would worry that the stranger might take your money and never send the share.'],
+    ['5. The depository moves the share', 'CDSL or NSDL keeps a record of who owns every share. It moves 1 share from the seller\'s demat account to yours.', 'Without it: shares would be paper certificates, easy to lose, fake or steal. That was India before 1996.'],
+    ['6. The share is yours', 'The next working day (T+1) the share shows in your demat account. The seller gets the money. Done.', ''],
+    ['SEBI: the referee', 'SEBI (Securities and Exchange Board of India) makes the rules for everyone above. It punishes cheating, like insiders trading on secret news.', 'Without it: big players could cheat small investors, and people would stop trusting the market.']
+  ];
+  var boxes = document.querySelectorAll('#chain .box'), links = ['k1', 'k2', 'k3', 'k4', 'k5'], chOut = document.getElementById('chOut'), timers = [];
+  function showBox(i) {
+    boxes.forEach(function (b, j) { b.classList.toggle('sel', j === i); });
+    chOut.innerHTML = '<b>' + TRIP[i][0] + '</b><br>' + TRIP[i][1] + (TRIP[i][2] ? '<br><span class="wrong" style="font-weight:400">' + TRIP[i][2] + '</span>' : '');
+  }
+  function play() {
+    timers.forEach(clearTimeout); timers = [];
+    boxes.forEach(function (b) { b.classList.remove('lit'); });
+    links.forEach(function (id) { document.getElementById(id).classList.remove('lit'); });
+    var delay = reduced ? 0 : 900;
+    for (var j = 0; j < 7; j++) (function (j) {
+      timers.push(setTimeout(function () {
+        boxes[j].classList.add('lit'); showBox(j);
+        if (j > 0 && j < 6) document.getElementById(links[j - 1]).classList.add('lit');
+      }, j * delay));
+    })(j);
+  }
+  boxes.forEach(function (b, j) { onKey(b, function () { showBox(j); }); });
+  document.getElementById('playBtn').addEventListener('click', play);
+  showBox(0);
+
+  // Chapter 4: order book
+  var price = 500, bidsEl = document.getElementById('bids'), asksEl = document.getElementById('asks'), ltp = document.getElementById('ltp'), bookOut = document.getElementById('bookOut');
+  function qty() { return 20 + Math.floor(Math.random() * 180); }
+  function renderBook() {
+    var b = '', a = '';
+    for (var k = 0; k < 4; k++) {
+      b += '<div class="lv' + (k === 0 ? ' best' : '') + '"><span>&#8377;' + (price - 0.5 * (k + 1)).toFixed(2) + '</span><span>' + qty() + '</span></div>';
+      a += '<div class="lv' + (k === 0 ? ' best' : '') + '"><span>&#8377;' + (price + 0.5 * (k + 1)).toFixed(2) + '</span><span>' + qty() + '</span></div>';
+    }
+    bidsEl.innerHTML = b; asksEl.innerHTML = a;
+    ltp.textContent = '₹' + price.toFixed(2);
+    if (!reduced) { ltp.classList.remove('flash'); void ltp.offsetWidth; ltp.classList.add('flash'); }
+  }
+  var nBtns = document.querySelectorAll('#newsBtns button');
+  nBtns.forEach(function (btn) { btn.addEventListener('click', function () {
+    var n = btn.getAttribute('data-n'), old = price, ticks = 2 + Math.floor(Math.random() * 5), deals = [];
+    nBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'); });
+    if (n === 'good') {
+      for (var t = 1; t <= ticks; t++) deals.push('₹' + (old + 0.5 * t).toFixed(2));
+      price = old + 0.5 * ticks;
+      bookOut.innerHTML = '<b>More people want to buy.</b> Buyers stop waiting and take the cheapest sellers: ' + deals.join(', ') + '. Each deal is the new price. Up ' + (price - old).toFixed(2) + ' rupees.';
+    } else if (n === 'bad') {
+      for (var t2 = 1; t2 <= ticks; t2++) deals.push('₹' + (old - 0.5 * t2).toFixed(2));
+      price = old - 0.5 * ticks;
+      bookOut.innerHTML = '<b>More people want to sell.</b> Sellers stop waiting and accept the best buyers: ' + deals.join(', ') + '. Each deal is the new price. Down ' + (old - price).toFixed(2) + ' rupees.';
+    } else {
+      price = old + (Math.random() < 0.5 ? -0.5 : 0.5);
+      bookOut.innerHTML = '<b>Nothing new.</b> Buyers and sellers are balanced. One small deal at ₹' + price.toFixed(2) + '. The price just wiggles.';
+    }
+    renderBook();
+  }); });
+  renderBook();
+  bookOut.innerHTML = 'The best buyer offers ₹499.50. The best seller wants ₹500.50. Nobody agrees, so no deal yet. Press a button.';
+
+  // Chapter 4: P/E
+  var eps = document.getElementById('eps'), pe = document.getElementById('pe');
+  function updPE() {
+    var e = +eps.value, p = +pe.value, pr2 = e * p, ey = 100 / p;
+    document.getElementById('epsV').textContent = e;
+    document.getElementById('peV').textContent = p;
+    document.getElementById('price').textContent = fmt(pr2);
+    document.getElementById('ey').textContent = ey.toFixed(1);
+    var st = document.getElementById('peStatus');
+    if (p >= 35) { st.className = 'status bad'; st.textContent = 'Very excited mood. You pay for ' + p + ' years of today\'s profit. Only worth it if profit grows fast for many years. If growth disappoints, the price can crash.'; }
+    else if (p <= 12) { st.className = 'status ok'; st.textContent = 'Gloomy mood. The share is cheap compared with its profit. Either people expect problems, or it is a bargain.'; }
+    else { st.className = 'status ok'; st.textContent = 'Normal mood. The share gives ' + ey.toFixed(1) + ' rupees of profit per 100 rupees, less than an FD today. People accept that because they expect profits to grow every year. An FD never grows.'; }
+  }
+  [eps, pe].forEach(function (x) { x.addEventListener('input', updPE); }); updPE();
+
+  // Chapter 5: Sensex chart (log scale)
+  var SX = [
+    [1979.25, 100, 'Apr 1979: 100', 'The starting line. The Sensex was set to 100.'],
+    [1990.55, 1000, 'Jul 1990: 1,000', 'Ten times in 11 years.'],
+    [1992.3, 4467, 'Apr 1992: about 4,500', 'The Harshad Mehta scam. Prices were pumped up with misused bank money. Then it crashed by more than half. SEBI got full legal powers that year.'],
+    [2000.1, 5900, 'Feb 2000: about 5,900', 'The dotcom bubble. Everyone wanted tech shares at any price. Very high P/E.'],
+    [2003.3, 2900, 'Apr 2003: about 2,900', 'Back below the 1992 level. Eleven years with no gain. Patience was tested hard.'],
+    [2008.03, 21000, 'Jan 2008: about 21,000', 'A huge boom. Seven times in five years.'],
+    [2009.2, 8200, 'Mar 2009: about 8,200', 'The world financial crisis. Down about 60% in 14 months. Back above 20,000 by late 2010.'],
+    [2020.05, 42000, 'Jan 2020: about 42,000', 'A new record before Covid.'],
+    [2020.23, 26000, 'Mar 2020: about 26,000', 'Covid. Down 38% in two months. A new record high by November 2020.'],
+    [2024.72, 85978, 'Sep 2024: about 86,000', 'The record high so far.'],
+    [2026.91, 85021, '30 Nov 2026: about 85,000', 'After a weak year, a jump of over 1,600 points in one day as oil prices fell. The Nifty went back above 26,000 for the first time in 11 months.']
+  ];
+  function sxX(y) { return 40 + (y - 1978) / 50 * 310; }
+  function sxY(v) { return 170 - (Math.log(v) / Math.LN10 - 2) * 50; }
+  var sg = document.getElementById('sxGrid');
+  [[100, '100'], [1000, '1,000'], [10000, '10,000'], [100000, '1 lakh']].forEach(function (g) {
+    sg.appendChild(el('line', { x1: 40, x2: 350, y1: sxY(g[0]), y2: sxY(g[0]), stroke: 'var(--line)', 'stroke-width': 1 }));
+    sg.appendChild(el('text', { x: 36, y: sxY(g[0]) + 4, 'text-anchor': 'end', 'class': 'plotlab' }, g[1]));
+  });
+  [1980, 1990, 2000, 2010, 2020].forEach(function (y) { sg.appendChild(el('text', { x: sxX(y), y: 192, 'text-anchor': 'middle', 'class': 'plotlab' }, y)); });
+  document.getElementById('sxLine').setAttribute('points', SX.map(function (s) { return sxX(s[0]).toFixed(1) + ',' + sxY(s[1]).toFixed(1); }).join(' '));
+  var sxPts = document.getElementById('sxPts'), sxOut = document.getElementById('sxOut'), sxEls = [];
+  SX.forEach(function (s, i) {
+    var g = el('g', { 'class': 'pt', tabindex: '0', role: 'button', 'aria-label': s[2] });
+    g.appendChild(el('circle', { cx: sxX(s[0]).toFixed(1), cy: sxY(s[1]).toFixed(1), r: 11, 'class': 'hit' }));
+    g.appendChild(el('circle', { cx: sxX(s[0]).toFixed(1), cy: sxY(s[1]).toFixed(1), r: 5 }));
+    sxPts.appendChild(g); sxEls.push(g);
+    function show() { sxEls.forEach(function (x, j) { x.classList.toggle('on', j === i); }); sxOut.innerHTML = '<b>' + s[2] + '</b><br>' + s[3]; }
+    onKey(g, show);
+    if (i === 8) show();
+  });
+
+  // Chapter 5: panic test
+  var START = 12200, LOW = 7600, NOW = 26150, FD_YEARS = 6.69;
+  var pBtns = document.querySelectorAll('#panicBtns button');
+  function showPanic(c) {
+    pBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-c') === c ? 'true' : 'false'); });
+    var st = document.getElementById('pStatus'), end;
+    if (c === 'hold') {
+      end = 100000 * NOW / START;
+      st.className = 'status ok';
+      st.textContent = 'You held. 26,150 / 12,200 = 2.14 times. Your 1 lakh became about ' + fmt(end) + ' rupees, before dividends. The crash was scary, but it was temporary.';
+    } else {
+      var sold = 100000 * LOW / START; end = sold * Math.pow(1.06, FD_YEARS);
+      st.className = 'status bad';
+      st.textContent = 'You sold at the bottom for ' + fmt(sold) + ' rupees. The FD grew it to about ' + fmt(end) + '. You turned a temporary fall into a permanent loss, and missed the whole recovery.';
+    }
+    document.getElementById('pEnd').textContent = fmt(end);
+  }
+  pBtns.forEach(function (b) { b.addEventListener('click', function () { showPanic(b.getAttribute('data-c')); }); });
+  showPanic('hold');
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl11-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl11-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl11-explain') || '';
+  box.addEventListener('input', function () { store.set('dl11-explain', box.value); });
+})();
+</script>
+</body>
+</html>
