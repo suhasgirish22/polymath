@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 12: Mutual funds and index funds</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* Step-through stage (same pattern as the 3D builder) */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; padding: 10px 6px; }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+
+/* Day 12 extras */
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.svbig { font-family: var(--font-display); font-size: 17px; font-weight: 800; fill: var(--ink); }
+.hot { color: var(--warn); font-weight: 700; }
+.flow { stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.part { transition: opacity .45s; }
+.part.off { opacity: 0; }
+.part.off .flow { animation: none; }
+.unit { transition: fill .3s; }
+.lane { transition: width 1.4s ease-out; }
+.vbar { transition: height .5s, y .5s; }
+@media (prefers-reduced-motion: reduce) {
+  .part, .unit, .lane, .vbar { transition: none; }
+  .flow { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 12 of 365</span>
+    <span class="chip">Week 2: Money</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How can a lazy fund beat the experts?</h1>
+  <p class="lead">Today you will pool money with strangers, race 12 star fund managers against a fund with no manager, and watch a small fee eat lakhs of rupees.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Your cousin puts &#8377;5,000 a month into a fund run by a famous expert. The expert has a big team. They study companies all day.</p>
+  <p class="say">Your friend puts &#8377;5,000 a month into a "lazy" fund. It has no expert. It just buys the 50 biggest companies in the Nifty 50, and does nothing else.</p>
+  <p class="say"><b>After 10 years, who is more likely to have more money?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Your cousin. Experts know which shares to pick.</button>
+    <button type="button" data-a="1">Your friend, with the lazy fund</button>
+    <button type="button" data-a="0">Exactly the same. Both own the same kind of shares.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>A mutual fund is a shared basket</h2>
+  <p>Yesterday you learned that a share is a slice of one business. But one share of a big company can cost &#8377;3,000. To own 50 good companies, you would need lakhs.</p>
+  <p>So lakhs of people put their money into one big pot. Someone buys many shares with the pot. Everyone owns a small part of the <b>whole basket</b>. That pot is a <b>mutual fund</b>.</p>
+  <p>Think of a shared cab. One driver, many passengers, everyone pays a part. Nobody needs to buy a car.</p>
+  <p>When you put money in, you get <b>units</b>. A unit is a coupon that says "I own this much of the pot". The price of one unit is the <b>NAV</b> (Net Asset Value).</p>
+  <p class="note">NAV = value of everything in the pot &divide; number of units. Pot worth &#8377;10,000, 1,000 units: NAV = &#8377;10.</p>
+  <p>Below, the pot holds 1,000 units. Move the market. Then see what &#8377;1,000 from you buys today.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 190" role="img" aria-labelledby="potTitle">
+      <title id="potTitle">A grid of 100 squares, each standing for 10 units of the fund. Your new units are shown in orange.</title>
+      <g id="potGrid"></g>
+      <text x="250" y="26" class="svlab">POT VALUE</text>
+      <text id="potVal" x="250" y="46" class="svbig">&#8377;10,000</text>
+      <text x="250" y="78" class="svlab">NAV (1 UNIT)</text>
+      <text id="navVal" x="250" y="98" class="svbig">&#8377;10.00</text>
+      <rect x="250" y="122" width="12" height="12" rx="2" fill="var(--water)"/>
+      <text x="268" y="132" class="plotlab">others' units</text>
+      <rect x="250" y="142" width="12" height="12" rx="2" fill="var(--accent)"/>
+      <text x="268" y="152" class="plotlab">your new units</text>
+      <text x="10" y="184" class="plotlab">each square = 10 units</text>
+    </svg>
+  </div>
+  <label for="mkt" class="ctrl"><span><b>The shares in the pot move:</b> <span id="mktV" class="mono">0</span>%</span><input id="mkt" type="range" min="-40" max="60" step="5" value="0"></label>
+  <div class="readouts">
+    <div class="tile"><div class="small">NAV today</div><div class="big">&#8377;<span id="nav2">10.00</span></div></div>
+    <div class="tile"><div class="small">Your &#8377;1,000 buys</div><div class="big"><span id="myUnits">100</span> units</div></div>
+  </div>
+  <p id="potStatus" class="status ok"></p>
+  <p>Notice: a new person never "dilutes" the old ones. You pay today's NAV, so the pot grows by exactly what you add. Everyone's unit stays worth the same.</p>
+  <details>
+    <summary>Quick check: Fund A has NAV &#8377;15. Fund B has NAV &#8377;150. Which is cheaper?</summary>
+    <p>Neither. NAV only tells you where the fund started and how much it has grown. &#8377;1,000 buys 66 units of A or 6.6 units of B. If both pots grow 10%, you gain &#8377;100 either way.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Who holds your money?</h2>
+  <p>You hand money to a company you have never visited. What stops them from running away with it? Press <b>Next</b> to build a mutual fund, one piece at a time.</p>
+  <div class="stage" id="mfStage">
+    <svg viewBox="0 0 360 290" role="img" aria-labelledby="mfTitle">
+      <title id="mfTitle">Investors put money into the fund pot and get units. The fund house's manager decides what to buy. The pot owns a basket of shares. A custodian bank holds the shares, trustees watch the fund house, and SEBI watches everyone.</title>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker></defs>
+      <g class="part" id="q1">
+        <rect x="10" y="8" width="340" height="40" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="180" y="25" text-anchor="middle" class="svlab">YOU + LAKHS OF OTHER INVESTORS</text>
+        <text x="180" y="40" text-anchor="middle" class="plotlab">&#8377;500, &#8377;5,000, &#8377;5 lakh...</text>
+        <path class="flow" d="M150,50 L150,92" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="144" y="76" text-anchor="end" class="plotlab">money</text>
+        <rect x="110" y="96" width="140" height="48" rx="24" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="117" text-anchor="middle" class="svlab">THE FUND (POT)</text>
+        <text x="180" y="132" text-anchor="middle" class="plotlab">one scheme</text>
+      </g>
+      <g class="part off" id="q2">
+        <path class="flow" d="M210,92 L210,52" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="216" y="76" class="plotlab">units at NAV</text>
+      </g>
+      <g class="part off" id="q3">
+        <rect x="8" y="160" width="100" height="46" rx="10" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>
+        <text x="58" y="179" text-anchor="middle" class="svlab">FUND HOUSE</text>
+        <text x="58" y="195" text-anchor="middle" class="plotlab">AMC + manager</text>
+        <path class="flow" d="M70,156 L112,136" fill="none" stroke="var(--water)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="8" y="146" class="plotlab">decides</text>
+      </g>
+      <g class="part off" id="q4">
+        <path class="flow" d="M180,148 L180,166" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <g id="basket"></g>
+        <text x="180" y="226" text-anchor="middle" class="plotlab">a basket of 30 to 100 companies</text>
+      </g>
+      <g class="part off" id="q5">
+        <rect x="256" y="160" width="96" height="46" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="304" y="179" text-anchor="middle" class="svlab">CUSTODIAN</text>
+        <text x="304" y="195" text-anchor="middle" class="plotlab">a bank holds it</text>
+        <rect x="256" y="96" width="96" height="46" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="304" y="115" text-anchor="middle" class="svlab">TRUSTEES</text>
+        <text x="304" y="131" text-anchor="middle" class="plotlab">guard investors</text>
+      </g>
+      <g class="part off" id="q6">
+        <rect x="10" y="240" width="340" height="40" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="265" text-anchor="middle" class="svlab">WATCHING EVERYONE: SEBI</text>
+      </g>
+    </svg>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next piece</button>
+  </div>
+  <p class="note"><b>Remember this picture:</b> the fund house <b>decides</b> what to buy. But it does not <b>keep</b> the shares. A separate bank does. So the fund house cannot just walk away with your money.</p>
+  <p class="small">The risk that stays: the shares in the basket can fall. SEBI protects you from cheating, not from the market.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>The race: 12 experts against a copy machine</h2>
+  <p>An <b>active fund</b> pays a manager to pick shares, trying to beat the market. An <b>index fund</b> has no picker. It copies a list, like the Nifty 50, in the same amounts. It only tries to <b>match</b> the market.</p>
+  <p>Here is the key idea. Together, all the managers <b>are</b> the market. So before fees, the average manager gets the market's return. Some win, some lose, by luck and skill.</p>
+  <p>But then each one takes a fee every year. Press Run. Each bar is &#8377;1 lakh after 10 years. Then change the fees and run again.</p>
+  <div class="row" id="feeBtns">
+    <button type="button" data-f="0">No fees (dream world)</button>
+    <button type="button" data-f="0.8">Direct plan fees</button>
+    <button type="button" data-f="1.6" aria-pressed="true">Regular plan fees</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 262" role="img" aria-labelledby="raceTitle">
+      <title id="raceTitle">Thirteen horizontal bars. Twelve are active fund managers. One is the index fund. A dashed line marks where the index fund finished.</title>
+      <g id="lanes"></g>
+      <line id="finish" x1="250" x2="250" y1="6" y2="232" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4"/>
+      <text id="finishLab" x="250" y="250" text-anchor="middle" class="plotlab">index fund finish</text>
+    </svg>
+  </div>
+  <div class="row"><button type="button" id="runBtn" class="primary">Run 10 years</button></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Experts who beat the index</div><div class="big"><span id="winners">-</span> of 12</div></div>
+    <div class="tile"><div class="small">Index fund: &#8377;1 lakh became</div><div class="big">&#8377;<span id="idxEnd">-</span></div></div>
+  </div>
+  <p id="raceStatus" class="status ok">Press Run to start the race.</p>
+  <p>Now the real world. S&amp;P checks Indian funds twice a year (the <b>SPIVA</b> report). Up to June 2026, over 10 years, about <b>74 out of 100</b> large-cap active funds did worse than their index. Over 5 years it was about 85 out of 100.</p>
+  <p>And the winners change. A fund that was top for 5 years is often average for the next 5. So "pick last year's star" does not work well either.</p>
+  <details>
+    <summary>Index fund or ETF: what is the difference?</summary>
+    <p>Both copy an index. You buy an <b>index fund</b> from the fund house at the end-of-day NAV, like any mutual fund. An <b>ETF</b> (Exchange Traded Fund) is traded on NSE or BSE like a share, during the day. You need a demat account (Day 11) to buy an ETF.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>The tiny fee that eats lakhs</h2>
+  <p>Every fund takes a yearly fee from the pot. It is called the <b>expense ratio</b>. You never see a bill. The NAV is just a little lower each day.</p>
+  <p>1% sounds tiny. But it is 1% of your <b>whole pot</b>, every year, forever. Not 1% of your profit.</p>
+  <p>There are two versions of almost every fund:</p>
+  <ul class="plain">
+    <li><b>Regular plan:</b> bought through an agent or bank. Part of the fee is the agent's commission, every year.</li>
+    <li><b>Direct plan:</b> bought straight from the fund house or a direct app. No commission, so a lower fee. Same manager, same shares.</li>
+  </ul>
+  <p>Try it. We assume the shares grow 12% a year before fees. That is only an example, not a promise.</p>
+  <label for="sipAmt" class="ctrl"><span><b>Monthly SIP:</b> &#8377;<span id="sipV" class="mono">5,000</span></span><input id="sipAmt" type="range" min="1000" max="25000" step="500" value="5000"></label>
+  <label for="yrs" class="ctrl"><span><b>For how many years:</b> <span id="yrsV" class="mono">20</span></span><input id="yrs" type="range" min="5" max="30" step="1" value="20"></label>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="feeTitle">
+      <title id="feeTitle">Four bars: money you put in, then the final value with an index fund at 0.2% fee, an active direct plan at 0.8%, and an active regular plan at 1.6%.</title>
+      <line x1="10" x2="350" y1="160" y2="160" stroke="var(--line)" stroke-width="2"/>
+      <rect id="b0" class="vbar" x="22" width="60" y="160" height="0" fill="var(--steel)"/>
+      <rect id="b1" class="vbar" x="106" width="60" y="160" height="0" fill="var(--good)"/>
+      <rect id="b2" class="vbar" x="190" width="60" y="160" height="0" fill="var(--accent)"/>
+      <rect id="b3" class="vbar" x="274" width="60" y="160" height="0" fill="var(--warn)"/>
+      <text id="t0" x="52" y="150" text-anchor="middle" class="svlab"></text>
+      <text id="t1" x="136" y="150" text-anchor="middle" class="svlab"></text>
+      <text id="t2" x="220" y="150" text-anchor="middle" class="svlab"></text>
+      <text id="t3" x="304" y="150" text-anchor="middle" class="svlab"></text>
+      <text x="52" y="176" text-anchor="middle" class="plotlab">You put in</text>
+      <text x="136" y="176" text-anchor="middle" class="plotlab">Index, 0.2%</text>
+      <text x="220" y="176" text-anchor="middle" class="plotlab">Active direct</text>
+      <text x="220" y="190" text-anchor="middle" class="plotlab">0.8%</text>
+      <text x="304" y="176" text-anchor="middle" class="plotlab">Active regular</text>
+      <text x="304" y="190" text-anchor="middle" class="plotlab">1.6%</text>
+    </svg>
+  </div>
+  <p id="feeStatus" class="status bad"></p>
+  <p class="small">Fees here are typical, not exact. Many Nifty 50 index funds (direct) charge about 0.1% to 0.3% a year. From April 2026, SEBI's new rules cap the fund house fee for index funds and ETFs at 0.9%. Check the real number on the fund's page.</p>
+  <details>
+    <summary>Quick check: why can a manager's fee hurt more than a bad year?</summary>
+    <p>A bad year comes and goes. The fee comes every single year, on the whole pot, and it compounds (Day 10). Over 20 years, 1.4% extra a year takes away about 15% of your final money.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>SIP: buying on autopilot</h2>
+  <p>A <b>SIP</b> (Systematic Investment Plan) takes a fixed amount from your bank every month and buys units. Like an EMI, but for yourself.</p>
+  <p>Same &#8377;5,000 every month. When NAV is low, it buys <b>more</b> units. When NAV is high, it buys <b>fewer</b>. Pick a year and compare with putting all &#8377;60,000 in on day one.</p>
+  <div class="row" id="pathBtns">
+    <button type="button" data-p="crash" aria-pressed="true">A crash year (like 2020)</button>
+    <button type="button" data-p="rise">A smooth rising year</button>
+  </div>
+  <div class="row" id="modeBtns">
+    <button type="button" data-m="sip" aria-pressed="true">SIP: &#8377;5,000 a month</button>
+    <button type="button" data-m="lump">All &#8377;60,000 in month 1</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="sipTitle">
+      <title id="sipTitle">Twelve months. The line is the NAV each month. The bars show how many units were bought that month.</title>
+      <g id="sipBars"></g>
+      <polyline id="navLine" fill="none" stroke="var(--water)" stroke-width="2.5"/>
+      <g id="sipLabels"></g>
+      <rect x="10" y="4" width="12" height="12" rx="2" fill="var(--accent)"/><text x="26" y="14" class="plotlab">units bought</text>
+      <line x1="120" x2="140" y1="10" y2="10" stroke="var(--water)" stroke-width="2.5"/><text x="144" y="14" class="plotlab">NAV</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Units you own</div><div class="big"><span id="uTot">-</span></div></div>
+    <div class="tile"><div class="small">Your cost per unit</div><div class="big">&#8377;<span id="avgCost">-</span></div></div>
+    <div class="tile"><div class="small">Worth at year end</div><div class="big">&#8377;<span id="sipEnd">-</span></div></div>
+  </div>
+  <p id="sipStatus" class="status ok"></p>
+  <p>So the honest answer: SIP does not always win. Its real power is <b>habit</b>. You invest every month without guessing the market, and a crash makes you buy cheap instead of panic.</p>
+  <p>India loves it. In September 2026, SIPs brought in a record <b>&#8377;32,490 crore</b> in one month. By October 2026, Indian mutual funds held about <b>&#8377;83 lakh crore</b>, in about 29 crore folios (accounts).</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"A new fund with NAV &#8377;10 is a bargain."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. A low NAV is not cheap. It only means the fund is new. What matters is what is inside the basket and the fee.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Pick the fund with the best returns last year."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Top funds rarely stay on top. Last year's winner often just had the right kind of shares at the right time. Look at long periods, fees, and the index.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"If the fund house shuts down, my money is gone."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The shares are held by a custodian bank in the fund's name, not the fund house's. Trustees can move the fund to another fund house. Your units still exist. Market falls are the real risk.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (ABOUT 10 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/DzYwB3uSU-c" title="Open-ended mutual fund (part 1), by Khan Academy" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=DzYwB3uSU-c" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Open-ended mutual fund (part 1)</b><br><span style="color:#C3CAD1;font-size:.9rem">Khan Academy, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 1. Sal draws a pot and works out the NAV by hand, in dollars. Pause when a new investor joins, and say how many units they get before he does.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small checks, no new money needed</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>If you own any mutual fund, find its full name in your app or CAS statement. Does it say "Direct" or "Regular"?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Look up the expense ratio of one fund you own, and of one Nifty 50 index fund (direct). Put both into Chapter 4 in your head: how big is the gap?</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Open any fund's factsheet. Find the riskometer (the dial from Low to Very High) and the top 10 shares it holds.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Pick one active large-cap fund. Compare its 10-year return with its benchmark index (shown on its page). Did the expert win?</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only. This lesson explains ideas. It is not advice on which fund to buy.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. A pot is worth &#8377;50,000 and has 2,000 units. What is the NAV? What does &#8377;1,000 buy?</summary><p>50,000 &divide; 2,000 = &#8377;25 per unit. &#8377;1,000 buys 40 units.</p></details>
+  <details><summary>2. Why do most active funds lose to the index over 10 years?</summary><p>Together, managers are the market, so before fees the average manager gets the market return. After a fee of 1% to 2% every year, most end up behind a cheap index fund.</p></details>
+  <details><summary>3. What is the difference between a direct and a regular plan?</summary><p>Same fund, same shares. The regular plan has a higher yearly fee because it pays the agent a commission. Over 20 years that gap can be lakhs.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 11, Stock market basics):</b></p>
+  <details><summary>4. You buy a share on your app. Who gets your money?</summary><p>Another person who is selling. The company got money only once, at its IPO.</p></details>
+  <details><summary>5. Expected profit per share is &#8377;30 and the P/E is 20. What is the price?</summary><p>30 &times; 20 = &#8377;600.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 5, Gearbox and clutch):</b></p>
+  <details><summary>6. What happens inside when you press the clutch pedal down?</summary><p>The clutch plate is pulled away from the engine's flywheel. The engine keeps spinning, but its power no longer reaches the gearbox and wheels. Now you can change gear or stop without stalling.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what a mutual fund and NAV are, who keeps the money safe, why index funds often win, what the expense ratio does, and what a SIP is.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. A mutual fund is..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 11, Stock market:</b> an equity fund is just a basket of the shares you met yesterday. Its NAV moves with their prices.</li>
+    <li><b>Day 10, Interest rates:</b> debt funds hold loans (bonds). When the RBI raises rates, old bonds are worth less, so debt fund NAVs dip.</li>
+    <li><b>History:</b> India's first mutual fund was the Unit Trust of India (UTI), set up in 1963. The first index fund for ordinary people was started by John Bogle of Vanguard in the USA in 1976. People laughed at it. Today it is one of the biggest funds in the world.</li>
+    <li><b>Tomorrow, insurance:</b> a mutual fund grows money. Insurance protects it. Why mixing the two in one product is often a costly idea.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Common fund types</caption>
+        <thead><tr><th>Type</th><th>What it holds</th><th>Good for</th></tr></thead>
+        <tbody>
+          <tr><td>Large-cap / Index</td><td>Top 100 companies, or an index like Nifty 50</td><td>Long term, 5+ years</td></tr>
+          <tr><td>Flexi-cap</td><td>Any size of company, manager's choice</td><td>Long term</td></tr>
+          <tr><td>Mid / Small-cap</td><td>Smaller companies. Bigger swings.</td><td>Very long term, strong stomach</td></tr>
+          <tr><td>ELSS</td><td>Shares, with a 3-year lock-in</td><td>Tax saving under the old tax regime</td></tr>
+          <tr><td>Hybrid</td><td>A mix of shares and bonds</td><td>Smoother ride</td></tr>
+          <tr><td>Debt</td><td>Bonds: loans to government and companies</td><td>1 to 3 years</td></tr>
+          <tr><td>Liquid</td><td>Very short loans, up to 91 days</td><td>Emergency fund, parking cash</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>NAV:</b> pot value &divide; units. Worked out once a day, after the market closes.</li>
+      <li><b>AMC:</b> Asset Management Company, the fund house. <b>RTA:</b> CAMS or KFintech, who keep the record of your units.</li>
+      <li><b>Expense ratio (TER):</b> yearly fee, taken from the pot daily. Compare direct plans with direct plans.</li>
+      <li><b>Exit load:</b> a fee for leaving early. Often 1% if you sell an equity fund within a year (varies by fund).</li>
+      <li><b>Benchmark:</b> the index a fund is compared with. Always check if it beat its benchmark over 5 and 10 years.</li>
+      <li><b>Tax on equity funds (Day 14 has more):</b> sold after 1 year, 12.5% on gains above &#8377;1.25 lakh a year. Sold within 1 year, 20%.</li>
+      <li><b>India, Oct 2026:</b> about &#8377;83.4 lakh crore in mutual funds, about 28.8 crore folios. SIP record: &#8377;32,490 crore in Sept 2026.</li>
+      <li><b>SPIVA India, to June 2026:</b> large-cap active funds that lost to the index: 80% over 3 years, 85% over 5 years, 74% over 10 years.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="011-stock-market-basics.html">&larr; Day 11: Stock market basics</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 13, Insurance (tomorrow)</span>
+</nav>
+
+</main>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var NS = 'http://www.w3.org/2000/svg';
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function el(tag, attrs, txt) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function lakh(n) { return n >= 1e7 ? (n / 1e7).toFixed(2) + ' cr' : (n / 1e5).toFixed(1) + ' L'; }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Over 10 years, about <b>3 out of 4</b> expert-run large-cap funds in India did worse than the lazy index. The experts are not stupid. The reason is simple maths plus a <b>fee</b>. Chapters 3 and 4 let you see it happen.';
+    });
+  });
+
+  // Chapter 1: the pot
+  var potGrid = document.getElementById('potGrid'), cells = [];
+  for (var i = 0; i < 120; i++) {
+    var r = el('rect', { x: 10 + (i % 12) * 19, y: 8 + Math.floor(i / 12) * 16, width: 16, height: 13, rx: 2.5, 'class': 'unit' });
+    potGrid.appendChild(r); cells.push(r);
+  }
+  var mkt = document.getElementById('mkt');
+  function updPot() {
+    var m = +mkt.value, value = 10000 * (1 + m / 100), nav = value / 1000, mine = 1000 / nav;
+    var myCells = Math.round(mine / 10);
+    cells.forEach(function (c, j) {
+      c.setAttribute('fill', j < 100 ? 'var(--water)' : (j < 100 + myCells ? 'var(--accent)' : 'transparent'));
+    });
+    document.getElementById('mktV').textContent = (m > 0 ? '+' : '') + m;
+    document.getElementById('potVal').textContent = '₹' + fmt(value);
+    document.getElementById('navVal').textContent = '₹' + nav.toFixed(2);
+    document.getElementById('nav2').textContent = nav.toFixed(2);
+    document.getElementById('myUnits').textContent = mine.toFixed(1);
+    var st = document.getElementById('potStatus');
+    if (m < 0) { st.className = 'status ok'; st.textContent = 'The shares fell, so each unit is worth less: ₹' + nav.toFixed(2) + '. Bad for old investors. But your ₹1,000 now buys ' + mine.toFixed(1) + ' units instead of 100. Cheap units.'; }
+    else if (m > 0) { st.className = 'status ok'; st.textContent = 'The shares rose, so each unit is worth ₹' + nav.toFixed(2) + '. Old investors gained ' + m + '%. Your ₹1,000 buys only ' + mine.toFixed(1) + ' units, but each one is worth more.'; }
+    else { st.className = 'status ok'; st.textContent = 'Pot ₹10,000 ÷ 1,000 units = ₹10 per unit. Your ₹1,000 buys 100 units.'; }
+  }
+  mkt.addEventListener('input', updPot); updPot();
+
+  // Chapter 2: basket of companies
+  var basket = document.getElementById('basket');
+  ['BANK', 'IT', 'CAR', 'OIL', 'SOAP', 'DRUG', 'PHONE', 'POWER'].forEach(function (n, k) {
+    var x = 116 + (k % 4) * 33, y = 170 + Math.floor(k / 4) * 22;
+    basket.appendChild(el('rect', { x: x, y: y, width: 30, height: 18, rx: 4, fill: 'var(--water)', opacity: 0.85 }));
+    basket.appendChild(el('text', { x: x + 15, y: y + 12.5, 'text-anchor': 'middle', 'font-size': 7.5, 'font-family': 'var(--font-display)', 'font-weight': 600, fill: '#fff' }, n));
+  });
+
+  var STEPS = [
+    { t: 'Investors fill the pot', d: 'You and lakhs of others put money into one fund. Each fund (called a scheme) is a separate pot with its own rules, like "only the Nifty 50".', w: 'Without it: you would need lakhs of rupees to own many companies, and you would have to pick them all yourself.', on: 1 },
+    { t: 'You get units', d: 'For your money, the fund gives you units at today\'s NAV. Your units are your share of the pot. A record keeper (CAMS or KFintech) writes them under your name and PAN.', w: 'Without it: nobody could say how much of the pot is yours when you want to leave.', on: 2 },
+    { t: 'The fund house decides', d: 'A fund house, also called an AMC (Asset Management Company), runs the fund. In an active fund, its manager picks the shares. In an index fund, a computer just copies the index. Examples: SBI MF, HDFC MF, ICICI Prudential MF.', w: 'Without it: nobody would do the buying, selling and daily NAV work. This is what the fee pays for.', on: 3 },
+    { t: 'The basket of shares', d: 'The pot buys shares of many companies across many businesses. If one company does badly, it is a small part of the basket. This spreading is called diversification.', w: 'Without it: one bad company could wipe out a big part of your money.', on: 4 },
+    { t: 'Custodian and trustees: the guards', d: 'The shares are not kept by the fund house. A custodian, usually a big bank, holds them in the fund\'s name. Trustees are a separate board whose job is to protect investors and check the fund house.', w: 'Without them: the fund house could misuse the money. Keeping "who decides" and "who holds" separate is the main safety lock.', on: 5 },
+    { t: 'SEBI: the referee', d: 'SEBI writes the rules: what each type of fund may buy, how much fee it may charge, and what it must tell you every month. It can punish a fund house that breaks them.', w: 'Without it: funds could hide risks and charge any fee they liked.', on: 6 }
+  ];
+  var step = 0, stepbar = document.getElementById('stepbar'), cap = document.getElementById('cap');
+  for (var s2 = 0; s2 < STEPS.length; s2++) stepbar.appendChild(document.createElement('i'));
+  function showStep() {
+    var s = STEPS[step];
+    var html = '<span class="small">Piece ' + (step + 1) + ' of ' + STEPS.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    cap.innerHTML = html;
+    for (var q = 1; q <= 6; q++) document.getElementById('q' + q).classList.toggle('off', q > s.on);
+    stepbar.querySelectorAll('i').forEach(function (b, idx) { b.classList.toggle('on', idx <= step); });
+    document.getElementById('prevBtn').disabled = step <= 0;
+    document.getElementById('nextBtn').disabled = step >= STEPS.length - 1;
+  }
+  document.getElementById('nextBtn').addEventListener('click', function () { if (step < STEPS.length - 1) { step++; showStep(); } });
+  document.getElementById('prevBtn').addEventListener('click', function () { if (step > 0) { step--; showStep(); } });
+  if (location.hash === '#full') step = STEPS.length - 1;
+  showStep();
+
+  // Chapter 3: the race
+  function gauss() { var u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var lanesG = document.getElementById('lanes'), lanes = [], N = 12, LANE = 17, X0 = 58;
+  for (var L = 0; L <= N; L++) {
+    var y = 8 + L * LANE, isIdx = L === N;
+    lanesG.appendChild(el('text', { x: X0 - 6, y: y + 11, 'text-anchor': 'end', 'class': isIdx ? 'svlab' : 'plotlab' }, isIdx ? 'INDEX' : 'Expert ' + (L + 1)));
+    var rb = el('rect', { x: X0, y: y + (isIdx ? 6 : 0), width: 0, height: 13, rx: 3, 'class': 'lane', fill: isIdx ? 'var(--accent)' : 'var(--line)' });
+    lanesG.appendChild(rb); lanes.push(rb);
+  }
+  var fee = 1.6;
+  function run() {
+    var idxFee = fee > 0 ? 0.2 : 0, market = [], idx = 1, vals = [];
+    for (var y2 = 0; y2 < 10; y2++) market.push(0.12 + 0.15 * gauss());
+    market.forEach(function (m) { idx *= 1 + m - idxFee / 100; });
+    for (var k = 0; k < N; k++) {
+      var v = 1;
+      market.forEach(function (m) { v *= 1 + m + 0.06 * gauss() - fee / 100; });
+      vals.push(v);
+    }
+    var scale = 190 / idx, wins = 0;
+    lanes.forEach(function (rb, k) {
+      var v = k === N ? idx : vals[k], w = Math.max(4, Math.min(292, v * scale));
+      if (k < N) { var win = v > idx; if (win) wins++; rb.setAttribute('fill', win ? 'var(--good)' : 'var(--warn)'); }
+      if (!reduced) { rb.setAttribute('width', 0); void rb.getBoundingClientRect(); }
+      rb.setAttribute('width', w.toFixed(1));
+    });
+    var fx = X0 + 190;
+    var fin = document.getElementById('finish'); fin.setAttribute('x1', fx); fin.setAttribute('x2', fx);
+    document.getElementById('finishLab').setAttribute('x', fx);
+    document.getElementById('winners').textContent = wins;
+    document.getElementById('idxEnd').textContent = fmt(idx * 100000);
+    var st = document.getElementById('raceStatus');
+    if (fee === 0) { st.className = 'status ok'; st.textContent = wins + ' of 12 beat the index. With no fees, it is close to a coin toss: about half win, half lose. Run it a few times.'; }
+    else { st.className = wins >= 6 ? 'status ok' : 'status bad'; st.textContent = wins + ' of 12 beat the index. Same luck and skill as the dream world, but each expert pays ' + fee + '% a year and the index fund pays 0.2%. Run it a few times: most experts usually lose.'; }
+  }
+  var fBtns = document.querySelectorAll('#feeBtns button');
+  fBtns.forEach(function (b) { b.addEventListener('click', function () {
+    fee = +b.getAttribute('data-f');
+    fBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    run();
+  }); });
+  document.getElementById('runBtn').addEventListener('click', run);
+  run();
+
+  // Chapter 4: fee calculator
+  var sipAmt = document.getElementById('sipAmt'), yrs = document.getElementById('yrs');
+  function fv(p, years, fee) {
+    var r = Math.pow(1 + 0.12 - fee / 100, 1 / 12) - 1, n = years * 12;
+    return p * ((Math.pow(1 + r, n) - 1) / r) * (1 + r);
+  }
+  function updFee() {
+    var p = +sipAmt.value, y = +yrs.value;
+    var vals = [p * y * 12, fv(p, y, 0.2), fv(p, y, 0.8), fv(p, y, 1.6)];
+    var max = vals[1];
+    vals.forEach(function (v, k) {
+      var h = v / max * 120, b = document.getElementById('b' + k), t = document.getElementById('t' + k);
+      b.setAttribute('height', h.toFixed(1)); b.setAttribute('y', (160 - h).toFixed(1));
+      t.setAttribute('y', (154 - h).toFixed(1)); t.textContent = '₹' + lakh(v);
+    });
+    document.getElementById('sipV').textContent = fmt(p);
+    document.getElementById('yrsV').textContent = y;
+    var lost = vals[1] - vals[3];
+    document.getElementById('feeStatus').textContent = 'Same shares, same years. The 1.6% fund leaves you ₹' + fmt(lost) + ' less than the 0.2% index fund. That is ' + Math.round(lost / vals[1] * 100) + '% of your final money, gone to fees.';
+  }
+  [sipAmt, yrs].forEach(function (x) { x.addEventListener('input', updFee); }); updFee();
+
+  // Chapter 5: SIP vs lump sum
+  var PATHS = {
+    crash: [12, 12.2, 11.4, 8.0, 8.8, 9.6, 10.3, 10.8, 11.4, 12.2, 12.9, 13.6],
+    rise: [12, 12.3, 12.6, 12.9, 13.2, 13.5, 13.8, 14.1, 14.4, 14.7, 15.0, 15.3]
+  };
+  var path = 'crash', mode = 'sip';
+  var sipBars = document.getElementById('sipBars'), sipLabels = document.getElementById('sipLabels'), vb = [];
+  var MON = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  for (var mth = 0; mth < 12; mth++) {
+    var bx = 20 + mth * 28;
+    var vr = el('rect', { x: bx, y: 170, width: 18, height: 0, rx: 2, fill: 'var(--accent)', 'class': 'vbar' });
+    sipBars.appendChild(vr); vb.push(vr);
+    sipLabels.appendChild(el('text', { x: bx + 9, y: 186, 'text-anchor': 'middle', 'class': 'plotlab' }, MON[mth]));
+  }
+  sipBars.appendChild(el('line', { x1: 14, x2: 350, y1: 170, y2: 170, stroke: 'var(--line)', 'stroke-width': 2 }));
+  function updSip() {
+    var navs = PATHS[path], units = 0, bought = [];
+    navs.forEach(function (n, k) {
+      var u = mode === 'sip' ? 5000 / n : (k === 0 ? 60000 / n : 0);
+      bought.push(u); units += u;
+    });
+    var maxU = 60000 / 12;
+    bought.forEach(function (u, k) {
+      var h = mode === 'sip' ? u / 625 * 100 : u / maxU * 130;
+      vb[k].setAttribute('height', h.toFixed(1)); vb[k].setAttribute('y', (170 - h).toFixed(1));
+    });
+    document.getElementById('navLine').setAttribute('points', navs.map(function (n, k) { return (29 + k * 28) + ',' + (170 - (n - 6) * 10).toFixed(1); }).join(' '));
+    var end = units * navs[11], avg = 60000 / units;
+    document.getElementById('uTot').textContent = fmt(units);
+    document.getElementById('avgCost').textContent = avg.toFixed(2);
+    document.getElementById('sipEnd').textContent = fmt(end);
+    var other = 0;
+    navs.forEach(function (n, k) { other += mode === 'sip' ? (k === 0 ? 60000 / n : 0) : 5000 / n; });
+    var otherEnd = other * navs[11], st = document.getElementById('sipStatus');
+    var better = end >= otherEnd;
+    st.className = better ? 'status ok' : 'status bad';
+    st.textContent = (mode === 'sip' ? 'SIP' : 'All at once') + ' ends at ₹' + fmt(end) + '. The other way ends at ₹' + fmt(otherEnd) + '. ' +
+      (path === 'crash'
+        ? (mode === 'sip' ? 'In the crash months, your ₹5,000 bought many cheap units. That pulled your cost per unit down.' : 'You bought everything at ₹12, just before the fall. Brave, but the SIP did better this year.')
+        : (mode === 'sip' ? 'Prices only went up, so each later month bought fewer units. Here, putting it all in at the start did better.' : 'In a year that only goes up, money invested early grows the most.'));
+  }
+  function wire(sel, attr, fn) {
+    var bs = document.querySelectorAll(sel);
+    bs.forEach(function (b) { b.addEventListener('click', function () {
+      bs.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      fn(b.getAttribute(attr)); updSip();
+    }); });
+  }
+  wire('#pathBtns button', 'data-p', function (v) { path = v; });
+  wire('#modeBtns button', 'data-m', function (v) { mode = v; });
+  updSip();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl12-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl12-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl12-explain') || '';
+  box.addEventListener('input', function () { store.set('dl12-explain', box.value); });
+})();
+</script>
+</body>
+</html>
