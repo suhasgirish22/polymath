@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 13: Insurance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* Step-through stage (same pattern as the 3D builder) */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; padding: 10px 6px; }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+
+
+/* Day 13 extras */
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.svbig { font-family: var(--font-display); font-size: 17px; font-weight: 800; fill: var(--ink); }
+.flow { stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.part { transition: opacity .45s; }
+.part.off { opacity: 0; }
+.part.off .flow { animation: none; }
+.house { transition: fill .35s; }
+.vbar { transition: height .5s, y .5s; }
+.pin { transition: cx .5s, cy .5s; }
+.billrow { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 12px; font-size: 0.95rem; }
+.billrow .h { font-family: var(--font-display); font-weight: 600; color: var(--muted); font-size: 0.85rem; }
+.billrow .n { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.billrow .lost { color: var(--warn); }
+@media (prefers-reduced-motion: reduce) {
+  .part, .house, .vbar, .pin { transition: none; }
+  .flow { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 13 of 365</span>
+    <span class="chip">Week 2: Money</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How can &#8377;1,000 a month buy a &#8377;1 crore promise?</h1>
+  <p class="lead">Today you will share bad luck with a whole village, build an insurance company piece by piece, and read a hospital bill to see what the insurer really pays.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Ravi is 30. He does not smoke. He pays an insurance company about <b>&#8377;1,000 a month</b>.</p>
+  <p class="say">If Ravi dies in the next 30 years, the company will pay his family <b>&#8377;1 crore</b>. If he lives, he gets nothing back.</p>
+  <p class="say"><b>How can the company promise so much for so little?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">They invest his &#8377;1,000 and it grows to &#8377;1 crore</button>
+    <button type="button" data-a="1">Most buyers will not die, so many small payments cover the few big ones</button>
+    <button type="button" data-a="0">The government pays most of the &#8377;1 crore</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Share the bad luck</h2>
+  <p>Picture a village. Every house is worth <b>&#8377;20 lakh</b>. Each year, about <b>1 house in 500</b> catches fire. Nobody knows which one.</p>
+  <p>If your house burns, you lose everything. That is a disaster for one family. But for the whole village, it is small and quite predictable.</p>
+  <p>So every family puts a little in a pot. Whoever has the fire takes from the pot. How much should each family pay?</p>
+  <p class="note">Fair price = chance &times; loss. 1/500 &times; &#8377;20,00,000 = <b>&#8377;4,000 a year</b>.</p>
+  <p>But does it really work? Change the size of the pot and run a year. Then run it many times.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 252" role="img" aria-labelledby="vTitle">
+      <title id="vTitle">A grid of houses in the pool. Houses that had a fire this year turn red.</title>
+      <g id="village"></g>
+      <text id="vNote" x="10" y="248" class="plotlab"></text>
+    </svg>
+  </div>
+  <div class="row" id="poolBtns">
+    <button type="button" data-n="10">10 families</button>
+    <button type="button" data-n="100">100</button>
+    <button type="button" data-n="1000" aria-pressed="true">1,000</button>
+    <button type="button" data-n="100000">1 lakh</button>
+  </div>
+  <div class="row"><button type="button" id="runYear" class="primary">Run 1 year</button><button type="button" id="run10">Run 10 years</button></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Fires this year</div><div class="big"><span id="fires">-</span></div></div>
+    <div class="tile"><div class="small">Each family's share</div><div class="big">&#8377;<span id="share">-</span></div></div>
+    <div class="tile"><div class="small">Cheapest to costliest year</div><div class="big" style="font-size:1.1rem"><span id="range">run 10 years</span></div></div>
+  </div>
+  <p id="poolStatus" class="status ok">Press "Run 1 year".</p>
+  <p>This is the whole secret of insurance. With a few people, the cost jumps around wildly. With lakhs of people, the bad luck <b>averages out</b>. The company can predict the total almost exactly. Mathematicians call it the <b>law of large numbers</b>.</p>
+  <p>Now Ravi. In India, about <b>1 in 1,000</b> healthy 30-year-olds die in a year. 1/1,000 &times; &#8377;1 crore = <b>&#8377;10,000 a year</b>. Add the company's costs and profit, and spread it over 30 years. You get close to &#8377;1,000 a month.</p>
+  <details>
+    <summary>Quick check: why would the company not sell this policy to just 5 people?</summary>
+    <p>With 5 people, one death costs &#8377;1 crore and the pot has only &#8377;60,000 a year. The company cannot predict anything. Insurance only works with a big pool.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Build an insurance company</h2>
+  <p>A pot of strangers' money, paid out years later. What stops it from breaking? Press <b>Next</b> to add one piece at a time.</p>
+  <div class="stage">
+    <svg viewBox="0 0 360 300" role="img" aria-labelledby="icTitle">
+      <title id="icTitle">You pay a premium into the pool after the underwriter checks your risk. The pool is invested in bonds. Claims go to the unlucky few. A reinsurer backs the insurer. IRDAI watches everyone.</title>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker></defs>
+      <g class="part" id="q1">
+        <rect x="10" y="8" width="150" height="44" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="85" y="27" text-anchor="middle" class="svlab">YOU + LAKHS MORE</text>
+        <text x="85" y="43" text-anchor="middle" class="plotlab">each pays a premium</text>
+        <path class="flow" d="M85,54 L85,96 L112,108" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <ellipse cx="180" cy="128" rx="72" ry="28" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="125" text-anchor="middle" class="svlab">THE POOL</text>
+        <text x="180" y="140" text-anchor="middle" class="plotlab">the insurer</text>
+      </g>
+      <g class="part off" id="q2">
+        <rect x="200" y="8" width="150" height="44" rx="10" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>
+        <text x="275" y="27" text-anchor="middle" class="svlab">UNDERWRITER</text>
+        <text x="275" y="43" text-anchor="middle" class="plotlab">age? smoker? health?</text>
+        <path class="flow" d="M198,30 L164,30" fill="none" stroke="var(--water)" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="part off" id="q3">
+        <rect x="10" y="176" width="110" height="44" rx="10" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>
+        <text x="65" y="195" text-anchor="middle" class="svlab">INVESTED</text>
+        <text x="65" y="211" text-anchor="middle" class="plotlab">mostly govt bonds</text>
+        <path class="flow" d="M126,146 L92,172" fill="none" stroke="var(--water)" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="part off" id="q4">
+        <rect x="240" y="176" width="110" height="44" rx="10" fill="var(--bg)" stroke="var(--warn)" stroke-width="2"/>
+        <text x="295" y="195" text-anchor="middle" class="svlab">CLAIMS</text>
+        <text x="295" y="211" text-anchor="middle" class="plotlab">the unlucky few</text>
+        <path class="flow" d="M234,146 L268,172" fill="none" stroke="var(--warn)" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="part off" id="q5">
+        <rect x="125" y="190" width="110" height="44" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="180" y="209" text-anchor="middle" class="svlab">REINSURER</text>
+        <text x="180" y="225" text-anchor="middle" class="plotlab">insures the insurer</text>
+        <path class="flow" d="M180,188 L180,160" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="part off" id="q6">
+        <rect x="10" y="250" width="340" height="40" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="275" text-anchor="middle" class="svlab">WATCHING EVERYONE: IRDAI</text>
+      </g>
+    </svg>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next piece</button>
+  </div>
+  <p class="note"><b>Remember this picture:</b> most of the money flows in from many people, and out to a few. The company earns from two things: premiums that are a bit more than claims, and interest on the pool while it waits.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>The policy that gives your money back</h2>
+  <p>Many Indian families buy a plan that pays a lump sum at the end, even if you live. It is called an <b>endowment</b> or "money-back" plan. It feels safe. You never "waste" money.</p>
+  <p>A <b>term plan</b> is pure insurance. Live, and you get nothing. It feels like a loss. But look at what the family gets in each case.</p>
+  <p>Same budget for both. In the endowment plan, all of it goes in. Cover is often 10 times the yearly premium. Returns are often about 5% a year. With term, &#8377;12,000 buys &#8377;1 crore of cover, and the rest goes into an index fund (Day 12).</p>
+  <label for="budget" class="ctrl"><span><b>Yearly budget:</b> &#8377;<span id="budgetV" class="mono">1,00,000</span></span><input id="budget" type="range" min="30000" max="200000" step="5000" value="100000"></label>
+  <label for="death" class="ctrl"><span><b>What happens:</b> <span id="deathV">Ravi dies in year 5</span></span><input id="death" type="range" min="1" max="21" step="1" value="5"></label>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="etTitle">
+      <title id="etTitle">Two bars: money the family gets from the endowment plan, and from term plus an index fund.</title>
+      <line x1="10" x2="350" y1="160" y2="160" stroke="var(--line)" stroke-width="2"/>
+      <rect id="eb0" class="vbar" x="60" width="90" y="160" height="0" fill="var(--warn)"/>
+      <rect id="eb1" class="vbar" x="210" width="90" y="160" height="0" fill="var(--good)"/>
+      <rect id="eb1b" class="vbar" x="210" width="90" y="160" height="0" fill="var(--water)"/>
+      <text id="et0" x="105" y="150" text-anchor="middle" class="svlab"></text>
+      <text id="et1" x="255" y="150" text-anchor="middle" class="svlab"></text>
+      <text x="105" y="178" text-anchor="middle" class="plotlab">Endowment plan</text>
+      <text x="255" y="178" text-anchor="middle" class="plotlab">Term + index fund</text>
+      <rect x="196" y="186" width="10" height="10" rx="2" fill="var(--good)"/><text x="210" y="195" class="plotlab">cover</text>
+      <rect x="250" y="186" width="10" height="10" rx="2" fill="var(--water)"/><text x="264" y="195" class="plotlab">fund</text>
+    </svg>
+  </div>
+  <p id="etStatus" class="status ok"></p>
+  <p class="small">Example numbers only: 5% for the endowment, 10% a year for the index fund (not guaranteed, it can be lower), term at &#8377;12,000 for &#8377;1 crore. Real premiums depend on age, health and the company.</p>
+  <p>The lesson: <b>do not mix insurance and investing</b>. Mixing gives you too little cover when your family needs it, and a low return when you do not.</p>
+  <details>
+    <summary>Quick check: Ravi's endowment premium is &#8377;50,000 a year. Cover is &#8377;5 lakh. Is that enough?</summary>
+    <p>If Ravi earns &#8377;6 lakh a year, &#8377;5 lakh replaces less than one year of income. Many planners suggest cover of about 10 to 15 times yearly income for an earner with dependants.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Read a hospital bill</h2>
+  <p>Health insurance pays hospital bills. But not always all of it. The small print decides. Here is a real kind of bill: 5 days in hospital for an operation.</p>
+  <p>Many cheaper policies have a <b>room rent limit</b>, often 1% of the cover per day. Pick a costlier room, and the insurer cuts the doctor, nurse and operation charges too, in the same ratio. This is called <b>proportionate deduction</b>. Most people only learn it at the hospital desk.</p>
+  <div class="row" id="siBtns">
+    <button type="button" data-s="500000" aria-pressed="true">Cover &#8377;5 lakh</button>
+    <button type="button" data-s="1000000">Cover &#8377;10 lakh</button>
+  </div>
+  <div class="row" id="capBtns">
+    <button type="button" data-c="1" aria-pressed="true">Room limit: 1% per day</button>
+    <button type="button" data-c="0">No room limit</button>
+  </div>
+  <label for="room" class="ctrl"><span><b>Room you choose, per day:</b> &#8377;<span id="roomV" class="mono">8,000</span></span><input id="room" type="range" min="2000" max="15000" step="500" value="8000"></label>
+  <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="copay" style="flex:none;margin-top:4px;width:20px;height:20px;accent-color:var(--accent)"> <span>Policy has a 20% co-pay (you pay 20% of every claim)</span></label>
+  <div class="billrow" id="bill"></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Insurer pays</div><div class="big">&#8377;<span id="insPay">-</span></div></div>
+    <div class="tile"><div class="small">You pay</div><div class="big">&#8377;<span id="youPay">-</span></div></div>
+  </div>
+  <p id="billStatus" class="status ok"></p>
+  <p>Three more words to know before you need them:</p>
+  <ul class="plain">
+    <li><b>Waiting period:</b> a new policy does not pay for illness in the first 30 days (accidents are covered). Diseases you already have, like diabetes, can wait up to <b>3 years</b>.</li>
+    <li><b>Cashless:</b> at a network hospital, the insurer pays the hospital directly. You do not have to find the money first.</li>
+    <li><b>Moratorium:</b> after 5 years of continuous cover, the insurer cannot reject a claim saying you hid an old illness, unless it proves fraud.</li>
+  </ul>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>What is worth insuring?</h2>
+  <p>Insurance always costs more than the average loss. That extra pays the company. So you should not insure everything. Only what would <b>break you</b>.</p>
+  <p>Tap each event. See where it sits.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 250" role="img" aria-labelledby="mxTitle">
+      <title id="mxTitle">A grid. Left to right: how often it happens. Bottom to top: how big the loss is. Top left is rare but huge: insure it. Bottom right is common and small: pay from savings.</title>
+      <rect x="40" y="10" width="150" height="100" fill="var(--accent-soft)"/>
+      <rect x="190" y="10" width="150" height="100" fill="var(--bg)"/>
+      <rect x="40" y="110" width="150" height="100" fill="var(--bg)"/>
+      <rect x="190" y="110" width="150" height="100" fill="var(--bg)"/>
+      <rect x="40" y="10" width="300" height="200" fill="none" stroke="var(--line)" stroke-width="2"/>
+      <text x="115" y="28" text-anchor="middle" class="svlab">INSURE IT</text>
+      <text x="265" y="28" text-anchor="middle" class="svlab">AVOID OR REDUCE</text>
+      <text x="115" y="204" text-anchor="middle" class="svlab">IGNORE IT</text>
+      <text x="265" y="204" text-anchor="middle" class="svlab">PAY FROM SAVINGS</text>
+      <text x="190" y="232" text-anchor="middle" class="plotlab">rare &larr; how often &rarr; common</text>
+      <text x="22" y="110" text-anchor="middle" class="plotlab" transform="rotate(-90 22 110)">small &larr; loss &rarr; huge</text>
+      <circle id="pin" class="pin" cx="190" cy="110" r="11" fill="var(--rubber)" stroke="var(--accent)" stroke-width="3"/>
+    </svg>
+  </div>
+  <div class="row" id="evBtns">
+    <button type="button" data-e="death" aria-pressed="true">Earner dies young</button>
+    <button type="button" data-e="hosp">Big operation</button>
+    <button type="button" data-e="tp">Your car injures someone</button>
+    <button type="button" data-e="scratch">Car scratches</button>
+    <button type="button" data-e="phone">Phone screen cracks</button>
+  </div>
+  <p id="evInfo" class="note"></p>
+  <p>One car fact: in India, <b>third-party</b> motor insurance is required by law. It pays for injury or damage you cause to others. Courts can order lakhs, even crores, in compensation. That is a rare, huge loss: exactly what insurance is for.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"If I get nothing back, my insurance money was wasted."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. You bought 30 years of protection. Your family was safe the whole time. Nobody says the money for a seat belt was wasted because you did not crash.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"My office health insurance is enough."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">Often false. It stops the day you leave the job. It may be only &#8377;3 to 5 lakh for the whole family. A personal policy bought young also finishes its waiting periods early.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Hide that I smoke. They never check."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. In the first 3 years, a claim can be rejected for hiding facts like smoking or illness. It is checked exactly when your family needs the money. Pay the higher premium and tell the truth.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (SHORT)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/i4FAekxeS_o" title="How insurance works, by Khan Academy" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=i4FAekxeS_o" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>How insurance works</b><br><span style="color:#C3CAD1;font-size:.9rem">Khan Academy, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 2. Sal uses a car example, in dollars. Pause when he talks about actuaries pricing the risk, and say the "chance &times; loss" rule from Chapter 1 yourself.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four checks at home</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Find your office health cover. How much is it? Does it cover your parents? Is there a room rent limit?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Look for an LIC or other life policy at home. Divide the cover (sum assured) by the yearly premium. Is it about 10, or more like 100 (term)?</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Open your car insurance. Find the IDV (what they pay if the car is stolen or totalled) and your No Claim Bonus.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Write down who would struggle if your income stopped tomorrow. That list is why life cover exists.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only. This lesson explains ideas. It is not advice on which policy to buy.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. A phone costs &#8377;20,000. There is a 1 in 10 chance it is stolen this year. What is the fair premium?</summary><p>1/10 &times; &#8377;20,000 = &#8377;2,000. A real insurer will charge more, to pay its costs and profit.</p></details>
+  <details><summary>2. Why does insurance need lakhs of buyers, not 10?</summary><p>With many buyers, the bad luck averages out, so the total claims are predictable (law of large numbers). With 10, one claim can empty the pot.</p></details>
+  <details><summary>3. Your room costs &#8377;8,000 a day but the limit is &#8377;5,000. What happens to the doctor's fees?</summary><p>They are paid in the same ratio: 5,000 &divide; 8,000 = 62.5%. You pay the other 37.5% of those charges too, not just the room difference.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 12, Mutual funds and index funds):</b></p>
+  <details><summary>4. A fund pot is worth &#8377;1,00,000 with 5,000 units. What is the NAV?</summary><p>1,00,000 &divide; 5,000 = &#8377;20 per unit.</p></details>
+  <details><summary>5. Same fund, direct plan or regular plan. Which leaves you more money, and why?</summary><p>Direct. It has a lower yearly fee because it pays no agent commission. Same shares, same manager.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 6, EVs and batteries):</b></p>
+  <details><summary>6. What does the BMS do in an EV battery?</summary><p>It is the battery's brain. It watches each cell's voltage and temperature, balances them, controls charging, and cuts power if something is wrong.</p></details>
+  <details><summary>7. A 30 kWh battery on a 6 kW charger. About how long to fill from empty?</summary><p>30 &divide; 6 = about 5 hours. kWh is the bucket, kW is the tap.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: how pooling works, what the fair price is, why term beats endowment for cover, one catch in health insurance, and what is worth insuring.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Insurance is..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 12, Mutual funds:</b> "buy term and invest the rest" is just Chapter 3 plus yesterday's index fund.</li>
+    <li><b>Day 10, Interest rates:</b> insurers hold huge amounts of government bonds. When rates are high, they earn more on the pool and can price policies lower.</li>
+    <li><b>History:</b> modern insurance grew in Edward Lloyd's coffee house in London in the 1680s, where ship owners and merchants shared the risk of ships sinking. In 1956, India merged about 245 companies into one: LIC.</li>
+    <li><b>Tomorrow, Taxes in India:</b> why people buy policies in March "to save tax", and how the old and new tax regimes treat insurance.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Main types of insurance</caption>
+        <thead><tr><th>Type</th><th>Pays when</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Term life</td><td>You die within the term</td><td>Cheapest cover. Nothing back if you live.</td></tr>
+          <tr><td>Endowment / money-back</td><td>Death, or at the end</td><td>Low cover, low return (often 4 to 6%)</td></tr>
+          <tr><td>ULIP</td><td>Death, or at the end</td><td>Insurance mixed with market funds, 5-year lock-in</td></tr>
+          <tr><td>Health</td><td>Hospital bills</td><td>Check room limit, co-pay, waiting periods</td></tr>
+          <tr><td>Motor third-party</td><td>You hurt others</td><td>Required by law</td></tr>
+          <tr><td>Motor own-damage</td><td>Your car is damaged or stolen</td><td>Optional. Has No Claim Bonus.</td></tr>
+          <tr><td>Home</td><td>Fire, flood, theft</td><td>Very cheap for the cover</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Premium:</b> what you pay. <b>Sum assured / sum insured:</b> the most they will pay.</li>
+      <li><b>Free-look period:</b> 30 days after you get a new life or health policy to return it and get your money back (minus small costs).</li>
+      <li><b>Claim settlement ratio:</b> share of claims a company paid. Published by IRDAI every year.</li>
+      <li><b>Pre-existing disease waiting period:</b> at most 3 years (IRDAI rule from 2024). <b>Moratorium:</b> 5 years.</li>
+      <li><b>Cashless claims:</b> IRDAI asks insurers to approve within 1 hour and clear discharge within 3 hours.</li>
+      <li><b>GST:</b> individual life and health policies have 0% GST since 22 September 2025 (earlier 18%).</li>
+      <li><b>Complaints:</b> first the company, then the Bima Bharosa portal, then the Insurance Ombudsman (free).</li>
+      <li><b>India:</b> insurance penetration was about 3.7% of GDP in FY25 (life about 2.7%). The world average is around 7%. In December 2025, Parliament allowed 100% foreign ownership of insurers.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="012-mutual-funds-and-index-funds.html">&larr; Day 12: Mutual funds</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 14, Taxes in India (tomorrow)</span>
+</nav>
+
+</main>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var NS = 'http://www.w3.org/2000/svg';
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function el(tag, attrs, txt) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function lakh(n) { return n >= 1e7 ? '₹' + (n / 1e7).toFixed(2) + ' cr' : '₹' + (n / 1e5).toFixed(1) + ' L'; }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        '&#8377;12,000 a year for 30 years is &#8377;3.6 lakh. Even with good interest, that is nowhere near &#8377;1 crore. The trick is <b>sharing</b>. Out of 1,000 men like Ravi, only about 1 dies in a given year. The other 999 pay for him. Chapter 1 lets you run the village.';
+    });
+  });
+
+  // Chapter 1: village pool
+  var LOSS = 2000000, P = 1 / 500, N = 1000;
+  var village = document.getElementById('village'), dots = [];
+  function drawVillage() {
+    while (village.firstChild) village.removeChild(village.firstChild);
+    dots = [];
+    var shown = Math.min(N, 400), cols = shown <= 10 ? 10 : (shown <= 100 ? 20 : 25);
+    var size = 340 / cols, r = Math.min(10, size * 0.32);
+    for (var i = 0; i < shown; i++) {
+      var cx = 10 + size * (i % cols) + size / 2, cy = 14 + size * Math.floor(i / cols) + size / 2;
+      var d = el('rect', { x: (cx - r).toFixed(1), y: (cy - r).toFixed(1), width: (2 * r).toFixed(1), height: (2 * r).toFixed(1), rx: 2, fill: 'var(--water)', 'class': 'house' });
+      village.appendChild(d); dots.push(d);
+    }
+    document.getElementById('vNote').textContent = N > 400 ? 'Each square = ' + (N / 400).toLocaleString('en-IN', { maximumFractionDigits: 1 }) + ' families' : 'Each square = 1 family';
+  }
+  function fires(n) { var f = 0; for (var i = 0; i < n; i++) if (Math.random() < P) f++; return f; }
+  function showYear(f) {
+    var shown = dots.length, red = f === 0 ? 0 : Math.max(1, Math.round(f * shown / N));
+    var idx = []; for (var i = 0; i < shown; i++) idx.push(i);
+    for (var j = idx.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var t = idx[j]; idx[j] = idx[k]; idx[k] = t; }
+    dots.forEach(function (d) { d.setAttribute('fill', 'var(--water)'); });
+    for (var q = 0; q < red; q++) dots[idx[q]].setAttribute('fill', 'var(--warn)');
+    var share = f * LOSS / N;
+    document.getElementById('fires').textContent = fmt(f);
+    document.getElementById('share').textContent = fmt(share);
+    return share;
+  }
+  function runYear() {
+    var share = showYear(fires(N)), st = document.getElementById('poolStatus');
+    var off = Math.abs(share - 4000);
+    st.className = off < 1500 ? 'status ok' : 'status bad';
+    st.textContent = 'This year each family had to pay ₹' + fmt(share) + '. The fair price is ₹4,000. ' +
+      (N <= 100 ? 'With so few families, it is either nothing or a huge bill. Run it again.' : (off < 1500 ? 'Close to ₹4,000. A big pool is predictable.' : 'A bit off this year. Try 1 lakh families.'));
+    document.getElementById('range').textContent = 'run 10 years';
+  }
+  function run10() {
+    var lo = Infinity, hi = 0, last = 0;
+    for (var y = 0; y < 10; y++) { var f = fires(N); last = f; var s = f * LOSS / N; lo = Math.min(lo, s); hi = Math.max(hi, s); }
+    showYear(last);
+    document.getElementById('range').textContent = '₹' + fmt(lo) + ' to ₹' + fmt(hi);
+    var st = document.getElementById('poolStatus');
+    st.className = hi - lo < 4000 ? 'status ok' : 'status bad';
+    st.textContent = 'Over 10 years, each family\'s share went from ₹' + fmt(lo) + ' to ₹' + fmt(hi) + '. ' +
+      (hi - lo < 4000 ? 'Steady. An insurer can safely charge a fixed premium, a little above ₹4,000.' : 'Too jumpy to promise a fixed price. A bigger pool fixes this.');
+  }
+  var pBtns = document.querySelectorAll('#poolBtns button');
+  pBtns.forEach(function (b) { b.addEventListener('click', function () {
+    N = +b.getAttribute('data-n');
+    pBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    drawVillage(); runYear();
+  }); });
+  document.getElementById('runYear').addEventListener('click', runYear);
+  document.getElementById('run10').addEventListener('click', run10);
+  drawVillage(); runYear();
+
+  // Chapter 2: step-through
+  var STEPS = [
+    { t: 'Premiums fill the pool', d: 'Lakhs of people each pay a small, fixed amount: the premium. The company keeps it in one big pool. You get a policy: a written promise of what it will pay, and when.', w: 'Without it: each family would carry its own disaster alone.', on: 1 },
+    { t: 'The underwriter checks your risk', d: 'Before you join, the company asks questions. Age, smoking, health, job. A 50-year-old smoker pays much more than a 25-year-old non-smoker. Sometimes a medical test is needed.', w: 'Without it: mostly sick people would buy, claims would explode, and the price would rise for everyone until healthy people leave.', on: 2 },
+    { t: 'The pool is invested', d: 'Life claims may come 30 years later. Meanwhile, the money is invested, mostly in safe government bonds. The interest helps keep premiums low.', w: 'Without it: premiums would be higher, and money would lose value to inflation (Day 9).', on: 3 },
+    { t: 'Claims go to the unlucky few', d: 'When a covered event happens, you make a claim. The company checks the papers and pays. In a good year, claims are a bit less than premiums. That gap, plus interest, is the profit.', w: 'Without it: there is no point to the whole thing. A company that refuses fair claims is worthless.', on: 4 },
+    { t: 'The reinsurer: insurance for insurers', d: 'A cyclone can hit lakhs of homes at once. So insurers pass part of their big risks to a reinsurer. In India, GIC Re is the largest.', w: 'Without it: one huge disaster could break the insurer, and nobody would get paid.', on: 5 },
+    { t: 'IRDAI: the referee', d: 'IRDAI (Insurance Regulatory and Development Authority of India) licenses insurers and writes the rules. Every insurer must hold extra money, at least 1.5 times what the rules require, so it can survive bad years.', w: 'Without it: a company could take premiums for years and vanish before the claims arrive.', on: 6 }
+  ];
+  var step = 0, stepbar = document.getElementById('stepbar'), cap = document.getElementById('cap');
+  for (var s2 = 0; s2 < STEPS.length; s2++) stepbar.appendChild(document.createElement('i'));
+  function showStep() {
+    var s = STEPS[step];
+    var html = '<span class="small">Piece ' + (step + 1) + ' of ' + STEPS.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    cap.innerHTML = html;
+    for (var q = 1; q <= 6; q++) document.getElementById('q' + q).classList.toggle('off', q > s.on);
+    stepbar.querySelectorAll('i').forEach(function (b, idx) { b.classList.toggle('on', idx <= step); });
+    document.getElementById('prevBtn').disabled = step <= 0;
+    document.getElementById('nextBtn').disabled = step >= STEPS.length - 1;
+  }
+  document.getElementById('nextBtn').addEventListener('click', function () { if (step < STEPS.length - 1) { step++; showStep(); } });
+  document.getElementById('prevBtn').addEventListener('click', function () { if (step > 0) { step--; showStep(); } });
+  if (location.hash === '#full') step = STEPS.length - 1;
+  showStep();
+
+  // Chapter 3: endowment vs term + invest
+  var budget = document.getElementById('budget'), death = document.getElementById('death'), TERM = 12000, YEARS = 20;
+  function fvDue(p, r, n) { return n <= 0 ? 0 : p * ((Math.pow(1 + r, n) - 1) / r) * (1 + r); }
+  function updET() {
+    var b = +budget.value, d = +death.value, alive = d > YEARS;
+    var n = alive ? YEARS : d;
+    var endow = alive ? fvDue(b, 0.05, YEARS) : 10 * b;
+    var fund = fvDue(b - TERM, 0.10, n), cover = alive ? 0 : 1e7, term = fund + cover;
+    document.getElementById('budgetV').textContent = fmt(b);
+    document.getElementById('deathV').textContent = alive ? 'Ravi lives all 20 years' : 'Ravi dies in year ' + d;
+    var max = Math.max(endow, term, 1), H = 130;
+    function setBar(id, y0, h) { var r = document.getElementById(id); r.setAttribute('height', h.toFixed(1)); r.setAttribute('y', (y0 - h).toFixed(1)); }
+    var he = endow / max * H, hc = cover / max * H, hf = fund / max * H;
+    setBar('eb0', 160, he); setBar('eb1', 160, hc); setBar('eb1b', 160 - hc, hf);
+    var t0 = document.getElementById('et0'), t1 = document.getElementById('et1');
+    t0.setAttribute('y', (154 - he).toFixed(1)); t0.textContent = lakh(endow);
+    t1.setAttribute('y', (154 - hc - hf).toFixed(1)); t1.textContent = lakh(term);
+    var st = document.getElementById('etStatus');
+    if (alive) {
+      st.className = term > endow ? 'status ok' : 'status bad';
+      st.textContent = 'Ravi lives. Endowment pays ' + lakh(endow) + ' at the end. The index fund grew to ' + lakh(fund) + '. And for all 20 years, his family had ₹1 crore of cover instead of ' + lakh(10 * b) + '.';
+    } else {
+      st.className = 'status bad';
+      st.textContent = 'Ravi dies in year ' + d + '. Endowment family gets about ' + lakh(endow) + ' (plus some bonus). Term family gets ₹1 crore plus ' + lakh(fund) + ' already in the fund. Same money paid every year.';
+    }
+  }
+  [budget, death].forEach(function (x) { x.addEventListener('input', updET); }); updET();
+
+  // Chapter 4: hospital bill
+  var SI = 500000, CAPON = true, DAYS = 5, ASSOC = 150000, MEDS = 50000, NONPAY = 6000;
+  var room = document.getElementById('room'), copay = document.getElementById('copay');
+  function updBill() {
+    var r = +room.value, limit = CAPON ? SI * 0.01 : Infinity;
+    var ratio = Math.min(1, limit / r);
+    var roomBill = r * DAYS, roomPaid = Math.min(r, limit) * DAYS;
+    var assocPaid = ASSOC * ratio;
+    var claim = roomPaid + assocPaid + MEDS;
+    var cp = copay.checked ? claim * 0.2 : 0;
+    var ins = Math.min(SI, claim - cp);
+    var total = roomBill + ASSOC + MEDS + NONPAY, you = total - ins;
+    document.getElementById('roomV').textContent = fmt(r);
+    var rows = [
+      ['Item', 'Bill', 'Insurer'],
+      ['Room, ' + DAYS + ' days', roomBill, roomPaid],
+      ['Doctor, nurses, operation theatre, tests', ASSOC, assocPaid],
+      ['Medicines and implants', MEDS, MEDS],
+      ['Gloves, masks, admission kit', NONPAY, 0]
+    ];
+    if (cp) rows.push(['Co-pay 20%', 0, -cp]);
+    if (claim - cp > SI) rows.push(['Above your cover', 0, -(claim - cp - SI)]);
+    var html = '';
+    rows.forEach(function (row, k) {
+      if (k === 0) { html += '<span class="h">' + row[0] + '</span><span class="h n">' + row[1] + '</span><span class="h n">' + row[2] + '</span>'; return; }
+      var lost = row[2] < row[1] || row[2] < 0;
+      html += '<span>' + row[0] + '</span><span class="n">' + (row[1] ? '₹' + fmt(row[1]) : '') + '</span><span class="n' + (lost ? ' lost' : '') + '">' + (row[2] < 0 ? '-₹' + fmt(-row[2]) : '₹' + fmt(row[2])) + '</span>';
+    });
+    document.getElementById('bill').innerHTML = html;
+    document.getElementById('insPay').textContent = fmt(ins);
+    document.getElementById('youPay').textContent = fmt(you);
+    var st = document.getElementById('billStatus');
+    if (ratio < 1) {
+      st.className = 'status bad';
+      st.textContent = 'Your room is ₹' + fmt(r) + ' but the limit is ₹' + fmt(limit) + '. So the insurer pays only ' + Math.round(ratio * 100) + '% of the doctor, nurse and operation charges too. A ₹' + fmt(r - limit) + ' daily gap cost you ₹' + fmt(you) + ' in total.';
+    } else {
+      st.className = you < 20000 ? 'status ok' : 'status bad';
+      st.textContent = 'No room cut. You pay ₹' + fmt(you) + ': small non-payable items' + (cp ? ' plus the 20% co-pay.' : '. This is what good cover looks like.');
+    }
+  }
+  function wire(sel, attr, fn) {
+    var bs = document.querySelectorAll(sel);
+    bs.forEach(function (b) { b.addEventListener('click', function () {
+      bs.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      fn(b.getAttribute(attr));
+    }); });
+  }
+  wire('#siBtns button', 'data-s', function (v) { SI = +v; updBill(); });
+  wire('#capBtns button', 'data-c', function (v) { CAPON = v === '1'; updBill(); });
+  room.addEventListener('input', updBill); copay.addEventListener('change', updBill);
+  updBill();
+
+  // Chapter 5: risk grid
+  var EV = {
+    death: [80, 62, 'Rare at 30, but the family loses decades of income. Rare and huge: <b>insure it</b> with term cover.'],
+    hosp: [155, 78, 'A major operation can cost &#8377;3 to 10 lakh. Not common, but it can wipe out savings. <b>Insure it</b> with health cover.'],
+    tp: [110, 92, 'Rare, but a court can order huge compensation. That is why <b>third-party cover is the law</b>.'],
+    scratch: [300, 170, 'Common and small. Pay yourself. Claiming for small things loses your <b>No Claim Bonus</b>, which can cut your own-damage premium by up to 50%.'],
+    phone: [245, 150, 'Annoying, but you can afford it. Phone and gadget insurance usually costs more than it pays on average. <b>Save</b> for it instead.']
+  };
+  var pin = document.getElementById('pin');
+  wire('#evBtns button', 'data-e', function (k) {
+    pin.setAttribute('cx', EV[k][0]); pin.setAttribute('cy', EV[k][1]);
+    document.getElementById('evInfo').innerHTML = EV[k][2];
+  });
+  pin.setAttribute('cx', EV.death[0]); pin.setAttribute('cy', EV.death[1]);
+  document.getElementById('evInfo').innerHTML = EV.death[2];
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl13-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl13-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl13-explain') || '';
+  box.addEventListener('input', function () { store.set('dl13-explain', box.value); });
+})();
+</script>
+</body>
+</html>
