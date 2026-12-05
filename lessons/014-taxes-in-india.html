@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 14: Taxes in India</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* Step-through stage (same pattern as the 3D builder) */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; padding: 10px 6px; }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+
+
+
+/* Day 14 extras */
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.flow { stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.part { transition: opacity .45s; }
+.part.off { opacity: 0; }
+.part.off .flow { animation: none; }
+.fillbar { transition: height .5s, y .5s; }
+.vbar { transition: height .5s, y .5s; }
+.coin { transition: fill .5s, opacity .3s; }
+.coin.dim { opacity: .15; }
+.legend { display: grid; gap: 6px; }
+.legend button { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: center; text-align: left; padding: 7px 10px; }
+.legend .sw { width: 14px; height: 14px; border-radius: 50%; }
+.legend .p { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.basket { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.basket button { text-align: left; display: grid; gap: 2px; }
+.basket button .r { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.basket button[aria-pressed="true"] .r { color: #1C1F23; }
+.toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.toggles button { text-align: left; }
+.exam .row button { font-size: 0.85rem; padding: 6px 10px; }
+.score { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; }
+@media (prefers-reduced-motion: reduce) {
+  .part, .fillbar, .vbar, .coin { transition: none; }
+  .flow { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 14 of 365</span>
+    <span class="chip">Week 2: Money</span>
+    <span class="chip">About 15 min</span>
+    <span class="chip">Weekly exam today</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>If the top tax rate is 30%, why does almost nobody pay 30%?</h1>
+  <p class="lead">Today you will fill tax buckets with your salary, follow your TDS to Delhi, pay GST on a shopping bag, and see where each rupee of tax goes. Then you take the Week 2 exam.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Priya earns a salary of <b>&#8377;25 lakh</b> a year. She is in the <b>30% tax slab</b>.</p>
+  <p class="say"><b>How much income tax does she pay in a year?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">About &#8377;7.5 lakh (30% of &#8377;25 lakh)</button>
+    <button type="button" data-a="1">About &#8377;3.2 lakh (about 13%)</button>
+    <button type="button" data-a="0">Nothing. Salaried people get it all back.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Tax is a row of buckets, not one big bite</h2>
+  <p>Think of your income as water. You pour it into a row of buckets, left to right. Each bucket holds &#8377;4 lakh.</p>
+  <p>Each bucket has its own tax rate. The first bucket is free. The next is 5%. Then 10%, 15%, and so on. Only the money <b>inside</b> a bucket pays that bucket's rate.</p>
+  <p>So "30% slab" only means: the <b>last</b> rupees you earn pay 30%. All the earlier rupees pay less. These buckets are called <b>slabs</b>.</p>
+  <p>One more thing first. A salaried person gets a free cut of <b>&#8377;75,000</b> before the buckets. It is called the <b>standard deduction</b>. Move the salary and watch the buckets fill:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 240" role="img" aria-labelledby="bTitle">
+      <title id="bTitle">Seven tax buckets, from 0% to 30%. Your taxable income fills them from left to right. The tax from each bucket is written above it.</title>
+      <g id="buckets"></g>
+    </svg>
+  </div>
+  <label for="sal" class="ctrl">
+    <span><b>Yearly salary:</b> &#8377;<span id="salV" class="mono">15,00,000</span></span>
+    <input id="sal" type="range" min="300000" max="5000000" step="25000" value="1500000">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Income tax (with 4% cess)</div><div class="big">&#8377;<span id="taxV">-</span></div></div>
+    <div class="tile"><div class="small">Share of salary</div><div class="big"><span id="effV">-</span>%</div></div>
+    <div class="tile"><div class="small">Top bucket rate</div><div class="big"><span id="topV">-</span>%</div></div>
+  </div>
+  <p id="slabStatus" class="status ok"></p>
+  <p>Look at the <b>&#8377;12 lakh</b> line. Up to &#8377;12 lakh of taxable income, the tax is <b>zero</b>. The government gives a <b>rebate</b> that cancels it. With the &#8377;75,000 cut, a salary of <b>&#8377;12.75 lakh</b> pays nothing.</p>
+  <p>But what about &#8377;12.80 lakh? Without a rule, one small raise would suddenly cost you over &#8377;60,000. So there is <b>marginal relief</b>: your tax can never be more than the income above &#8377;12 lakh. Try salaries between 12.75 and 13.5 lakh.</p>
+  <details>
+    <summary>Quick check: can a raise ever leave you with less money in hand?</summary>
+    <p>No. Only the new rupees go into the higher bucket. Marginal relief takes care of the jump at &#8377;12 lakh. More salary always means more in hand, just a little less than the raise.</p>
+  </details>
+  <p class="small">These are the "new regime" rates for this tax year (April 2026 to March 2027). Budget 2026 kept them the same as last year. Very high incomes (above &#8377;50 lakh) also pay an extra surcharge, not shown here.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Follow your tax money, step by step</h2>
+  <p>You never send a cheque to the tax office. So how does your tax get paid? Press <b>Next</b> to add one piece at a time.</p>
+  <div class="stage">
+    <svg viewBox="0 0 360 300" role="img" aria-labelledby="jTitle">
+      <title id="jTitle">Your employer pays you salary after cutting TDS. The TDS goes to the Income Tax Department under your PAN. It shows up in your tax record. You file a return, and get a refund or pay the rest.</title>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker></defs>
+      <g class="part" id="q1">
+        <rect x="10" y="10" width="140" height="50" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="80" y="31" text-anchor="middle" class="svlab">YOU</text>
+        <text x="80" y="48" text-anchor="middle" class="plotlab">PAN: ABCDE1234F</text>
+      </g>
+      <g class="part off" id="q2">
+        <rect x="210" y="10" width="140" height="50" rx="10" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>
+        <text x="280" y="31" text-anchor="middle" class="svlab">EMPLOYER</text>
+        <text x="280" y="48" text-anchor="middle" class="plotlab">cuts TDS every month</text>
+        <path class="flow" d="M208,35 L154,35" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="180" y="76" text-anchor="middle" class="plotlab">salary minus TDS</text>
+      </g>
+      <g class="part off" id="q3">
+        <rect x="110" y="122" width="140" height="50" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="180" y="143" text-anchor="middle" class="svlab">INCOME TAX DEPT</text>
+        <text x="180" y="160" text-anchor="middle" class="plotlab">government of India</text>
+        <path class="flow" d="M280,62 L234,118" fill="none" stroke="var(--warn)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="300" y="98" text-anchor="middle" class="plotlab">TDS + your PAN</text>
+      </g>
+      <g class="part off" id="q4">
+        <rect x="236" y="216" width="114" height="50" rx="10" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>
+        <text x="293" y="237" text-anchor="middle" class="svlab">YOUR RECORD</text>
+        <text x="293" y="254" text-anchor="middle" class="plotlab">AIS and Form 16</text>
+        <path class="flow" d="M226,174 L262,212" fill="none" stroke="var(--water)" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="part off" id="q5">
+        <rect x="10" y="216" width="114" height="50" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="67" y="237" text-anchor="middle" class="svlab">YOUR RETURN</text>
+        <text x="67" y="254" text-anchor="middle" class="plotlab">ITR, by 31 July</text>
+        <path class="flow" d="M40,62 L40,212" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <path class="flow" d="M100,214 L134,176" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="part off" id="q6">
+        <path class="flow" d="M150,120 Q118,88 120,64" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="180" y="290" text-anchor="middle" class="svlab">REFUND, OR PAY THE REST</text>
+        <text x="96" y="100" text-anchor="middle" class="plotlab">refund</text>
+      </g>
+    </svg>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next piece</button>
+  </div>
+  <p class="note"><b>Remember this picture:</b> the tax is cut <b>before</b> the salary reaches you. Your return in July is just the final check: did they cut too much, or too little?</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>A child buying biscuits also pays tax</h2>
+  <p>Income tax is a <b>direct tax</b>. You pay it on what you earn. Only a small share of Indians earn enough to pay it.</p>
+  <p>But everyone pays <b>GST</b> (Goods and Services Tax). It is hidden inside the price of almost everything you buy. That makes it an <b>indirect tax</b>: the shop collects it from you and pays the government.</p>
+  <p>Since 22 September 2025, GST has mainly three rates. <b>5%</b> for daily needs. <b>18%</b> for most other things. <b>40%</b> for luxury and harmful things. Fresh milk, vegetables and roti have <b>0%</b>. Fill your bag:</p>
+  <div class="basket" id="basket"></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">You paid</div><div class="big">&#8377;<span id="bagTotal">0</span></div></div>
+    <div class="tile"><div class="small">GST hidden inside</div><div class="big">&#8377;<span id="bagGst">0</span></div></div>
+  </div>
+  <p id="bagStatus" class="status ok">Tap things to put them in your bag.</p>
+  <p>How is the GST "inside" worked out? The price already includes it. For an 18% item: &#8377;118 = &#8377;100 for the shop + &#8377;18 tax. So the tax is 18 &divide; 118 = about <b>15%</b> of what you pay.</p>
+  <p>On a shop bill you will see it split in two: <b>CGST</b> goes to the central government, <b>SGST</b> to your state. Half and half.</p>
+  <details>
+    <summary>Quick check: why is the 40% rate on cold drinks and big cars, not on atta?</summary>
+    <p>A poor family spends most of its money on basics. A high tax on atta would hurt them the most. So basics get 0% or 5%. Luxury and harmful things get the highest rate, to raise money and to discourage them a little.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Where does each rupee come from, and go?</h2>
+  <p>Every year on 1 February, the Finance Minister shows two pictures: where the government's rupee <b>comes from</b>, and where it <b>goes</b>. Here is the budget for 2026-27. Each dot is <b>1 paisa</b> of a rupee.</p>
+  <div class="row" id="coinMode">
+    <button type="button" data-m="in" aria-pressed="true">Comes from</button>
+    <button type="button" data-m="out">Goes to</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="cTitle">
+      <title id="cTitle">100 dots, one for each paisa of the government's rupee, coloured by where it comes from or where it goes.</title>
+      <g id="coins"></g>
+    </svg>
+  </div>
+  <div class="legend" id="legend"></div>
+  <p id="coinInfo" class="note">Tap a row to light up its paise.</p>
+  <p>Two big surprises. First, <b>24 paise</b> of every rupee is <b>borrowed</b>. The government sells bonds, and banks and insurers buy them (Days 10 and 13). Second, <b>20 paise</b> goes just to pay <b>interest</b> on old loans.</p>
+  <details>
+    <summary>Quick check: why does "states' share" take 22 paise?</summary>
+    <p>The centre collects most taxes, but states run schools, police and hospitals. By law, a part of central taxes is shared with the states. The Finance Commission decides how much each state gets.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why people buy insurance in March</h2>
+  <p>India has <b>two</b> income tax systems. You choose one each year.</p>
+  <ul class="plain">
+    <li><b>New regime:</b> low rates (Chapter 1). Almost no deductions. Simple.</li>
+    <li><b>Old regime:</b> higher rates. But you can cut your taxable income by spending or saving in certain ways. These cuts are called <b>deductions</b>.</li>
+  </ul>
+  <p>The famous one is "80C": up to &#8377;1.5 lakh in PF, PPF, ELSS funds or life insurance premiums. Every March, people rush to buy policies "to save tax". That only helps in the <b>old</b> regime. Tick what you have and compare:</p>
+  <label for="sal2" class="ctrl">
+    <span><b>Yearly salary:</b> &#8377;<span id="sal2V" class="mono">15,00,000</span></span>
+    <input id="sal2" type="range" min="500000" max="5000000" step="25000" value="1500000">
+  </label>
+  <div class="toggles" id="dedBtns">
+    <button type="button" data-d="150000" aria-pressed="true">80C: PF, PPF, LIC (&#8377;1.5 L)</button>
+    <button type="button" data-d="25000" aria-pressed="false">Health insurance (&#8377;25,000)</button>
+    <button type="button" data-d="200000" aria-pressed="false">Home loan interest (&#8377;2 L)</button>
+    <button type="button" data-d="50000" aria-pressed="false">Extra NPS (&#8377;50,000)</button>
+  </div>
+  <label for="hra" class="ctrl">
+    <span><b>HRA exemption (for rent you pay):</b> &#8377;<span id="hraV" class="mono">0</span></span>
+    <input id="hra" type="range" min="0" max="400000" step="10000" value="0">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 190" role="img" aria-labelledby="rTitle">
+      <title id="rTitle">Two bars: yearly income tax under the old regime and under the new regime.</title>
+      <line x1="10" x2="350" y1="160" y2="160" stroke="var(--line)" stroke-width="2"/>
+      <rect id="rb0" class="vbar" x="60" width="90" y="160" height="0" fill="var(--warn)"/>
+      <rect id="rb1" class="vbar" x="210" width="90" y="160" height="0" fill="var(--good)"/>
+      <text id="rt0" x="105" y="150" text-anchor="middle" class="svlab"></text>
+      <text id="rt1" x="255" y="150" text-anchor="middle" class="svlab"></text>
+      <text x="105" y="180" text-anchor="middle" class="plotlab">Old regime</text>
+      <text x="255" y="180" text-anchor="middle" class="plotlab">New regime</text>
+    </svg>
+  </div>
+  <p id="regStatus" class="status ok"></p>
+  <p>For most salaried people today, the new regime wins. You would need very large deductions for the old one to be better. So do not buy a policy only to save tax. Buy it because you need the cover (Day 13).</p>
+  <p class="small">Simple model: it uses the old regime's &#8377;50,000 standard deduction and the main deductions only. Real HRA depends on your rent, basic pay and city. This lesson explains ideas. It is not tax advice.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Don't take that raise. It will push you into a higher slab and you will take home less."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Only the extra rupees go into the higher bucket. Your earlier rupees are taxed the same as before. More salary always means more in hand.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Only rich people pay tax in India."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Few people pay income tax, but everyone pays GST on what they buy. Taxes on spending (GST, excise, customs) bring in 25 of every 100 paise the government receives.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"My office already cut TDS, so I don't need to file a return."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">Mostly false. If your income is above the basic limit, you must file. Your office does not know about your FD interest or share profits. And only a return gets you a refund.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (TWO SHORT VIDEOS)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/OGVJfcSckUs" title="Basics of US income tax rate schedule, by Khan Academy" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=OGVJfcSckUs" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Basics of US income tax rate schedule</b><br><span style="color:#C3CAD1;font-size:.9rem">Khan Academy, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 1. It is in dollars and US slabs, but it is the same bucket idea. Pause before Sal adds up the tax for each slab, and do the sum yourself.</span>
+  </a>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/GypHy3gnG5E" title="Tax deductions introduction, by Khan Academy" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=GypHy3gnG5E" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Tax deductions introduction</b><br><span style="color:#C3CAD1;font-size:.9rem">Khan Academy, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 5. Pause when he shows that a deduction saves you only your top rate, not the whole amount. Ask: &#8377;1.5 lakh in 80C at a 20% rate saves how much? (&#8377;30,000, plus cess.)</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four checks on your own tax</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Open your payslip. Find the monthly TDS. Multiply by 12. Put your salary in Chapter 1. Do the numbers match?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Log in at incometax.gov.in and open your AIS. Check the bank interest and share sales listed under your PAN.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Add up your real deductions and try Chapter 5. Which regime did you pick last year? Was it the right one?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Keep one shop or restaurant bill. Find the CGST and SGST lines. What rate is it?</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Your taxable income is &#8377;10 lakh. Using the buckets (0, 5%, 10%), what is the tax before the rebate? What do you actually pay?</summary><p>First &#8377;4 lakh: 0. Next &#8377;4 lakh at 5%: &#8377;20,000. Last &#8377;2 lakh at 10%: &#8377;20,000. Total &#8377;40,000. But income up to &#8377;12 lakh gets a full rebate, so you pay zero.</p></details>
+  <details><summary>2. What is TDS, and who pays it to the government?</summary><p>Tax Deducted at Source. Your employer (or bank) cuts it from your money before paying you, and deposits it under your PAN. You do not send it yourself.</p></details>
+  <details><summary>3. A &#8377;236 bill has 18% GST inside. How much is tax?</summary><p>236 &divide; 1.18 = &#8377;200 for the shop. The tax is &#8377;36.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 13, Insurance):</b></p>
+  <details><summary>4. A scooter worth &#8377;80,000 has a 1 in 40 chance of being stolen this year. What is the fair premium?</summary><p>1/40 &times; &#8377;80,000 = &#8377;2,000. A real insurer charges a bit more for its costs and profit.</p></details>
+  <details><summary>5. What is "proportionate deduction" in health insurance?</summary><p>If your room costs more than the policy's room limit, the insurer also cuts the doctor, nurse and operation charges in the same ratio. You pay much more than just the extra room rent.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 7, Car safety):</b></p>
+  <details><summary>6. Why do car makers want the front of the car to crush in a crash?</summary><p>Crushing makes the stop take longer. A longer stop means a smaller force on your body. The metal soaks up the energy, while the hard cabin keeps its shape.</p></details>
+  <details><summary>7. What does ABS let you do in a panic stop?</summary><p>Steer. It stops the wheels from locking, so the tyres keep rolling and gripping, and you can go around the danger.</p></details>
+</section>
+
+<!-- WEEKLY EXAM -->
+<section class="card exam">
+  <span class="num">WEEKLY EXAM: WEEK 2, MONEY</span>
+  <h2>Seven questions, one from each day</h2>
+  <p>Say your answer out loud first. Then open it, and be honest: tap "Got it" or "Missed it". Your score is saved in this browser.</p>
+  <div id="examList">
+    <details data-q="e1"><summary>1. (Money) A bank gives Ravi a &#8377;5 lakh loan. Where did that money come from?</summary><p>The bank created it. It typed a new &#8377;5 lakh deposit into Ravi's account and wrote a &#8377;5 lakh loan on its books. Nobody's savings went down.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e2"><summary>2. (Inflation) Prices rise 6% a year. About how long until they double?</summary><p>About 12 years. Rule of 72: 72 &divide; 6 = 12.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e3"><summary>3. (RBI) The RBI raises the repo rate. What happens to a floating-rate home loan EMI, and why?</summary><p>It usually goes up. Banks now pay more to borrow, so they charge more on loans. That makes people borrow and spend less, which slows inflation.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e4"><summary>4. (Stocks) You buy a share on NSE today. Does the company get your money?</summary><p>No. You bought it from another investor. The company only gets money when it first sells shares, at the IPO or a fresh issue.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e5"><summary>5. (Funds) Why do most active funds lose to a cheap index fund over 10 years?</summary><p>Together, fund managers are the market, so before fees they get about the market return. Their higher yearly fees then put most of them behind the index.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e6"><summary>6. (Insurance) Why can't an insurance company work with only 10 customers?</summary><p>With 10 people, one claim can empty the pot and nothing is predictable. With lakhs, the bad luck averages out (law of large numbers).</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e7"><summary>7. (Join three days) Your FD pays 7%. Your top tax bucket is 30%. Inflation is 6%. Are you getting richer?</summary><p>No. FD interest is taxed at your slab rate: 7% &times; 0.7 = about 4.9% after tax (Day 14). Inflation takes 6% (Day 9). Your real return is about &minus;1% a year. Higher RBI rates would lift FD rates (Day 10).</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+  </div>
+  <p class="score" id="examScore" aria-live="polite">Score: 0 / 7</p>
+  <p class="small" id="examNote">Open each question to mark it.</p>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: how the buckets work, why &#8377;12.75 lakh pays zero, how TDS reaches the government, why everyone pays GST, and when the old regime makes sense.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Income tax works like..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 9, Inflation:</b> if the buckets stay the same size while prices rise, more of your pay slowly lands in higher buckets. This is called "bracket creep". That is why the government widens the slabs every few years.</li>
+    <li><b>Days 8 and 10:</b> the 24 paise the government borrows are bonds. Banks buy them with deposits, and the RBI's repo rate affects what the government pays on them.</li>
+    <li><b>History:</b> India's first income tax came in 1860, from James Wilson, to refill the treasury after the 1857 revolt. The Income-tax Act of 1961 was replaced by a new, shorter Income-tax Act from 1 April 2026.</li>
+    <li><b>Tomorrow, a new week: the human body.</b> Day 15 is digestion: how your body breaks a plate of rice and dal into fuel, and which parts take their cut along the way.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">New regime (default), tax year 2026-27</caption>
+        <thead><tr><th>Taxable income</th><th>Rate</th></tr></thead>
+        <tbody>
+          <tr><td>Up to &#8377;4 lakh</td><td class="mono">0%</td></tr>
+          <tr><td>&#8377;4 to 8 lakh</td><td class="mono">5%</td></tr>
+          <tr><td>&#8377;8 to 12 lakh</td><td class="mono">10%</td></tr>
+          <tr><td>&#8377;12 to 16 lakh</td><td class="mono">15%</td></tr>
+          <tr><td>&#8377;16 to 20 lakh</td><td class="mono">20%</td></tr>
+          <tr><td>&#8377;20 to 24 lakh</td><td class="mono">25%</td></tr>
+          <tr><td>Above &#8377;24 lakh</td><td class="mono">30%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Old regime (below 60 years)</caption>
+        <thead><tr><th>Taxable income</th><th>Rate</th></tr></thead>
+        <tbody>
+          <tr><td>Up to &#8377;2.5 lakh</td><td class="mono">0%</td></tr>
+          <tr><td>&#8377;2.5 to 5 lakh</td><td class="mono">5%</td></tr>
+          <tr><td>&#8377;5 to 10 lakh</td><td class="mono">20%</td></tr>
+          <tr><td>Above &#8377;10 lakh</td><td class="mono">30%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Standard deduction (salary):</b> &#8377;75,000 new, &#8377;50,000 old. <b>Rebate:</b> no tax up to &#8377;12 lakh taxable (new) or &#8377;5 lakh (old). <b>Cess:</b> 4% on top of the tax.</li>
+      <li><b>Share profits:</b> held over 1 year, 12.5% on gains above &#8377;1.25 lakh a year. Held under 1 year, 20%. <b>FD interest:</b> added to income, taxed at your slab.</li>
+      <li><b>GST:</b> 0% (fresh food), 5% (daily needs), 18% (most goods and services), 40% (luxury and harmful). Petrol and diesel are outside GST; they carry central excise plus state VAT.</li>
+      <li><b>Dates:</b> Form 16 from employer by 15 June. Return (ITR) usually by 31 July for salaried people. Late fee up to &#8377;5,000 (&#8377;1,000 if income is up to &#8377;5 lakh). Advance tax in 4 parts (June, Sept, Dec, March) if you owe &#8377;10,000 or more beyond TDS.</li>
+      <li><b>Words:</b> PAN = your tax ID. TDS = tax cut at source. AIS = your yearly tax record online. ITR = your return. The new Act calls the April to March year simply the "tax year".</li>
+      <li><b>Budget 2026-27, rupee comes from:</b> borrowing 24, income tax 21, corporation tax 18, GST 15, non-tax 10, excise 6, customs 4, other capital 2 (paise).</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="013-insurance.html">&larr; Day 13: Insurance</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 15, Digestion (tomorrow)</span>
+</nav>
+
+</main>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var NS = 'http://www.w3.org/2000/svg';
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function el(tag, attrs, txt) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function lakh(n) { return '₹' + (n / 1e5).toFixed(n >= 1e6 ? 1 : 2).replace(/\.0+$/, '') + ' L'; }
+  function short(n) { return n >= 1e5 ? '₹' + (n / 1e5).toFixed(1) + 'L' : (n >= 1000 ? '₹' + Math.round(n / 1000) + 'k' : '₹' + Math.round(n)); }
+  function wire(sel, attr, fn) {
+    var bs = document.querySelectorAll(sel);
+    bs.forEach(function (b) { b.addEventListener('click', function () {
+      bs.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      fn(b.getAttribute(attr));
+    }); });
+  }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Tax rules
+  var NEW = [[400000, 0], [800000, .05], [1200000, .10], [1600000, .15], [2000000, .20], [2400000, .25], [Infinity, .30]];
+  var OLD = [[250000, 0], [500000, .05], [1000000, .20], [Infinity, .30]];
+  function slabTax(x, slabs) {
+    var t = 0, lo = 0;
+    for (var i = 0; i < slabs.length; i++) {
+      var hi = slabs[i][0];
+      if (x > lo) t += (Math.min(x, hi) - lo) * slabs[i][1];
+      lo = hi;
+    }
+    return t;
+  }
+  function newTax(gross) {
+    var ti = Math.max(0, gross - 75000), t = slabTax(ti, NEW);
+    if (ti <= 1200000) t = 0; else t = Math.min(t, ti - 1200000);
+    return Math.round(t * 1.04);
+  }
+  function oldTax(gross, ded) {
+    var ti = Math.max(0, gross - 50000 - ded), t = slabTax(ti, OLD);
+    if (ti <= 500000) t = 0;
+    return Math.round(t * 1.04);
+  }
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'She pays about <b>₹' + fmt(newTax(2500000)) + '</b>. That is about 13% of her salary, not 30%. Only her last ₹25,000 is taxed at 30%. The rest falls into cheaper buckets. Chapter 1 lets you fill them.';
+    });
+  });
+
+  // Chapter 1: buckets
+  var bk = document.getElementById('buckets'), COLS = [];
+  var LABELS = ['0-4L', '4-8L', '8-12L', '12-16L', '16-20L', '20-24L', '24L+'];
+  var TOP = 52, H = 140, W = 44, GAP = 6, X0 = 8;
+  NEW.forEach(function (s, i) {
+    var x = X0 + i * (W + GAP);
+    bk.appendChild(el('rect', { x: x, y: TOP, width: W, height: H, rx: 4, fill: 'var(--bg)', stroke: 'var(--line)', 'stroke-width': 1.5 }));
+    var f = el('rect', { x: x + 2, y: TOP + H, width: W - 4, height: 0, rx: 3, 'class': 'fillbar', fill: s[1] === 0 ? 'var(--good)' : 'var(--accent)', opacity: s[1] === 0 ? 0.8 : (0.35 + s[1] * 2.1).toFixed(2) });
+    bk.appendChild(f);
+    var t = el('text', { x: x + W / 2, y: TOP - 8, 'text-anchor': 'middle', 'class': 'svlab' }, '');
+    bk.appendChild(t);
+    bk.appendChild(el('text', { x: x + W / 2, y: TOP + H + 18, 'text-anchor': 'middle', 'class': 'svlab' }, Math.round(s[1] * 100) + '%'));
+    bk.appendChild(el('text', { x: x + W / 2, y: TOP + H + 32, 'text-anchor': 'middle', 'class': 'plotlab' }, LABELS[i]));
+    COLS.push({ f: f, t: t });
+  });
+  bk.appendChild(el('text', { x: 8, y: 16, 'class': 'plotlab' }, 'Tax from each bucket (before rebate and cess):'));
+  var reb = el('text', { x: 352, y: 16, 'text-anchor': 'end', 'class': 'svlab', fill: 'var(--good)' }, '');
+  bk.appendChild(reb);
+  var sal = document.getElementById('sal');
+  function updSlab() {
+    var g = +sal.value, ti = Math.max(0, g - 75000), lo = 0, top = 0;
+    NEW.forEach(function (s, i) {
+      var hi = i === NEW.length - 1 ? lo + 400000 : s[0];
+      var inB = Math.max(0, Math.min(ti, s[0]) - lo), frac = Math.min(1, inB / (hi - lo));
+      var h = frac * (H - 4);
+      COLS[i].f.setAttribute('height', h.toFixed(1)); COLS[i].f.setAttribute('y', (TOP + H - 2 - h).toFixed(1));
+      COLS[i].t.textContent = inB > 0 ? (s[1] === 0 ? '₹0' : short(inB * s[1])) : '';
+      if (inB > 0) top = s[1];
+      lo = s[0];
+    });
+    var tax = newTax(g), raw = slabTax(ti, NEW);
+    document.getElementById('salV').textContent = fmt(g);
+    document.getElementById('taxV').textContent = fmt(tax);
+    document.getElementById('effV').textContent = (tax / g * 100).toFixed(1);
+    document.getElementById('topV').textContent = Math.round(top * 100);
+    reb.textContent = ti <= 1200000 ? 'Rebate: all cancelled' : '';
+    var st = document.getElementById('slabStatus');
+    if (ti <= 1200000) {
+      st.className = 'status ok';
+      st.textContent = 'Taxable income ₹' + fmt(ti) + ' is not above ₹12 lakh. The buckets say ₹' + fmt(raw) + ', but the rebate cancels it all. You pay zero.';
+    } else if (raw > ti - 1200000) {
+      st.className = 'status ok';
+      st.textContent = 'Marginal relief. The buckets say ₹' + fmt(raw) + ', but you only earn ₹' + fmt(ti - 1200000) + ' above ₹12 lakh. So that is the most you pay (plus cess).';
+    } else {
+      st.className = 'status ok';
+      st.textContent = 'Your top bucket is ' + Math.round(top * 100) + '%, but you pay only ' + (tax / g * 100).toFixed(1) + '% of your salary overall. In hand: about ₹' + fmt((g - tax) / 12) + ' a month, before PF.';
+    }
+  }
+  sal.addEventListener('input', updSlab); updSlab();
+
+  // Chapter 2: step-through
+  var STEPS = [
+    { t: 'You and your PAN', d: 'Your PAN is your tax ID: 10 letters and numbers, for life. Every rupee of tax paid for you, and every big money event, is tagged to it.', w: 'Without it: your employer and bank must cut tax at a higher rate (often 20%), and nothing can be matched to you.' },
+    { t: 'Your employer cuts TDS', d: 'At the start of the year, your employer works out your yearly tax and divides it by 12. On a ₹15 lakh salary that is ₹97,500 a year: about ₹8,125 cut every month. This is TDS: Tax Deducted at Source.', w: 'Without it: you would face one huge bill at the end of the year, and many people would never pay.' },
+    { t: 'The money reaches the government', d: 'Your employer pays the TDS to the Income Tax Department, with your PAN on it. Banks do the same for FD interest. Shops do the same with GST.', w: 'Without it: the government would get its money only once a year, and could not pay salaries and bills each month.' },
+    { t: 'Your record: AIS and Form 16', d: 'Online, your AIS (Annual Information Statement) shows everything linked to your PAN: TDS, bank interest, share sales, big purchases. By 15 June, your employer gives you Form 16: your salary and TDS for the year.', w: 'Without it: you could not check if your tax was really paid, or spot mistakes.' },
+    { t: 'You file your return (ITR)', d: 'Usually by 31 July, you file an Income Tax Return online. You pick old or new regime, and add all other income: FD interest, rent, share profits. It takes about 30 minutes with Form 16 and AIS.', w: 'Without it: a late fee of up to ₹5,000, no refund, and possibly a notice.' },
+    { t: 'Refund, or pay the rest', d: 'The department checks your return against your AIS. If too much was cut, it sends a refund to your bank. If too little, you pay the difference with interest. If things do not match, you get a notice.', w: 'Without it: there would be no final check, and no way to fix wrong TDS.' }
+  ];
+  var step = 0, stepbar = document.getElementById('stepbar'), cap = document.getElementById('cap');
+  for (var s2 = 0; s2 < STEPS.length; s2++) stepbar.appendChild(document.createElement('i'));
+  function showStep() {
+    var s = STEPS[step];
+    var html = '<span class="small">Piece ' + (step + 1) + ' of ' + STEPS.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    cap.innerHTML = html;
+    for (var q = 1; q <= 6; q++) document.getElementById('q' + q).classList.toggle('off', q > step + 1);
+    stepbar.querySelectorAll('i').forEach(function (b, idx) { b.classList.toggle('on', idx <= step); });
+    document.getElementById('prevBtn').disabled = step <= 0;
+    document.getElementById('nextBtn').disabled = step >= STEPS.length - 1;
+  }
+  document.getElementById('nextBtn').addEventListener('click', function () { if (step < STEPS.length - 1) { step++; showStep(); } });
+  document.getElementById('prevBtn').addEventListener('click', function () { if (step > 0) { step--; showStep(); } });
+  if (location.hash === '#full') step = STEPS.length - 1;
+  showStep();
+
+  // Chapter 3: GST basket
+  var ITEMS = [
+    ['Milk, 1 litre', 56, 0], ['Atta, 5 kg pack', 250, .05], ['Toothpaste', 120, .05], ['Biscuits', 40, .05],
+    ['Restaurant dinner', 600, .05], ['Movie ticket', 250, .18], ['Phone', 15000, .18], ['Cold drink, 750 ml', 45, .40]
+  ];
+  var basket = document.getElementById('basket'), inBag = {};
+  ITEMS.forEach(function (it, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<span>' + it[0] + ', ₹' + fmt(it[1]) + '</span><span class="r">GST ' + Math.round(it[2] * 100) + '%</span>';
+    b.addEventListener('click', function () {
+      inBag[i] = !inBag[i]; b.setAttribute('aria-pressed', inBag[i] ? 'true' : 'false'); updBag();
+    });
+    basket.appendChild(b);
+  });
+  function updBag() {
+    var tot = 0, gst = 0, n = 0;
+    ITEMS.forEach(function (it, i) { if (inBag[i]) { n++; tot += it[1]; gst += it[1] * it[2] / (1 + it[2]); } });
+    document.getElementById('bagTotal').textContent = fmt(tot);
+    document.getElementById('bagGst').textContent = fmt(gst);
+    var st = document.getElementById('bagStatus');
+    if (!n) { st.className = 'status ok'; st.textContent = 'Tap things to put them in your bag.'; return; }
+    var share = gst / tot * 100;
+    st.className = share > 10 ? 'status bad' : 'status ok';
+    st.textContent = 'Of the ₹' + fmt(tot) + ' you paid, ₹' + fmt(gst) + ' (' + share.toFixed(1) + '%) is tax. ' +
+      (inBag[7] ? 'The cold drink alone: ₹45 ÷ 1.40 = ₹32 for the maker, ₹13 is tax.' : (share > 10 ? 'Gadgets and entertainment carry 18%.' : 'Daily needs carry 0% or 5%, so the tax stays small.'));
+  }
+  updBag();
+
+  // Chapter 4: rupee dots
+  var DATA = {
+    'in': [['Borrowing', 24, '#B8432F', 'The government borrows by selling bonds. It must pay this back, with interest.'],
+           ['Income tax', 21, '#C98400', 'Paid by people like you on salary, business and other income.'],
+           ['Corporation tax', 18, '#8A5A00', 'Tax on company profits.'],
+           ['GST', 15, '#2D6E92', 'The hidden tax on what everyone buys (Chapter 3). This is the centre\'s part only.'],
+           ['Non-tax income', 10, '#2E7D4F', 'Dividends from the RBI and government companies, fees, spectrum sales.'],
+           ['Excise duty', 6, '#6A8FA8', 'Mostly on petrol and diesel.'],
+           ['Customs', 4, '#7C6BA8', 'Tax on things brought in from other countries.'],
+           ['Other capital', 2, '#8C97A3', 'Selling stakes in government companies, loan repayments.']],
+    'out': [['States\' share of taxes', 22, '#2E7D4F', 'Passed to the states, which run schools, police and hospitals.'],
+            ['Interest on loans', 20, '#B8432F', 'Paying interest on all the borrowing of past years.'],
+            ['Central schemes', 17, '#C98400', 'Run by the centre: railways, highways, rural development and more.'],
+            ['Defence', 11, '#5B636C', 'Army, navy and air force: salaries and equipment.'],
+            ['Shared schemes', 8, '#2D6E92', 'Schemes run with the states, like rural jobs and housing.'],
+            ['Finance Commission and other transfers', 7, '#6A8FA8', 'Extra grants to states, decided by the Finance Commission.'],
+            ['Other spending', 7, '#8C97A3', 'Running ministries and everything else.'],
+            ['Subsidies', 6, '#7C6BA8', 'Cheaper food, fertiliser and cooking gas.'],
+            ['Pensions', 2, '#8A5A00', 'Pensions for retired government staff.']]
+  };
+  var coinsG = document.getElementById('coins'), coins = [];
+  for (var c = 0; c < 100; c++) {
+    var cx = 18 + (c % 20) * 16.6, cy = 22 + Math.floor(c / 20) * 36;
+    var dot = el('circle', { cx: cx.toFixed(1), cy: cy, r: 7, 'class': 'coin', fill: 'var(--line)' });
+    coinsG.appendChild(dot); coins.push(dot);
+  }
+  var mode = 'in', sel = -1, legend = document.getElementById('legend');
+  function drawCoins() {
+    var rows = DATA[mode], k = 0;
+    rows.forEach(function (r, i) {
+      for (var j = 0; j < r[1]; j++, k++) {
+        coins[k].setAttribute('fill', r[2]);
+        coins[k].classList.toggle('dim', sel >= 0 && sel !== i);
+      }
+    });
+    legend.innerHTML = '';
+    rows.forEach(function (r, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-pressed', sel === i ? 'true' : 'false');
+      b.innerHTML = '<span class="sw" style="background:' + r[2] + '"></span><span>' + r[0] + '</span><span class="p">' + r[1] + ' p</span>';
+      b.addEventListener('click', function () {
+        sel = sel === i ? -1 : i; drawCoins();
+        document.getElementById('coinInfo').innerHTML = sel < 0 ? 'Tap a row to light up its paise.' : '<b>' + r[0] + ', ' + r[1] + ' paise.</b> ' + r[3];
+      });
+      legend.appendChild(b);
+    });
+  }
+  wire('#coinMode button', 'data-m', function (m) {
+    mode = m; sel = -1; drawCoins();
+    document.getElementById('coinInfo').textContent = m === 'in' ? 'Taxes bring in 64 paise. Almost a quarter is borrowed. Tap a row.' : 'Before any new road is built, 42 paise go to the states and to interest. Tap a row.';
+  });
+  drawCoins();
+
+  // Chapter 5: old vs new
+  var sal2 = document.getElementById('sal2'), hra = document.getElementById('hra'), dedOn = { 0: true };
+  var dBtns = document.querySelectorAll('#dedBtns button');
+  dBtns.forEach(function (b, i) { b.addEventListener('click', function () {
+    dedOn[i] = !dedOn[i]; b.setAttribute('aria-pressed', dedOn[i] ? 'true' : 'false'); updReg();
+  }); });
+  function updReg() {
+    var g = +sal2.value, ded = +hra.value;
+    dBtns.forEach(function (b, i) { if (dedOn[i]) ded += +b.getAttribute('data-d'); });
+    var o = oldTax(g, ded), n = newTax(g);
+    document.getElementById('sal2V').textContent = fmt(g);
+    document.getElementById('hraV').textContent = fmt(+hra.value);
+    var max = Math.max(o, n, 1), Hh = 120;
+    function setBar(id, tid, v) {
+      var h = v / max * Hh, r = document.getElementById(id), t = document.getElementById(tid);
+      r.setAttribute('height', h.toFixed(1)); r.setAttribute('y', (160 - h).toFixed(1));
+      t.setAttribute('y', (154 - h).toFixed(1)); t.textContent = '₹' + fmt(v);
+    }
+    setBar('rb0', 'rt0', o); setBar('rb1', 'rt1', n);
+    document.getElementById('rb0').setAttribute('fill', o < n ? 'var(--good)' : 'var(--warn)');
+    document.getElementById('rb1').setAttribute('fill', n <= o ? 'var(--good)' : 'var(--warn)');
+    // Deductions needed for old regime to match new
+    var lo = 0, hi = g, need;
+    if (oldTax(g, g) > n) need = null;
+    else { for (var it = 0; it < 40; it++) { var mid = (lo + hi) / 2; if (oldTax(g, mid) > n) lo = mid; else hi = mid; } need = hi; }
+    var st = document.getElementById('regStatus');
+    var tail = need === null ? '' : ' Old regime only wins if your deductions are above about ' + lakh(Math.ceil(need / 10000) * 10000) + '.';
+    if (n <= o) {
+      st.className = 'status ok';
+      st.textContent = 'New regime wins. You save ₹' + fmt(o - n) + ' a year. Your deductions now: ' + lakh(ded) + '.' + tail;
+    } else {
+      st.className = 'status ok';
+      st.textContent = 'Old regime wins by ₹' + fmt(n - o) + ', thanks to ' + lakh(ded) + ' of deductions. This mostly happens with a home loan plus high rent or HRA.';
+    }
+  }
+  [sal2, hra].forEach(function (x) { x.addEventListener('input', updReg); }); updReg();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Weekly exam
+  function examScore() {
+    var got = 0, done = 0;
+    document.querySelectorAll('#examList details').forEach(function (d) {
+      var v = store.get('dl14-' + d.getAttribute('data-q'));
+      d.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-r') === v ? 'true' : 'false'); });
+      if (v !== null && v !== undefined && v !== '') { done++; if (v === '1') got++; }
+    });
+    document.getElementById('examScore').textContent = 'Score: ' + got + ' / 7';
+    document.getElementById('examNote').textContent = done < 7 ? (7 - done) + ' still to mark.' :
+      (got >= 6 ? 'Excellent. Week 2 is solid in your head.' : got >= 4 ? 'Good. Reread the lesson for each one you missed, just its chapter titles and quiz.' : 'Money is hard. Open the lessons you missed and do their recall quiz again this weekend.');
+  }
+  document.querySelectorAll('#examList details').forEach(function (d) {
+    d.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () { store.set('dl14-' + d.getAttribute('data-q'), b.getAttribute('data-r')); examScore(); });
+    });
+  });
+  examScore();
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl14-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl14-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl14-explain') || '';
+  box.addEventListener('input', function () { store.set('dl14-explain', box.value); });
+})();
+</script>
+</body>
+</html>
