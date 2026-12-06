@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 15: Digestion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+/* Rolling tyre and water */
+.spin { transform-box: fill-box; transform-origin: center; animation: spin 2.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dash { animation: road 0.9s linear infinite; }
+@keyframes road { to { stroke-dashoffset: -40; } }
+.drop { animation: spray 1.1s linear infinite; }
+@keyframes spray { 0% { transform: translate(0,0); opacity: 1; } 100% { transform: translate(110px,-34px); opacity: 0; } }
+.aqua .wedge { opacity: 0; transition: opacity .4s; }
+.aqua .lift { transition: transform .5s; }
+.aqua.worn .wedge { opacity: 1; }
+.aqua.worn .lift { transform: translateY(-8px); }
+.aqua.worn .drop { display: none; }
+.aqua .grooves { transition: opacity .4s; }
+.aqua.worn .grooves { opacity: 0; }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+#tyreDot { transition: cx .5s, cy .5s; }
+
+.code { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.code button { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; padding: 6px 10px; background: var(--rubber); color: #E9ECEF; border-color: var(--rubber); }
+.code button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+input[type="text"] { font-family: var(--font-mono); font-size: 1.2rem; width: 7ch; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 15 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.foods { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.foods button { text-align: left; display: grid; gap: 2px; }
+.foods button .r { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.foods button[aria-pressed="true"] .r { color: #1C1F23; }
+.bead { transition: transform .7s cubic-bezier(.3,1.4,.5,1); transform-box: fill-box; }
+.link { transition: opacity .4s; }
+.shake { animation: shake .5s; }
+@keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+.toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.toggles button { text-align: left; }
+.zoom g.lay { transition: opacity .5s; }
+.zoom g.lay.off { opacity: 0; }
+.wbar { transition: width .6s; }
+.clock { font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; }
+@media (prefers-reduced-motion: reduce) {
+  .bead, .link, .zoom g.lay, .wbar { transition: none; }
+  .shake { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 15 of 365</span>
+    <span class="chip">Week 3: Human body</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Where does your lunch really get into your body?</h1>
+  <p class="lead">Today you will follow one plate of rice and dal through your body. You will build your gut in 3D, and find the one place where food actually gets in.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You eat rice, dal and sabzi at 1 pm. By 7 pm, most of the useful part is already in your blood, on its way to your muscles and brain.</p>
+  <p class="say"><b>Which part of your body took it in?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The stomach</button>
+    <button type="button" data-a="1">The small intestine</button>
+    <button type="button" data-a="0">The large intestine</button>
+    <button type="button" data-a="0">The liver</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Food in your stomach is not inside you yet</h2>
+  <p>Think of a <b>medu vada</b>. It has a hole through the middle. The hole is not part of the vada. Air in the hole is still outside.</p>
+  <p>Your body is a very long vada. The hole is your gut: one tube from your mouth to your bottom. Food inside the tube is still outside your body.</p>
+  <p>To really get in, food must pass through the wall of the tube into your blood. But the wall only lets <b>tiny pieces</b> through. A grain of rice is millions of times too big.</p>
+  <p>So digestion is mostly <b>cutting</b>. Your body makes chemical scissors called <b>enzymes</b>. Each kind cuts one kind of food. Pick a food and press Cut:</p>
+  <div class="foods" id="foods">
+    <button type="button" data-f="rice" aria-pressed="true"><b>Rice, roti</b><span class="r">starch</span></button>
+    <button type="button" data-f="dal"><b>Dal, paneer</b><span class="r">protein</span></button>
+    <button type="button" data-f="ghee"><b>Ghee, oil</b><span class="r">fat</span></button>
+    <button type="button" data-f="fibre"><b>Sabzi skin, husk</b><span class="r">fibre</span></button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 120" role="img" aria-labelledby="chTitle" id="chainSvg">
+      <title id="chTitle">A chain of beads that stands for the chosen food. Pressing Cut splits it into single beads, except fibre.</title>
+      <g id="chain"></g>
+      <text id="chainLab" x="180" y="112" text-anchor="middle" class="plotlab"></text>
+    </svg>
+  </div>
+  <div class="row">
+    <button type="button" id="cutBtn" class="primary">Cut it</button>
+    <button type="button" id="joinBtn">Join again</button>
+  </div>
+  <p class="note" id="foodInfo" aria-live="polite"></p>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Build your gut, part by part</h2>
+  <p>Now let us build the tube and its helpers. You are looking at a person facing you. So their <b>right</b> side is on <b>your left</b>.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn the body. Tap a part to name it.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="explode" class="ctrl">
+    <span class="small">Pull the parts apart: <span id="explodeVal" class="mono">0</span>%</span>
+    <input id="explode" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small">The colours are only for learning. Press "Real colours" to see the true pinks and browns. The model's small intestine is drawn shorter than the real one, so the loops stay clear.</p>
+  <h3>Follow your lunch</h3>
+  <p>Press <b>Play</b>. The yellow ball is your 1 pm lunch. The camera follows it. You can also drag the slider to any time.</p>
+  <div class="row">
+    <button type="button" id="playBtn" class="primary">Play</button>
+    <span class="clock" id="clock">1:00 pm, today</span>
+  </div>
+  <label for="journey" class="ctrl">
+    <span class="small">Time since lunch: <span id="hrs" class="mono">0 min</span></span>
+    <input id="journey" type="range" min="0" max="100" step="0.1" value="0">
+  </label>
+  <p class="explain" id="journeyText" aria-live="polite">Press Play to start the trip.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>The acid bag that does not eat itself</h2>
+  <p>Your stomach is a stretchy bag of muscle. Empty, it is about the size of your fist. After a big thali, it stretches to hold more than a litre.</p>
+  <p>It squeezes and churns the food for 2 to 4 hours, in <b>hydrochloric acid</b>. The acid kills most germs in food. It also helps an enzyme called <b>pepsin</b> start cutting protein.</p>
+  <p>How strong is it? Scientists use the <b>pH</b> scale. Pure water is pH 7. Each step down is <b>10 times</b> more acidic. Slide to compare:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 110" role="img" aria-labelledby="phTitle">
+      <title id="phTitle">pH scale from 1 to 9 with stomach acid, lemon juice, curd, water and baking soda marked, and a pointer at the chosen pH.</title>
+      <defs>
+        <linearGradient id="phGrad" x1="0" x2="1">
+          <stop offset="0" stop-color="#C0392B"/><stop offset="0.35" stop-color="#E6A23C"/><stop offset="0.75" stop-color="#5FAE6E"/><stop offset="1" stop-color="#3E7CB1"/>
+        </linearGradient>
+      </defs>
+      <rect x="20" y="48" width="320" height="16" rx="8" fill="url(#phGrad)"/>
+      <g id="phTicks"></g>
+      <path id="phPtr" d="M0,0 l-8,-12 h16 z" fill="var(--ink)" transform="translate(40,46)"/>
+    </svg>
+  </div>
+  <label for="ph" class="ctrl">
+    <span><b>pH:</b> <span id="phVal" class="mono">1.5</span></span>
+    <input id="ph" type="range" min="1" max="9" step="0.1" value="1.5">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Compared with pure water</div><div class="big" id="phTimes">316,228x</div></div>
+    <div class="tile"><div class="small">Closest thing</div><div class="big" id="phNear" style="font-size:1.2rem">Stomach acid</div></div>
+  </div>
+  <div class="status bad" id="phStatus"></div>
+  <p><b>So why does the stomach not digest itself?</b> It coats its wall with thick <b>mucus</b>, mixed with a base that cancels acid right at the wall. And the inner lining cells are replaced every few days.</p>
+  <p class="small">Without the mucus: the acid eats a hole in the wall. That is an <b>ulcer</b>. In 1984 an Australian doctor, Barry Marshall, drank a cup of the germ <i>H. pylori</i> to prove it can cause ulcers. He won the Nobel Prize in 2005.</p>
+  <details>
+    <summary>Quick check: why does acid in your throat burn, but not in your stomach?</summary>
+    <p>The food pipe has no thick mucus shield. A ring of muscle at the top of the stomach should stop acid coming up. When it leaks, often after a big meal or lying down, you feel acidity or heartburn.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>The small intestine: where food gets in</h2>
+  <p>The stomach lets out a little soup at a time into the small intestine. Two helpers pour in at once.</p>
+  <p>The <b>liver</b> sends <b>bile</b>, stored in the gallbladder. Bile works like dish soap on an oily kadhai. It breaks big drops of ghee into tiny ones, so fat scissors can reach them.</p>
+  <p>The <b>pancreas</b> sends about 1.5 litres of juice a day. It has scissors for all three foods. It also has a base, like baking soda, to cancel the stomach acid.</p>
+  <p>Now the pieces are tiny. The wall soaks them up. But a smooth pipe 3 metres long has little wall. So the wall is folded, again and again. Like a towel: the loops make a towel soak up far more than a plastic sheet. Add the folds:</p>
+  <div class="fig">
+    <svg class="zoom" viewBox="0 0 360 150" role="img" aria-labelledby="zTitle">
+      <title id="zTitle">A close-up of the inner wall: a flat line, then big folds, then finger-like villi, then a fuzzy brush of microvilli.</title>
+      <rect x="0" y="118" width="360" height="32" fill="#C97B63" opacity="0.35"/>
+      <g class="lay" id="zFlat"><line x1="10" y1="118" x2="350" y2="118" stroke="#B5523B" stroke-width="4"/></g>
+      <g class="lay off" id="zFolds"><path id="foldPath" fill="#D98A73" stroke="#B5523B" stroke-width="3"/></g>
+      <g class="lay off" id="zVilli"></g>
+      <g class="lay off" id="zMicro"></g>
+      <text id="zLab" x="10" y="16" class="svlab">A flat tube: smooth wall</text>
+    </svg>
+  </div>
+  <div class="toggles" id="areaBtns">
+    <button type="button" data-k="folds" aria-pressed="false">Add big folds (&times;1.6)</button>
+    <button type="button" data-k="villi" aria-pressed="false">Add villi (&times;6.5)</button>
+    <button type="button" data-k="micro" aria-pressed="false">Add microvilli (&times;13)</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Soaking surface</div><div class="big"><span id="areaM">0.23</span> m&sup2;</div></div>
+    <div class="tile"><div class="small">About the size of</div><div class="big" id="areaLike" style="font-size:1.2rem">a doormat</div></div>
+  </div>
+  <p class="small mono" id="areaSum">&pi; &times; 0.025 m wide &times; 2.9 m long = 0.23 m&sup2;</p>
+  <p>Villi are tiny fingers, about 1 mm tall. Each has a small blood vessel inside. Sugars and amino acids go into the blood. Fats go into a milky side channel first. The blood from the gut goes straight to the <b>liver</b>, which checks and stores what came in.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>The large intestine: water and a zoo of bacteria</h2>
+  <p>Here is a surprise. Your gut handles about <b>9 litres</b> of liquid a day. You drink only about 2. The other 7 your body pours in itself: saliva, acid, bile and juices.</p>
+  <p>Almost all of it must come back. If it did not, you would dry out in a day. Switch between a normal day and cholera:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="wTitle">
+      <title id="wTitle">Bars showing litres per day: liquid that enters the gut, water taken back by the small and large intestine, and water lost in stool.</title>
+      <g id="wBars"></g>
+    </svg>
+  </div>
+  <div class="row" id="waterBtns">
+    <button type="button" data-m="normal" aria-pressed="true">Normal day</button>
+    <button type="button" data-m="cholera">Cholera</button>
+  </div>
+  <p class="note" id="waterInfo"></p>
+  <p>The large intestine is wide and slow. Waste stays there for 1 to 2 days. It squeezes out the last water and salt.</p>
+  <p>It also houses about <b>38 trillion bacteria</b>. That is roughly as many as your own body cells. They eat the <b>fibre</b> your scissors cannot cut. In return, they make vitamins and small fats that feed your gut wall. Their leftovers are gas. That is why rajma and chole make you windy.</p>
+  <p class="small">Without the large intestine: you would pass watery stool all day and need to drink much more. People can live without it, but it is harder.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Drinking water with meals dilutes your stomach acid and spoils digestion."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False for healthy people. Your gut already pours in about 7 litres of its own juices a day. The stomach just makes more acid. Water also helps fibre move along.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Your small intestine is as big as a tennis court inside."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Old books said so. A 2014 study measured living people: the whole gut is about 30 to 40 m&sup2;. That is about half a badminton court, or a small 1 RK flat. Still huge.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Bacteria in your body outnumber your own cells 10 to 1."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. That was an old rough guess. A 2016 count found about 38 trillion bacteria and about 30 trillion human cells. Close to 1 to 1.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (5 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/Og5xAdC8EUI" title="How your digestive system works, by TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=Og5xAdC8EUI" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>How your digestive system works (Emma Bryce)</b><br><span style="color:#C3CAD1;font-size:.9rem">TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 2. Each time the food reaches a new part, pause. Say what that part does, and what would go wrong without it. Then play on.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small tests on your own body</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Chew one bite of plain rice or roti for a full minute without swallowing. Does it start to taste a little sweet? That is saliva cutting starch into sugar.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Find your organs. Press gently under your right ribs (liver). Then the upper left of your belly, under the ribs (stomach). Match them to the 3D model.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>After a big dinner, wait 2 to 3 hours before lying down. Notice if acidity is less.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Feed your bacteria. Add one fibre food each day: dal, a fruit with its skin, or one more bowl of sabzi.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why must food be cut into tiny pieces before it is useful?</summary><p>The gut is a tube that is still outside your body. Only tiny pieces (glucose, amino acids, fatty acids) can pass through its wall into the blood. Enzymes are the scissors that cut them.</p></details>
+  <details><summary>2. What does bile do, and what does the pancreas add?</summary><p>Bile breaks fat into tiny drops, like soap. The pancreas adds scissors for starch, protein and fat, and a base that cancels the stomach acid.</p></details>
+  <details><summary>3. Why does the small intestine have villi?</summary><p>To make the soaking surface huge. Folds, villi and microvilli turn about 0.23 m&sup2; of smooth tube into about 30 m&sup2;.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 14, Taxes in India):</b></p>
+  <details><summary>4. A &#8377;118 bill has 18% GST inside. How much is tax?</summary><p>118 &divide; 1.18 = &#8377;100 for the shop. The tax is &#8377;18.</p></details>
+  <details><summary>5. Your taxable income is &#8377;10 lakh in the new regime. How much income tax do you pay?</summary><p>Zero. The slabs give &#8377;40,000 of tax, but income up to &#8377;12 lakh gets a full rebate.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 8, How money is created):</b></p>
+  <details><summary>6. A bank gives Ravi a &#8377;6 lakh loan. Whose savings went down?</summary><p>Nobody's. The bank created a new &#8377;6 lakh deposit and a &#8377;6 lakh loan at the same time. When Ravi repays, that money disappears again.</p></details>
+  <details><summary>7. Out of every &#8377;100 in India, roughly how much is notes and coins?</summary><p>About &#8377;12. The rest is deposits: numbers in bank accounts.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: why food in the stomach is not inside you yet, what the stomach does, what bile and the pancreas add, where food gets in, and what the large intestine does.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. My gut is a tube..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 4, Petrol engine:</b> your cells also burn fuel with oxygen. Glucose plus oxygen gives energy, carbon dioxide and water. Same idea, but slow and without a flame.</li>
+    <li><b>India:</b> in 1971, cholera hit refugee camps in West Bengal. Dr Dilip Mahalanabis gave people a cheap drink of water, salt and glucose: ORS. Deaths at his camp fell from about 30% to under 4%. The glucose helps the small intestine pull salt and water back in.</li>
+    <li><b>History:</b> in 1822 a man named Alexis St. Martin was shot in the stomach. The wound healed with a hole. Doctor William Beaumont watched digestion through it for years.</li>
+    <li><b>Tomorrow, sleep:</b> why your body needs 7 to 9 hours offline, and what your brain cleans up while you sleep.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">The trip, part by part (adult, rough numbers)</caption>
+        <thead><tr><th>Part</th><th>Size</th><th>Time</th><th>Main job</th></tr></thead>
+        <tbody>
+          <tr><td>Mouth</td><td>about 1 L saliva a day</td><td class="mono">~1 min</td><td>Chew, wet, start cutting starch</td></tr>
+          <tr><td>Oesophagus</td><td>about 25 cm</td><td class="mono">~10 s</td><td>Squeeze food down</td></tr>
+          <tr><td>Stomach</td><td>fist size, stretches past 1 L</td><td class="mono">2 to 4 h</td><td>Store, churn, acid, start protein</td></tr>
+          <tr><td>Small intestine</td><td>about 3 m long, 2.5 cm wide</td><td class="mono">a few hours</td><td>Finish cutting, absorb almost everything</td></tr>
+          <tr><td>Large intestine</td><td>about 1.5 to 2 m, 5 cm wide</td><td class="mono">1 to 2 days</td><td>Take back water and salt, bacteria eat fibre</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">The scissors (enzymes)</caption>
+        <thead><tr><th>Enzyme</th><th>Made in</th><th>Cuts</th><th>Into</th></tr></thead>
+        <tbody>
+          <tr><td>Amylase</td><td>Saliva, pancreas</td><td>Starch</td><td>Sugars, then glucose</td></tr>
+          <tr><td>Pepsin</td><td>Stomach</td><td>Protein</td><td>Shorter chains</td></tr>
+          <tr><td>Trypsin and others</td><td>Pancreas</td><td>Protein</td><td>Amino acids</td></tr>
+          <tr><td>Lipase</td><td>Pancreas</td><td>Fat</td><td>Fatty acids and glycerol</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Stomach acid:</b> pH about 1.5 to 3.5. Bile is not an enzyme; it is a soap that breaks fat into drops.</li>
+      <li><b>Mayo Clinic timing:</b> about 6 hours through stomach and small intestine, then about 36 to 48 hours through the colon. Total about 2 days, and it varies a lot.</li>
+      <li><b>Water per day:</b> about 9 L enters the gut, about 7.5 L comes back in the small intestine, about 1.4 L in the large, about 0.1 L leaves in stool.</li>
+      <li><b>Surface:</b> about 30 m&sup2; for the small intestine and about 2 m&sup2; for the large (Helander and Fandriks, 2014).</li>
+      <li><b>ORS (WHO):</b> use the packet as written on it, in clean water. Too little water makes it too salty.</li>
+      <li><b>See a doctor if:</b> blood in stool, black stool, vomiting blood, belly pain that will not go away, or weight loss you cannot explain.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="014-taxes-in-india.html">&larr; Day 14: Taxes in India</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 16, Sleep (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Most people guess that. But no.</span> ') +
+        'It is the <b>small intestine</b>. The stomach mostly stores and churns. It soaks up almost nothing except water, alcohol and some medicines. Chapter 4 shows why the small intestine is so good at it.';
+    });
+  });
+
+  // ---------- Chapter 1: food chains ----------
+  var chain = document.getElementById('chain'), chainLab = document.getElementById('chainLab'), foodInfo = document.getElementById('foodInfo');
+  var DAL_COLS = ['#C0392B', '#2D6E92', '#2E7D4F', '#8E44AD', '#C98400', '#16A085', '#D35400', '#7F8C8D', '#B03A6F'];
+  var FOOD = {
+    rice: { pre: 'Starch is a long chain of glucose (sugar) beads. Real chains have thousands. It is cut by <b>amylase</b>: a little in your saliva, much more from the pancreas.',
+            post: 'Now single glucose beads. Small enough to pass through the gut wall. Your brain and muscles run on glucose.',
+            lab: ['Starch: a chain of glucose beads', 'Single glucose beads'] },
+    dal: { pre: 'Protein is a chain of <b>amino acids</b>. There are 20 kinds, like beads of 20 colours. It is cut by <b>pepsin</b> in the stomach, then by pancreas enzymes.',
+           post: 'Single amino acids. Your body joins them again in a new order to build your own muscle, skin and enzymes.',
+           lab: ['Protein: a chain of amino acids', 'Single amino acids'] },
+    ghee: { pre: 'A fat is three long tails on a small backbone. Fat does not mix with water. So <b>bile</b> first breaks it into tiny drops, then <b>lipase</b> cuts it.',
+            post: 'Three fatty acids and a glycerol backbone. Fat is the richest fuel: about 9 calories per gram, against 4 for starch or protein.',
+            lab: ['Fat: three tails on a backbone', 'Fatty acids and glycerol'] },
+    fibre: { pre: 'Fibre is also a chain of sugar beads. But the beads are joined in a different way.',
+             post: 'Your scissors do not fit these joins. Fibre passes through whole. In Chapter 5 you will meet the bacteria that eat it.',
+             lab: ['Fibre: sugar beads with a different join', 'Not cut. Your body has no scissors for it.'] }
+  };
+  var food = 'rice', isCut = false, beads = [], links = [];
+  function drawFood() {
+    chain.innerHTML = ''; beads = []; links = []; isCut = false;
+    function bead(x, y, r, fill, dx, dy) { var c = sv('circle', { cx: x, cy: y, r: r, fill: fill, class: 'bead' }); beads.push({ el: c, dx: dx, dy: dy }); return c; }
+    function link(x1, y1, x2, y2, cuttable, w) { var l = sv('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: 'var(--muted)', 'stroke-width': w || 3, class: 'link' }); links.push({ el: l, cut: cuttable }); return l; }
+    var lg = sv('g', {}, chain), bg = sv('g', {}, chain);
+    var i, x;
+    if (food === 'ghee') {
+      for (var r = 0; r < 3; r++) {
+        var y = 28 + r * 27;
+        if (r < 2) lg.appendChild(link(50, y, 50, y + 27, false, 5));
+        lg.appendChild(link(50, y, 92, y, true, 3));
+        for (var k = 0; k < 7; k++) {
+          x = 92 + k * 32;
+          if (k < 6) lg.appendChild(link(x, y, x + 32, y, false, 3));
+          bg.appendChild(bead(x, y, 9, '#F0B23A', 26, (r - 1) * 6));
+        }
+        bg.appendChild(bead(50, y, 11, '#8C97A3', -18, 0));
+      }
+    } else {
+      for (i = 0; i < 9; i++) {
+        x = 40 + i * 35;
+        if (i < 8) lg.appendChild(link(x, 55, x + 35, 55, food !== 'fibre', food === 'fibre' ? 6 : 3));
+        var fill = food === 'rice' ? '#E6A23C' : (food === 'dal' ? DAL_COLS[i] : '#5FAE6E');
+        bg.appendChild(bead(x, 55, 12, fill, (i - 4) * 7, i % 2 ? -18 : 18));
+      }
+    }
+    chainLab.textContent = FOOD[food].lab[0];
+    foodInfo.innerHTML = FOOD[food].pre;
+  }
+  function cutFood() {
+    var svg = document.getElementById('chainSvg');
+    if (food === 'fibre') {
+      svg.classList.remove('shake'); void svg.getBoundingClientRect(); svg.classList.add('shake');
+      chainLab.textContent = FOOD.fibre.lab[1]; foodInfo.innerHTML = FOOD.fibre.post; return;
+    }
+    isCut = true;
+    beads.forEach(function (b) { b.el.style.transform = 'translate(' + b.dx + 'px,' + b.dy + 'px)'; });
+    links.forEach(function (l) { l.el.style.opacity = '0'; });
+    chainLab.textContent = FOOD[food].lab[1]; foodInfo.innerHTML = FOOD[food].post;
+  }
+  document.querySelectorAll('#foods button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#foods button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      food = b.getAttribute('data-f'); drawFood();
+    });
+  });
+  document.getElementById('cutBtn').addEventListener('click', cutFood);
+  document.getElementById('joinBtn').addEventListener('click', drawFood);
+  drawFood();
+
+  // ---------- Chapter 2: 3D gut ----------
+  var STEPS = [
+    { t: 'Mouth: teeth, tongue and saliva', d: 'Teeth cut and grind. The tongue rolls the food into a soft ball. Three pairs of glands (yellow) make saliva, about a litre a day. Saliva wets the food and starts cutting starch.', w: 'Without saliva: dry food would scrape your throat, and you could hardly taste it.' },
+    { t: 'Oesophagus: the food pipe', d: 'A muscle pipe about 25 cm long, behind your windpipe. Rings of muscle squeeze behind the food, like squeezing toothpaste. Food reaches the stomach in about 10 seconds.', w: 'Without the squeeze: food would only fall by gravity. You could not swallow lying down, and astronauts could not eat at all.' },
+    { t: 'Stomach: the acid bag', d: 'A stretchy muscle bag on your left side, under the ribs. It stores the meal and churns it in acid for 2 to 4 hours, into a thick soup. Then it lets out a little at a time.', w: 'Without it: you would need small meals all day, and more germs in food would get through.' },
+    { t: 'Liver and gallbladder', d: 'The liver (brown) is your biggest inside organ, about 1.5 kg, on your right side. One of its many jobs is to make bile. The gallbladder (green) stores bile and squeezes it out when fatty food arrives.', w: 'Without bile: ghee and oil stay in big drops. Much of the fat would pass out unused.' },
+    { t: 'Pancreas: the scissor factory', d: 'A soft gland about 15 cm long, tucked behind the stomach. It pours about 1.5 litres of juice a day into the small intestine: scissors for starch, protein and fat, plus a base that cancels the acid.', w: 'Without it: food would stay half cut, and stomach acid would burn the small intestine.' },
+    { t: 'Small intestine: where food gets in', d: 'About 3 metres long in a living adult and 2.5 cm wide, folded into the middle of your belly. Here the cutting is finished and almost all the food soaks into your blood.', w: 'Without it: you would starve, however much you ate.' },
+    { t: 'Large intestine: water and bacteria', d: 'About 1.5 to 2 metres long and about 5 cm wide. It wraps around the small intestine like a frame. It takes back water and salt, and its bacteria eat fibre. Then it stores waste until you go.', w: 'Without it: you would lose much more water, with loose stool all day.' }
+  ];
+  var N = STEPS.length;
+  var INFO = {
+    mouth: ['Teeth and tongue', 'Cut, grind and roll food into a soft ball.'],
+    saliva: ['Salivary glands', 'Make saliva: wets food and starts cutting starch.'],
+    oeso: ['Oesophagus (food pipe)', 'Squeezes food down to the stomach in about 10 seconds.'],
+    stomach: ['Stomach', 'Stores and churns food in acid for 2 to 4 hours.'],
+    liver: ['Liver', 'Makes bile, and checks and stores what the gut soaks up.'],
+    gall: ['Gallbladder', 'Stores bile and squeezes it out for fatty meals.'],
+    pancreas: ['Pancreas', 'Pours enzymes and acid-cancelling juice into the small intestine.'],
+    small: ['Small intestine', 'Finishes the cutting and soaks food into the blood.'],
+    large: ['Large intestine', 'Takes back water and salt. Home of gut bacteria.']
+  };
+  var step = location.hash === '#full' ? N : 1;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  var selected = null;
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Drag to turn it, pull the parts apart, tap any part, or press Play below.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= N;
+  }
+
+  // Journey timing (slider 0 to 100)
+  function stageAt(s) {
+    if (s < 6) return { k: 'mouth', u: s / 6, h: (s / 6) / 60 };
+    if (s < 10) { var u1 = (s - 6) / 4; return { k: 'oeso', u: u1, h: 1 / 60 + u1 * 10 / 3600 }; }
+    if (s < 36) { var u2 = (s - 10) / 26; return { k: 'stomach', u: u2, h: 0.02 + u2 * 2.98 }; }
+    if (s < 58) { var u3 = (s - 36) / 22; return { k: 'small', u: u3, h: 3 + u3 * 3 }; }
+    if (s < 96) { var u4 = (s - 58) / 38; return { k: 'large', u: u4, h: 6 + u4 * 42 }; }
+    return { k: 'out', u: 1, h: 48 };
+  }
+  var JTXT = {
+    mouth: 'Chewing. Teeth grind the rice. Saliva wets it and starts cutting starch.',
+    oeso: 'Swallowed. Rings of muscle squeeze the ball down the food pipe. It takes about 10 seconds.',
+    stomach: 'In the stomach. Churned in acid into a thick soup. The exit valve lets out a little at a time.',
+    small: 'In the small intestine. Bile and pancreas juice finish the cutting. Most of your lunch soaks into your blood here, so the ball shrinks.',
+    large: 'In the large intestine. Only fibre, water and old cells are left. Water is taken back. Bacteria eat the fibre. This part is slow.',
+    out: 'Gone. About 2 days after lunch, what is left leaves your body. This time varies a lot from person to person.'
+  };
+  var journeyIn = document.getElementById('journey'), playing = false;
+  function fmtClock(h) {
+    var t = 13 + h, day = Math.floor(t / 24), hh = Math.floor(t % 24), mm = Math.floor((t * 60) % 60);
+    mm = Math.floor(mm / 5) * 5;
+    var ap = hh < 12 ? 'am' : 'pm', h12 = hh % 12 === 0 ? 12 : hh % 12;
+    var dname = ['today', 'tomorrow', 'the day after'][Math.min(day, 2)];
+    return h12 + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap + ', ' + dname;
+  }
+  function fmtDur(h) {
+    if (h < 1 / 60) return Math.round(h * 3600) + ' s';
+    if (h < 1) return Math.round(h * 60) + ' min';
+    var H = Math.floor(h), M = Math.round((h - H) * 60 / 5) * 5;
+    if (M === 60) { H++; M = 0; }
+    return H + ' h' + (M ? ' ' + M + ' min' : '');
+  }
+  function updateJourneyText() {
+    var st = stageAt(+journeyIn.value);
+    document.getElementById('hrs').textContent = fmtDur(st.h);
+    document.getElementById('clock').textContent = fmtClock(st.h);
+    document.getElementById('journeyText').textContent = (+journeyIn.value === 0 && !playing) ? 'Press Play to start the trip.' : JTXT[st.k];
+  }
+  var journeyHook = function () {};
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(4, 8, 9); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-6, -2, 5); scene.add(fill);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var baseY = -0.25; pivot.rotation.y = baseY;
+
+    // 1 unit = 10 cm. The person faces you (+z). Their right side is -x.
+    function V(p) { return new THREE.Vector3(p[0], p[1], p[2]); }
+    function tube(pts, segs, r, rFn, radial) {
+      var curve = new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal');
+      var g = new THREE.TubeGeometry(curve, segs, r, radial || 14, false);
+      if (rFn) {
+        var pos = g.attributes.position, rs = (radial || 14) + 1, c = new THREE.Vector3(), q = new THREE.Vector3();
+        for (var a = 0; a <= segs; a++) {
+          curve.getPointAt(a / segs, c);
+          var f = rFn(a / segs) / r;
+          for (var b = 0; b < rs; b++) {
+            var idx = a * rs + b;
+            q.fromBufferAttribute(pos, idx).sub(c).multiplyScalar(f).add(c);
+            pos.setXYZ(idx, q.x, q.y, q.z);
+          }
+        }
+        g.computeVertexNormals();
+      }
+      g.userData = { curve: curve };
+      return g;
+    }
+    function blob(r, sx, sy, sz) { var g = new THREE.SphereGeometry(r, 28, 20); g.scale(sx, sy, sz); return g; }
+
+    var PARTS = [
+      { key: 'mouth', step: 1, col: 0xf4f1e6, real: 0xf4f1e6, dir: [0, 0.8, 0.5] },
+      { key: 'mouth', step: 1, col: 0xe0607a, real: 0xd77a80, dir: [0, 0.8, 0.5], name: 'tongue' },
+      { key: 'saliva', step: 1, col: 0xf2c14e, real: 0xe8c9a0, dir: [0, 0.8, 0.5] },
+      { key: 'oeso', step: 2, col: 0xe88a3a, real: 0xcf8a85, dir: [0, 0.3, -0.7] },
+      { key: 'stomach', step: 3, col: 0xd9534f, real: 0xe0a39a, dir: [1.2, 0.5, 0.5] },
+      { key: 'liver', step: 4, col: 0x8e5a3c, real: 0x6e2a22, dir: [-1.3, 0.7, 0.6] },
+      { key: 'gall', step: 4, col: 0x3fae5a, real: 0x4f7a3a, dir: [-0.8, -0.2, 1.4] },
+      { key: 'pancreas', step: 5, col: 0xe6c229, real: 0xe8c48a, dir: [0.4, -0.1, -1.5] },
+      { key: 'small', step: 6, col: 0x3aa8a0, real: 0xe6a593, dir: [0, -0.5, 1.4] },
+      { key: 'large', step: 7, col: 0x7b6fd0, real: 0xd8a089, dir: [0, -0.2, -1.1] }
+    ];
+    PARTS.forEach(function (p) {
+      p.mat = new THREE.MeshStandardMaterial({ color: p.col, roughness: 0.6, metalness: 0.02 });
+      p.group = new THREE.Group(); pivot.add(p.group);
+      p.add = function (geo, x, y, z, rx, ry, rz) {
+        var m = new THREE.Mesh(geo, p.mat); m.position.set(x || 0, y || 0, z || 0);
+        m.rotation.set(rx || 0, ry || 0, rz || 0); m.userData.key = p.key; p.group.add(m); return m;
+      };
+    });
+    var P = {}; PARTS.forEach(function (p) { P[p.name || p.key] = p; });
+
+    // Ghost body for orientation (not tappable)
+    var ghostMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, transparent: true, opacity: 0.07, depthWrite: false });
+    var torso = new THREE.Mesh(blob(1, 1.6, 3.1, 0.9), ghostMat); torso.position.set(0, 0.6, 0); pivot.add(torso);
+    var head = new THREE.Mesh(blob(0.9, 0.8, 1, 0.95), ghostMat); head.position.set(0, 5.25, 0); pivot.add(head);
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.45, 1.1, 20), ghostMat); neck.position.set(0, 4.1, -0.1); pivot.add(neck);
+
+    // 1 Mouth: two arches of teeth, tongue, salivary glands
+    var toothG = new THREE.BoxGeometry(0.07, 0.1, 0.06);
+    [5.08, 4.9].forEach(function (y) {
+      for (var t = 0; t < 12; t++) {
+        var a = -Math.PI / 2 + (t + 0.5) / 12 * Math.PI;
+        P.mouth.add(toothG, 0.27 * Math.sin(a), y, 0.1 + 0.42 * Math.cos(a), 0, a, 0);
+      }
+    });
+    P.tongue.add(blob(1, 0.2, 0.07, 0.33), 0, 4.95, 0.2);
+    [-1, 1].forEach(function (s) {
+      P.saliva.add(blob(1, 0.1, 0.2, 0.12), s * 0.48, 5.15, -0.1);
+      P.saliva.add(blob(1, 0.09, 0.07, 0.11), s * 0.28, 4.74, 0.12);
+      P.saliva.add(blob(1, 0.05, 0.035, 0.1), s * 0.1, 4.85, 0.32);
+    });
+
+    // 2 Oesophagus
+    var oesoG = tube([[0, 4.75, -0.15], [0, 4.1, -0.22], [0.03, 3.1, -0.26], [0.12, 2.25, -0.2], [0.32, 1.8, -0.05]], 60, 0.09);
+    P.oeso.add(oesoG);
+
+    // 3 Stomach: J-shaped bag, wide body, narrow exit
+    var stomG = tube([[0.32, 1.8, -0.05], [0.62, 1.95, 0.0], [0.95, 1.65, 0.05], [1.05, 1.1, 0.1], [0.85, 0.6, 0.15], [0.45, 0.45, 0.17], [0.1, 0.62, 0.12]], 80, 0.4,
+      function (t) { return 0.11 + 0.3 * Math.sin(Math.min(1, t * 1.25) * Math.PI) * (t < 0.15 ? 0.8 + t : 1) + 0.04 * (1 - t); }, 20);
+    P.stomach.add(stomG);
+
+    // 4 Liver (two lobes) and gallbladder with its duct
+    P.liver.add(blob(1, 0.88, 0.62, 0.72), -0.62, 1.7, 0.02, 0, 0, -0.15);
+    P.liver.add(blob(1, 0.72, 0.3, 0.5), 0.12, 1.95, 0.16, 0, 0, 0.12);
+    P.gall.add(blob(1, 0.09, 0.2, 0.09), -0.42, 1.18, 0.5, 0.5, 0, -0.3);
+    P.gall.add(tube([[-0.38, 1.0, 0.45], [-0.32, 0.8, 0.3], [-0.3, 0.55, 0.12]], 16, 0.025));
+
+    // 5 Pancreas: head in the duodenum curve, tail towards the left
+    P.pancreas.add(tube([[-0.22, 0.38, -0.12], [0.2, 0.62, -0.3], [0.7, 0.85, -0.38], [1.18, 1.05, -0.3]], 40, 0.14, function (t) { return 0.16 - 0.08 * t; }));
+
+    // 6 Small intestine: C-shaped duodenum, then packed loops
+    var sPts = [[0.1, 0.62, 0.12], [-0.25, 0.6, 0.08], [-0.42, 0.35, 0.02], [-0.3, 0.08, 0.0], [0.15, 0.1, -0.05], [0.5, 0.2, 0.05]];
+    var rows = 7;
+    for (var r = 0; r < rows; r++) {
+      var y = 0.0 - r * 0.21, dirx = r % 2 ? -1 : 1, z = r % 2 ? 0.38 : 0.18;
+      for (var k = 0; k <= 6; k++) {
+        var xx = dirx * (0.72 - k * 0.24);
+        sPts.push([xx, y + 0.05 * Math.sin(k * 1.7 + r), z + 0.12 * Math.sin(k * 1.3 + r * 0.8)]);
+      }
+    }
+    sPts.push([-0.65, -1.5, 0.15], [-0.88, -1.42, 0.12]);
+    var smallG = tube(sPts, 500, 0.12);
+    P.small.add(smallG);
+
+    // 7 Large intestine: frame around the small intestine, appendix, rectum
+    var largeG = tube([[-1.0, -1.62, 0.1], [-1.06, -0.9, 0.12], [-1.08, 0.2, 0.15], [-0.92, 0.62, 0.3], [-0.4, 0.42, 0.52], [0.25, 0.42, 0.55], [0.8, 0.72, 0.35], [1.12, 1.0, 0.1], [1.18, 0.3, 0.0], [1.12, -0.8, 0.0], [0.92, -1.55, 0.08], [0.45, -1.65, 0.3], [0.12, -1.85, 0.05], [0.0, -2.1, -0.25], [0.0, -2.55, -0.25]], 220, 0.24,
+      function (t) { return t > 0.9 ? 0.24 - (t - 0.9) * 1.2 : 0.24; });
+    P.large.add(largeG);
+    P.large.add(tube([[-0.98, -1.75, 0.12], [-0.92, -1.95, 0.18], [-0.78, -2.05, 0.2]], 12, 0.04));
+
+    // The lunch ball
+    var bolusMat = new THREE.MeshStandardMaterial({ color: 0xf5c518, emissive: 0x8a6000, roughness: 0.5 });
+    bolusMat.depthTest = false; bolusMat.transparent = true;
+    var bolus = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), bolusMat); bolus.visible = false; bolus.renderOrder = 10; pivot.add(bolus);
+
+    var real = false, explodeK = 0, xray = false;
+    function setMats() {
+      PARTS.forEach(function (p) {
+        p.mat.color.setHex(real ? p.real : p.col);
+        p.mat.transparent = xray; p.mat.opacity = xray ? 0.28 : 1; p.mat.depthWrite = !xray; p.mat.needsUpdate = true;
+      });
+    }
+    function applyExplode() {
+      PARTS.forEach(function (p) { p.group.position.set(p.dir[0] * explodeK, p.dir[1] * explodeK, p.dir[2] * explodeK); });
+    }
+
+    var VIEWS = [
+      { t: [0, 4.95, 0.1], d: 3.4 }, { t: [0.05, 3.3, 0], d: 8 }, { t: [0.55, 1.25, 0], d: 4.8 },
+      { t: [0, 1.4, 0], d: 5.6 }, { t: [0.35, 1.0, 0], d: 5.4 }, { t: [0, -0.1, 0], d: 6.0 }, { t: [0, 0.05, 0], d: 9 }
+    ];
+    var VIEW_DIR = new THREE.Vector3(0.3, 0.22, 1).normalize();
+    var follow = false, aspect = 1;
+    var camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(), wantT = new THREE.Vector3(), wantP = new THREE.Vector3();
+    function desired() {
+      var d;
+      if (follow && bolus.visible) { bolus.getWorldPosition(wantT); d = 5.2; }
+      else {
+        var v = VIEWS[step - 1]; wantT.set(v.t[0], v.t[1], v.t[2]); pivot.localToWorld(wantT); d = v.d;
+        if (explodeK > 0.05 && step >= 3) d += explodeK * 2.2;
+      }
+      if (aspect < 1) d *= 1 + (1 - aspect) * 0.6;
+      wantP.copy(wantT).addScaledVector(VIEW_DIR, d);
+    }
+
+    function applyStep(animate) {
+      PARTS.forEach(function (p) { p.group.visible = p.step <= step; p.mat.emissive.setHex(0x000000); });
+      fadeParts = [];
+      if (animate && !reduced) {
+        PARTS.forEach(function (p) { if (p.step === step) fadeParts.push(p); });
+        fadeStart = performance.now();
+      }
+      selected = null; showCaption();
+    }
+    var fadeParts = [], fadeStart = 0;
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(520, Math.max(300, w * 1.05)));
+      renderer.setSize(w, h); aspect = w / h; camera.aspect = aspect;
+      camera.fov = aspect < 1.1 ? 40 : 36; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+    desired(); camTarget.copy(wantT); camPos.copy(wantP);
+
+    // Drag to turn (horizontal only, so the page still scrolls)
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var objs = []; PARTS.forEach(function (p) { if (p.group.visible) objs = objs.concat(p.group.children); });
+      var hit = ray.intersectObjects(objs, false)[0];
+      PARTS.forEach(function (p) { p.mat.emissive.setHex(0x000000); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      PARTS.forEach(function (p) { if (p.key === selected) p.mat.emissive.setHex(0x5a3a00); });
+      showCaption();
+    }
+
+    function leaveJourney() {
+      follow = false; playing = false; bolus.visible = false;
+      document.getElementById('playBtn').textContent = 'Play';
+      if (xray) { xray = false; setMats(); }
+    }
+    document.getElementById('nextBtn').addEventListener('click', function () { leaveJourney(); if (step < N) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { leaveJourney(); if (step > 1) { step--; applyStep(false); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setMats(); });
+    var exIn = document.getElementById('explode');
+    exIn.addEventListener('input', function () {
+      document.getElementById('explodeVal').textContent = exIn.value;
+      explodeK = +exIn.value / 100; applyExplode();
+    });
+
+    // Place the lunch ball for a slider value
+    var curves = { oeso: oesoG.userData.curve, stomach: stomG.userData.curve, small: smallG.userData.curve, large: largeG.userData.curve };
+    var tmp = new THREE.Vector3(), cFood = new THREE.Color(0xf5c518), cChyme = new THREE.Color(0xf0dca0), cWaste = new THREE.Color(0x8a5a2b);
+    function placeBolus(s, time) {
+      var st = stageAt(s), rad = 0.1, col = cFood;
+      if (st.k === 'out') { bolus.visible = false; return; }
+      bolus.visible = true;
+      if (st.k === 'mouth') { tmp.set(0.03 * Math.sin(time / 120), 4.97, 0.28); rad = 0.09; }
+      else if (st.k === 'oeso') { curves.oeso.getPointAt(st.u, tmp); rad = 0.075; }
+      else if (st.k === 'stomach') {
+        var t = Math.min(1, Math.max(0, 0.18 + 0.82 * Math.pow(st.u, 3) + 0.07 * Math.sin(st.u * 45)));
+        curves.stomach.getPointAt(t, tmp); rad = 0.13; col = cFood.clone().lerp(cChyme, st.u);
+      } else if (st.k === 'small') { curves.small.getPointAt(st.u, tmp); rad = 0.12 - 0.04 * st.u; col = cChyme; }
+      else { curves.large.getPointAt(Math.min(0.97, st.u), tmp); rad = 0.07 + 0.08 * st.u; col = cChyme.clone().lerp(cWaste, Math.min(1, st.u * 2)); }
+      var grp = P[st.k === 'mouth' ? 'mouth' : st.k].group.position;
+      bolus.position.copy(tmp).add(grp); bolus.scale.setScalar(rad * 1.5); bolusMat.color.copy(col);
+    }
+    function startJourney() {
+      if (step < N) { step = N; applyStep(false); }
+      follow = true; if (!xray) { xray = true; setMats(); }
+    }
+    var playBtn = document.getElementById('playBtn');
+    playBtn.addEventListener('click', function () {
+      if (playing) { playing = false; playBtn.textContent = 'Play'; return; }
+      if (+journeyIn.value >= 100) journeyIn.value = 0;
+      startJourney(); playing = true; playBtn.textContent = 'Pause'; updateJourneyText();
+    });
+    journeyIn.addEventListener('input', function () { startJourney(); updateJourneyText(); placeBolus(+journeyIn.value, performance.now()); });
+    journeyHook = function (s, t) { placeBolus(s, t); };
+
+    var visible = true, last = 0;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.1, (t - (last || t)) / 1000); last = t;
+      if (playing) {
+        var s = +journeyIn.value + dt * 4;
+        if (s >= 100) { s = 100; playing = false; playBtn.textContent = 'Play again'; }
+        journeyIn.value = s; updateJourneyText();
+      }
+      if (!visible) return;
+      if (follow) placeBolus(+journeyIn.value, t);
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.3;
+      if (fadeParts.length) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeParts.forEach(function (p) {
+          p.mat.transparent = true; p.mat.opacity = k; p.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0);
+        });
+        if (t - fadeStart > 1400) {
+          fadeParts.forEach(function (p) { p.mat.opacity = 1; p.mat.transparent = false; p.mat.emissive.setHex(0x000000); });
+          fadeParts = [];
+        }
+      }
+      desired();
+      var a = reduced ? 1 : 0.08;
+      camTarget.lerp(wantT, a); camPos.lerp(wantP, a);
+      camera.position.copy(camPos); camera.lookAt(camTarget);
+      renderer.render(scene, camera);
+    }
+    setMats(); applyExplode(); applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D model could not load on this device. Use the steps below: each one describes the next part.</div>';
+    document.getElementById('explode').disabled = true; document.getElementById('realBtn').disabled = true;
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    var pb = document.getElementById('playBtn'), last = 0;
+    pb.addEventListener('click', function () {
+      playing = !playing; pb.textContent = playing ? 'Pause' : 'Play';
+      if (playing && +journeyIn.value >= 100) journeyIn.value = 0;
+      function tick(t) {
+        if (!playing) return;
+        var dt = Math.min(0.1, (t - (last || t)) / 1000); last = t;
+        var s = Math.min(100, +journeyIn.value + dt * 4); journeyIn.value = s; updateJourneyText();
+        if (s >= 100) { playing = false; pb.textContent = 'Play again'; return; }
+        requestAnimationFrame(tick);
+      }
+      last = 0; requestAnimationFrame(tick);
+    });
+    journeyIn.addEventListener('input', updateJourneyText);
+    showCaption();
+  }
+  init3D();
+  updateJourneyText();
+
+  // ---------- Chapter 3: pH ----------
+  var PH_ITEMS = [[1.5, 'Stomach acid'], [2.2, 'Lemon juice'], [4.4, 'Curd'], [7, 'Pure water'], [8.3, 'Baking soda'], [7.4, 'Blood']];
+  var phTicks = document.getElementById('phTicks');
+  function phX(p) { return 20 + (p - 1) / 8 * 320; }
+  for (var n = 1; n <= 9; n++) sv('text', { x: phX(n), y: 80, 'text-anchor': 'middle', class: 'plotlab' }, phTicks).textContent = n;
+  PH_ITEMS.forEach(function (it, idx) {
+    if (it[1] === 'Blood') return;
+    var x = phX(it[0]), up = idx % 2 === 0;
+    sv('line', { x1: x, y1: up ? 30 : 64, x2: x, y2: up ? 48 : 88, stroke: 'var(--ink)', 'stroke-width': 1.5 }, phTicks);
+    var anchor = x < 50 ? 'start' : (x > 310 ? 'end' : 'middle');
+    sv('text', { x: x, y: up ? 24 : 102, 'text-anchor': anchor, class: 'svlab' }, phTicks).textContent = it[1];
+  });
+  var phIn = document.getElementById('ph');
+  function updatePh() {
+    var p = +phIn.value;
+    document.getElementById('phVal').textContent = p.toFixed(1);
+    document.getElementById('phPtr').setAttribute('transform', 'translate(' + phX(p).toFixed(1) + ',46)');
+    var times = Math.pow(10, 7 - p), out;
+    if (p < 7) out = Math.round(times).toLocaleString('en-IN') + 'x more acidic';
+    else if (p === 7) out = 'Same: neutral';
+    else out = Math.round(1 / times).toLocaleString('en-IN') + 'x less acidic';
+    document.getElementById('phTimes').textContent = out;
+    var near = PH_ITEMS.reduce(function (a, b) { return Math.abs(b[0] - p) < Math.abs(a[0] - p) ? b : a; });
+    document.getElementById('phNear').textContent = near[1] + ' (pH ' + near[0] + ')';
+    var st = document.getElementById('phStatus');
+    if (p < 3) { st.className = 'status bad'; st.textContent = 'Very strong acid. Stomach acid at pH 1.5 is about 5 times more acidic than lemon juice at pH 2.2. Only a wall with a mucus shield can hold it.'; }
+    else if (p < 6.5) { st.className = 'status ok'; st.textContent = 'Mild acid, like curd or tomato. Safe to eat. Your stomach is far stronger.'; }
+    else if (p <= 7.6) { st.className = 'status ok'; st.textContent = 'Near neutral. Your blood is kept between pH 7.35 and 7.45. The small intestine is also near here, after the pancreas cancels the acid.'; }
+    else { st.className = 'status ok'; st.textContent = 'A base: the opposite of an acid. The pancreas uses a base like this (bicarbonate) to cancel stomach acid.'; }
+  }
+  phIn.addEventListener('input', updatePh); updatePh();
+
+  // ---------- Chapter 4: surface area ----------
+  var D = 0.025, L = 2.91, FACT = { folds: 1.6, villi: 6.5, micro: 13 }, on = { folds: false, villi: false, micro: false };
+  function foldY(x) { return on.folds ? 118 - 32 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (x - 10) / 85)) : 118; }
+  function drawZoom() {
+    var d = 'M10,150 L10,118';
+    for (var x = 10; x <= 350; x += 4) d += ' L' + x + ',' + foldY(x).toFixed(1);
+    d += ' L350,150 Z';
+    document.getElementById('foldPath').setAttribute('d', d);
+    document.getElementById('zFolds').classList.toggle('off', !on.folds);
+    document.getElementById('zFlat').classList.toggle('off', on.folds);
+    var gV = document.getElementById('zVilli'), gM = document.getElementById('zMicro');
+    gV.innerHTML = ''; gM.innerHTML = '';
+    for (var vx = 16; vx < 348; vx += 11) {
+      var by = foldY(vx);
+      sv('rect', { x: vx - 3.5, y: by - 20, width: 7, height: 22, rx: 3.5, fill: '#E8A08A', stroke: '#B5523B', 'stroke-width': 1 }, gV);
+      for (var m = -2; m <= 2; m++) sv('line', { x1: vx + m * 1.4, y1: by - 20, x2: vx + m * 1.4, y2: by - 24, stroke: '#7A2E1E', 'stroke-width': 0.8 }, gM);
+    }
+    gV.classList.toggle('off', !on.villi);
+    gM.classList.toggle('off', !(on.micro && on.villi));
+    if (on.micro && !on.villi) {
+      gM.classList.remove('off'); gM.innerHTML = '';
+      for (var mx = 12; mx < 350; mx += 2.5) { var my = foldY(mx); sv('line', { x1: mx, y1: my, x2: mx, y2: my - 4, stroke: '#7A2E1E', 'stroke-width': 0.8 }, gM); }
+    }
+    var lab = 'A flat tube: smooth wall';
+    if (on.folds || on.villi || on.micro) lab = 'Close-up of the wall: ' + [on.folds ? 'folds' : '', on.villi ? 'villi' : '', on.micro ? 'microvilli' : ''].filter(Boolean).join(' + ');
+    document.getElementById('zLab').textContent = lab;
+  }
+  function updateArea() {
+    var base = Math.PI * D * L, a = base, parts = ['&pi; &times; 0.025 m wide &times; 2.9 m long'];
+    ['folds', 'villi', 'micro'].forEach(function (k) { if (on[k]) { a *= FACT[k]; parts.push(FACT[k]); } });
+    document.getElementById('areaM').textContent = a < 10 ? a.toFixed(2) : Math.round(a);
+    document.getElementById('areaSum').innerHTML = parts.join(' &times; ') + ' = ' + (a < 10 ? a.toFixed(2) : a.toFixed(1)) + ' m&sup2;';
+    var like = a < 0.3 ? 'a doormat' : a < 0.6 ? 'an open newspaper' : a < 2 ? 'a single bed' : a < 3.5 ? 'a double bed' : a < 8 ? 'a small bathroom floor' : a < 22 ? 'a bedroom floor' : 'a small 1 RK flat (' + Math.round(a * 10.764 / 10) * 10 + ' sq ft)';
+    document.getElementById('areaLike').textContent = like;
+    drawZoom();
+  }
+  document.querySelectorAll('#areaBtns button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-k'); on[k] = !on[k];
+      b.setAttribute('aria-pressed', on[k] ? 'true' : 'false'); updateArea();
+    });
+  });
+  updateArea();
+
+  // ---------- Chapter 5: water budget ----------
+  var WB = {
+    normal: { into: 9, si: 7.5, li: 1.4, info: 'Out of about 9 litres, only about 0.1 litre leaves in stool. About 99% comes back in.' },
+    cholera: { into: 19, si: 7.5, li: 4, info: 'The cholera germ makes a poison. It makes the small intestine pour out about 10 litres more. The large intestine can take back only about 4 litres a day. So 7 litres or more is lost. Severe cholera can kill within a day if that water is not replaced.' }
+  };
+  var wBars = document.getElementById('wBars');
+  var rowsW = [['Enters the gut', 'var(--warn)'], ['Small intestine takes back', 'var(--good)'], ['Large intestine takes back', 'var(--good)'], ['Lost in stool', 'var(--water)']];
+  var wEls = rowsW.map(function (r, idx) {
+    var y = 8 + idx * 40;
+    sv('text', { x: 10, y: y + 10, class: 'svlab' }, wBars).textContent = r[0];
+    var rect = sv('rect', { x: 10, y: y + 16, height: 14, width: 0, rx: 4, fill: r[1], class: 'wbar' }, wBars);
+    var txt = sv('text', { x: 350, y: y + 10, 'text-anchor': 'end', class: 'svlab' }, wBars);
+    return { rect: rect, txt: txt };
+  });
+  function showWater(mode) {
+    var m = WB[mode], vals = [m.into, m.si, m.li, m.into - m.si - m.li], scale = 330 / 19;
+    vals.forEach(function (v, idx) {
+      wEls[idx].rect.setAttribute('width', Math.max(2, v * scale).toFixed(1));
+      wEls[idx].txt.textContent = (v < 1 ? v.toFixed(1) : (Math.round(v * 10) / 10)) + ' L a day';
+    });
+    document.getElementById('waterInfo').textContent = m.info;
+    document.querySelectorAll('#waterBtns button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-m') === mode ? 'true' : 'false'); });
+  }
+  document.querySelectorAll('#waterBtns button').forEach(function (b) { b.addEventListener('click', function () { showWater(b.getAttribute('data-m')); }); });
+  showWater('normal');
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl15-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl15-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl15-explain') || '';
+  box.addEventListener('input', function () { store.set('dl15-explain', box.value); });
+})();
+</script>
+</body>
+</html>
