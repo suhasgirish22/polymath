@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 16: Sleep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+/* Rolling tyre and water */
+.spin { transform-box: fill-box; transform-origin: center; animation: spin 2.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dash { animation: road 0.9s linear infinite; }
+@keyframes road { to { stroke-dashoffset: -40; } }
+.drop { animation: spray 1.1s linear infinite; }
+@keyframes spray { 0% { transform: translate(0,0); opacity: 1; } 100% { transform: translate(110px,-34px); opacity: 0; } }
+.aqua .wedge { opacity: 0; transition: opacity .4s; }
+.aqua .lift { transition: transform .5s; }
+.aqua.worn .wedge { opacity: 1; }
+.aqua.worn .lift { transform: translateY(-8px); }
+.aqua.worn .drop { display: none; }
+.aqua .grooves { transition: opacity .4s; }
+.aqua.worn .grooves { opacity: 0; }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+#tyreDot { transition: cx .5s, cy .5s; }
+
+.code { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.code button { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; padding: 6px 10px; background: var(--rubber); color: #E9ECEF; border-color: var(--rubber); }
+.code button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+input[type="text"] { font-family: var(--font-mono); font-size: 1.2rem; width: 7ch; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 16 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.meter { height: 18px; border-radius: 9px; background: var(--bg); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; border-radius: 9px; background: var(--accent); transition: width .3s, background .3s; }
+.stage.night { background: radial-gradient(circle at 50% 40%, #2a2f45, #10131c); }
+.stage.night .hint { color: #b9c0d6; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9rem; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.clock { font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; }
+@media (prefers-reduced-motion: reduce) {
+  .meter i { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 16 of 365</span>
+    <span class="chip">Week 3: Human body</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why can't Sunday sleep pay back the whole week?</h1>
+  <p class="lead">Today you will find the two forces that make you sleepy, build the sleep switches inside your head in 3D, and see what your brain does all night.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Ravi works late. From Monday to Friday he sleeps only 5 hours a night. On Saturday and Sunday he sleeps 10 hours. He says, "I slept 45 hours this week. That is fine."</p>
+  <p class="say"><b>Does the long weekend sleep fix his week?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Yes. Only the total hours matter.</button>
+    <button type="button" data-a="1">Only partly. Some of the damage stays.</button>
+    <button type="button" data-a="0">No. Sleep cannot be paid back at all.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Two forces decide when you feel sleepy</h2>
+  <p>Have you noticed this? At 3 pm after lunch you feel dull. But at 10 pm, after a longer day, you feel fresh again. Why?</p>
+  <p><b>Force 1: sleep pressure.</b> While you are awake, your brain cells burn energy. A leftover chemical called <b>adenosine</b> builds up. Think of it as sand filling a bucket. The fuller the bucket, the sleepier you feel. Sleep empties the bucket.</p>
+  <p><b>Force 2: the body clock.</b> A small clock in your brain pushes you to stay awake in the day. Its push is strongest in the evening. It is weakest in the early morning, around 4 am.</p>
+  <p>How sleepy you feel = sand in the bucket <b>minus</b> the clock's push. Move the time and watch both. Try staying up all night:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 210" role="img" aria-labelledby="spTitle">
+      <title id="spTitle">Graph over 30 hours from 7 am. A blue line for sleep pressure rises all day and night. An orange wave for the body clock's wake-up push is high in the evening and low around 4 am. A marker shows the chosen time.</title>
+      <rect x="30" y="20" width="320" height="150" fill="var(--bg)"/>
+      <rect id="nightBand" x="0" y="20" width="0" height="150" fill="var(--water)" opacity="0.10"/>
+      <g id="spGrid"></g>
+      <path id="sPath" fill="none" stroke="var(--water)" stroke-width="3"/>
+      <path id="cPath" fill="none" stroke="var(--accent)" stroke-width="3"/>
+      <line id="nowLine" x1="30" y1="18" x2="30" y2="172" stroke="var(--ink)" stroke-width="2"/>
+      <circle id="sDot" r="5" fill="var(--water)" stroke="var(--surface)" stroke-width="2"/>
+      <circle id="cDot" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+      <text x="34" y="14" class="plotlab">Day 1</text>
+      <text x="290" y="14" class="plotlab">Day 2</text>
+    </svg>
+  </div>
+  <div class="legend"><span style="--c:var(--water)">Sand in the bucket (sleep pressure)</span><span style="--c:var(--accent)">Body clock's wake-up push</span></div>
+  <label for="tday" class="ctrl">
+    <span><b>Time now:</b> <span id="tdayVal" class="mono">7:00 am</span> <span class="small">(awake since 7 am, no sleep)</span></span>
+    <input id="tday" type="range" min="0" max="30" step="0.25" value="0">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Hours awake</div><div class="big" id="hAwake">0</div></div>
+    <div class="tile"><div class="small">How sleepy you feel</div><div class="big" id="sleepyWord" style="font-size:1.2rem">Fresh</div></div>
+  </div>
+  <div class="meter" aria-hidden="true"><i id="sleepyBar"></i></div>
+  <p class="note" id="spInfo" aria-live="polite"></p>
+  <details>
+    <summary>Quick check: after a night with no sleep, why do you feel a little better at 10 am?</summary>
+    <p>The bucket is still very full. But the body clock starts pushing again in the morning. So you feel slightly less sleepy, even with no sleep at all. This is called a "second wind". The bucket only empties when you actually sleep.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Build the sleep switches in your head</h2>
+  <p>Sleep is not your brain switching off. A few small parts switch you between day mode and night mode. Let us build them.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn the head. Tap a part to name it. The face looks to the left.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="see" class="ctrl">
+    <span class="small">See through the outer brain: <span id="seeVal" class="mono">0</span>%</span>
+    <input id="see" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <h3>Day mode and night mode</h3>
+  <p>Now switch between day and night. Watch the signals move. Press Pause to stop them.</p>
+  <div class="row" id="dnBtns">
+    <button type="button" data-m="day">Daytime</button>
+    <button type="button" data-m="night">Night time</button>
+    <button type="button" id="animBtn">Pause</button>
+  </div>
+  <p class="explain" id="dnText" aria-live="polite">Pick Daytime or Night time.</p>
+  <p class="small">The colours are only for learning. Real brain tissue is a pinkish grey. Sizes are close to a real adult brain, about 16 cm front to back.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Your evening chai is still in you at bedtime</h2>
+  <p>Remember the bucket of adenosine sand? Your brain feels the sand through tiny <b>locks</b> on its cells. Adenosine is the key. When the keys turn the locks, you feel sleepy.</p>
+  <p><b>Caffeine</b> is a fake key. It fits the lock but does not turn it. So the sand is still there. You just cannot feel it. When the caffeine wears off, all the sand hits you at once. That is the "crash".</p>
+  <p>Your liver removes caffeine slowly. In an average adult, half of it is gone in about <b>5 hours</b>. Half of the rest goes in the next 5 hours, and so on.</p>
+  <p>Say you sleep at 11 pm. Pick a drink and a time:</p>
+  <div class="row" id="drinkBtns">
+    <button type="button" data-mg="40" aria-pressed="true">Cup of chai (~40 mg)</button>
+    <button type="button" data-mg="100">Filter coffee (~100 mg)</button>
+    <button type="button" data-mg="80">Energy drink can (~80 mg)</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 180" role="img" aria-labelledby="cafTitle">
+      <title id="cafTitle">Caffeine left in your body from the chosen drink, from 6 am to 3 am. A line marks bedtime at 11 pm.</title>
+      <g id="cafGrid"></g>
+      <path id="cafArea" fill="var(--accent)" opacity="0.25"/>
+      <path id="cafLine" fill="none" stroke="var(--accent)" stroke-width="3"/>
+      <circle id="cafDot" r="5" fill="var(--warn)" stroke="var(--surface)" stroke-width="2"/>
+    </svg>
+  </div>
+  <label for="cupT" class="ctrl">
+    <span><b>You drink it at:</b> <span id="cupVal" class="mono">5:00 pm</span></span>
+    <input id="cupT" type="range" min="7" max="22" step="0.5" value="17">
+  </label>
+  <div class="row" id="hlBtns">
+    <span class="small">Your body clears caffeine:</span>
+    <button type="button" data-h="3">Fast (3 h)</button>
+    <button type="button" data-h="5" aria-pressed="true">Average (5 h)</button>
+    <button type="button" data-h="8">Slow (8 h)</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Still in you at 11 pm</div><div class="big"><span id="cafLeft">25</span> mg</div></div>
+    <div class="tile"><div class="small">Same as drinking</div><div class="big" id="cafLike" style="font-size:1.2rem">half a chai</div></div>
+  </div>
+  <p class="small mono" id="cafSum">40 &times; 0.5^(6 &divide; 5) = 17 mg</p>
+  <div class="status ok" id="cafStatus"></div>
+  <p class="small">Without adenosine: you would never feel tired, and you would not know when to rest. It is a useful warning light. Caffeine just covers it with tape.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>One night is 4 or 5 trips down and up</h2>
+  <p>When you fall asleep, you go down a staircase. First <b>light sleep</b>. Then <b>deep sleep</b>, where it is very hard to wake you. Then you come back up into <b>REM sleep</b>, where most vivid dreams happen. Your eyes move fast under the lids, but your body is paralysed.</p>
+  <p>One trip down and up takes about <b>90 minutes</b>. Here is the twist. Early trips are mostly deep sleep. Late trips, near morning, are mostly REM.</p>
+  <p>You sleep at 11 pm. Move your alarm earlier and see what you lose:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="hyTitle">
+      <title id="hyTitle">A chart of one night of sleep from 11 pm to 7 am. Blocks show awake, REM, light and deep sleep. Deep sleep comes early, REM grows towards morning. A line marks the alarm.</title>
+      <g id="hyGrid"></g>
+      <path id="hyPath" fill="none" stroke="var(--muted)" stroke-width="1.2"/>
+      <g id="hyBlocks"></g>
+      <rect id="hyCut" x="350" y="18" width="0" height="150" fill="var(--surface)" opacity="0.75"/>
+      <line id="hyAlarm" x1="350" y1="16" x2="350" y2="170" stroke="var(--warn)" stroke-width="2.5"/>
+      <text id="hyAlarmLab" x="350" y="12" text-anchor="end" class="svlab" fill="var(--warn)">Alarm</text>
+    </svg>
+  </div>
+  <div class="legend"><span style="--c:#8E5BC7">REM (dreams)</span><span style="--c:var(--steel)">Light sleep</span><span style="--c:var(--water)">Deep sleep</span><span style="--c:var(--warn)">Awake</span></div>
+  <label for="alarm" class="ctrl">
+    <span><b>Alarm at:</b> <span id="alarmVal" class="mono">7:00 am</span></span>
+    <input id="alarm" type="range" min="330" max="480" step="5" value="480">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Sleep you got</div><div class="big" id="hyTotal">8 h</div></div>
+    <div class="tile"><div class="small">Deep sleep kept</div><div class="big" id="hyDeep">100%</div></div>
+    <div class="tile"><div class="small">REM sleep kept</div><div class="big" id="hyRem">100%</div></div>
+  </div>
+  <div class="status ok" id="hyStatus"></div>
+  <p>So cutting 2 hours from the morning cuts about a quarter of your sleep, but more than a third of your REM. Deep sleep repairs the body. REM helps with mood, emotions and creative links between ideas.</p>
+  <details>
+    <summary>Quick check: why do you sometimes wake up very groggy, even after a long sleep?</summary>
+    <p>The alarm caught you in deep sleep. Waking from deep sleep gives "sleep inertia": a heavy, confused feeling that can last 15 to 30 minutes. Waking from light sleep or REM feels easier.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>What sleep does, and why debt is dangerous</h2>
+  <p>So what is all this for? Scientists have found at least three jobs.</p>
+  <p><b>1. Saving memories.</b> During the day, the <b>hippocampus</b> holds new memories like a small notepad. In deep sleep it replays them and copies them into the big brain for keeps. Students who sleep after studying remember more than those who stay up.</p>
+  <p><b>2. Repairing the body.</b> Most growth hormone is released in early deep sleep. It helps repair muscle. Your immune system also works better: people who sleep less after a vaccine often make fewer antibodies.</p>
+  <p><b>3. Cleaning the brain?</b> A 2013 mouse study found that fluid washes waste out of the brain faster during sleep. A 2024 mouse study found the opposite. Scientists are still arguing. Good science changes its mind with new data.</p>
+  <p>Now Ravi's question. Say you need 8 hours. Set your week:</p>
+  <label for="wd" class="ctrl">
+    <span><b>Weekday sleep:</b> <span id="wdVal" class="mono">6</span> hours a night</span>
+    <input id="wd" type="range" min="4" max="9" step="0.5" value="6">
+  </label>
+  <label for="we" class="ctrl">
+    <span><b>Weekend sleep:</b> <span id="weVal" class="mono">9</span> hours a night</span>
+    <input id="we" type="range" min="6" max="11" step="0.5" value="9">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Lost Mon to Fri</div><div class="big"><span id="dLost">10</span> h</div></div>
+    <div class="tile"><div class="small">Paid back Sat and Sun</div><div class="big"><span id="dBack">2</span> h</div></div>
+    <div class="tile"><div class="small">Debt left</div><div class="big"><span id="dLeft">8</span> h</div></div>
+  </div>
+  <p class="small mono" id="debtSum">5 &times; (8 &minus; 6) = 10 h lost. 2 &times; (9 &minus; 8) = 2 h back.</p>
+  <div class="status bad" id="debtStatus"></div>
+  <p>In a famous 2003 study, people slept 6 hours a night for 2 weeks. By the end, their attention was as bad as after <b>one full night with no sleep</b>. With 4 hours, it was like two nights. The scary part: they said they felt only a little sleepy. You do not notice your own debt.</p>
+  <p class="note"><b>On the road:</b> being awake for 17 to 19 hours slows you down about as much as a blood alcohol level of 0.05%. The legal limit for driving in India is 0.03%.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"A drink at night helps you sleep better."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Alcohol can make you fall asleep faster. But it blocks REM early in the night and breaks up the second half of your sleep. You wake more and feel less rested.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"You can train your body to need only 5 hours."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. You only get used to feeling tired, as the 2003 study showed. A very small number of people have rare genes that let them need about 6 hours. You cannot train into it.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Melatonin tablets work like a sleeping pill."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Melatonin is a "night has started" signal, not a knock-out drug. It helps shift your clock, for example after a flight. For most sleep problems it does little. Ask a doctor before taking it.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (5 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/dqONk48l5vY" title="What would happen if you didn't sleep, by TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=dqONk48l5vY" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>What would happen if you didn't sleep? (Claudia Aguirre)</b><br><span style="color:#C3CAD1;font-size:.9rem">TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 5. When she talks about brain cleaning, pause. Remember: that idea is now being argued about. When she lists what goes wrong after one bad night, count how many you have felt yourself.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small tests on your own sleep</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>For 7 nights, write down when you go to bed and when you wake up. Work out your real weekday and weekend hours. Put them in the debt sliders above.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Find the time of your last chai or coffee each day. Put it in the caffeine slider. Try moving it before 2 pm for 3 days.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Get 10 to 15 minutes of outdoor light within an hour of waking. A balcony counts. This sets your body clock.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Put your phone out of reach 30 minutes before bed for 3 nights. Notice how long it takes you to fall asleep.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only. If someone says you snore loudly or stop breathing in your sleep, see a doctor. That can be sleep apnoea, and it is treatable.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. What are the two forces that make you sleepy?</summary><p>Sleep pressure (adenosine sand that builds up while you are awake) and the body clock (a 24-hour push to stay awake, strongest in the evening, weakest near 4 am).</p></details>
+  <details><summary>2. Which part is the master clock, and how does it know it is daytime?</summary><p>The SCN, about 20,000 cells above the point where the optic nerves cross. Special light-sensing cells in the eyes tell it when it is bright.</p></details>
+  <details><summary>3. You cut your sleep from 8 hours to 6 by waking earlier. Which kind of sleep do you lose most?</summary><p>REM sleep. Deep sleep comes early in the night. REM is longest in the last trips, near morning.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 15, Digestion):</b></p>
+  <details><summary>4. Where does most of your food actually get into your blood?</summary><p>The small intestine. Folds, villi and microvilli give it about 30 m&sup2; of soaking surface.</p></details>
+  <details><summary>5. Why does ORS have glucose in it, not just salt?</summary><p>Glucose helps the small intestine pull salt, and so water, back into the body. That is why ORS saves people with cholera and diarrhoea.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 9, Inflation):</b></p>
+  <details><summary>6. Inflation is 6%. Roughly how many years until prices double?</summary><p>About 12 years. Rule of 72: 72 &divide; 6 = 12.</p></details>
+  <details><summary>7. Your FD pays 7% and inflation is 6%. What is your real return?</summary><p>About 1% a year. Your money grows, but prices grow almost as fast.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: the two forces, what caffeine really does, how the clock knows it is day, what a night of sleep looks like, and why Sunday cannot fully fix the week.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Two things make me sleepy..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 15, Digestion:</b> your gut also runs on a body clock. Food eaten late at night is handled worse, and lying down soon after a big dinner brings acidity.</li>
+    <li><b>Day 7, Car safety:</b> airbags cannot help a driver who falls asleep for 3 seconds. At 80 km/h, that is about 67 metres with nobody steering.</li>
+    <li><b>Science:</b> the 2017 Nobel Prize in Medicine went to Jeffrey Hall, Michael Rosbash and Michael Young. They found the genes that run the body clock, using fruit flies.</li>
+    <li><b>Tomorrow, muscles and exercise:</b> how muscles really grow. Hint: the lifting breaks them. The rest and the sleep build them back stronger.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Sleep stages (healthy adult, rough share of the night)</caption>
+        <thead><tr><th>Stage</th><th>Share</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td>Light (N1, N2)</td><td class="mono">~50%</td><td>Easy to wake. Body temperature drops, heart slows.</td></tr>
+          <tr><td>Deep (N3)</td><td class="mono">~15 to 25%</td><td>Slow brain waves. Hard to wake. Growth hormone. Mostly in the first half.</td></tr>
+          <tr><td>REM</td><td class="mono">~20 to 25%</td><td>Vivid dreams, fast eyes, body paralysed. Mostly in the second half.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">How much sleep (common expert advice)</caption>
+        <thead><tr><th>Age</th><th>Hours a night</th></tr></thead>
+        <tbody>
+          <tr><td>Teenagers 14 to 17</td><td class="mono">8 to 10</td></tr>
+          <tr><td>Adults 18 to 64</td><td class="mono">7 to 9</td></tr>
+          <tr><td>Adults 65+</td><td class="mono">7 to 8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Caffeine:</b> half-life about 5 hours on average, but from about 2 to 10 hours between people. Slower in pregnancy. A rough rule: last cup 8 hours before bed.</li>
+      <li><b>Caffeine amounts vary a lot:</b> chai about 30 to 60 mg a cup, filter coffee about 80 to 120 mg, a 250 ml energy drink about 80 mg.</li>
+      <li><b>Body clock parts:</b> light cells in the eye, then the SCN (master clock), then a long route through the neck to the pineal gland, which makes melatonin at night.</li>
+      <li><b>Good habits:</b> same wake-up time every day, morning light, dark and cool room, no heavy meal or alcohol close to bed.</li>
+      <li><b>Weekend catch-up (2019 study):</b> people who slept in on weekends still ate more after dinner and their blood sugar control got worse.</li>
+      <li><b>See a doctor if:</b> loud snoring with pauses in breathing, falling asleep while driving or talking, or poor sleep most nights for 3 months.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="015-digestion.html">&larr; Day 15: Digestion</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 17, Muscles and exercise (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clock12(h) {
+    h = ((h % 24) + 24) % 24;
+    var hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+    if (mm === 60) { hh = (hh + 1) % 24; mm = 0; }
+    var ap = hh < 12 ? 'am' : 'pm', h12 = hh % 12 === 0 ? 12 : hh % 12;
+    return h12 + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap;
+  }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        '<b>Only partly.</b> Ravi will feel less sleepy on Monday. But in a 2019 study, people who slept in on weekends still ate more late at night, and their blood sugar control got worse. Attention also stays lower after a short-sleep week. Chapter 5 shows why.';
+    });
+  });
+
+  // ---------- Chapter 1: two forces ----------
+  var CLK = [[0, 0.10], [2, -0.10], [4, -0.25], [6, -0.20], [8, 0.0], [10, 0.08], [12, 0.10], [14, 0.0], [16, 0.12], [18, 0.22], [20, 0.28], [22, 0.20], [24, 0.10]];
+  function clockPush(h) {
+    h = ((h % 24) + 24) % 24;
+    for (var i = 0; i < CLK.length - 1; i++) {
+      if (h <= CLK[i + 1][0]) {
+        var u = (h - CLK[i][0]) / (CLK[i + 1][0] - CLK[i][0]), s = (1 - Math.cos(u * Math.PI)) / 2;
+        return CLK[i][1] + (CLK[i + 1][1] - CLK[i][1]) * s;
+      }
+    }
+    return CLK[0][1];
+  }
+  function pressure(t) { return 1 - 0.85 * Math.exp(-t / 18.2); }
+  function spX(t) { return 30 + t / 30 * 320; }
+  function spY(v) { return 170 - (v + 0.3) / 1.3 * 150; }
+  (function drawSp() {
+    var g = document.getElementById('spGrid');
+    [0, 5, 11, 17, 23, 30].forEach(function (t) {
+      sv('line', { x1: spX(t), y1: 170, x2: spX(t), y2: 174, stroke: 'var(--muted)' }, g);
+      sv('text', { x: spX(t), y: 186, 'text-anchor': t === 30 ? 'end' : 'middle', class: 'plotlab' }, g).textContent = clock12(7 + t).replace(':00', '');
+    });
+    sv('line', { x1: 30, y1: spY(0), x2: 350, y2: spY(0), stroke: 'var(--line)', 'stroke-dasharray': '3 3' }, g);
+    sv('text', { x: 345, y: 202, 'text-anchor': 'end', class: 'plotlab' }, g).textContent = 'Night shaded. No sleep at all in this graph.';
+    var nb = document.getElementById('nightBand');
+    nb.setAttribute('x', spX(16)); nb.setAttribute('width', spX(23) - spX(16));
+    var dS = '', dC = '';
+    for (var t = 0; t <= 30.001; t += 0.25) {
+      dS += (t ? ' L' : 'M') + spX(t).toFixed(1) + ',' + spY(pressure(t)).toFixed(1);
+      dC += (t ? ' L' : 'M') + spX(t).toFixed(1) + ',' + spY(clockPush(7 + t)).toFixed(1);
+    }
+    document.getElementById('sPath').setAttribute('d', dS);
+    document.getElementById('cPath').setAttribute('d', dC);
+  })();
+  var tday = document.getElementById('tday');
+  function updateSp() {
+    var t = +tday.value, s = pressure(t), c = clockPush(7 + t), z = s - c;
+    document.getElementById('tdayVal').textContent = clock12(7 + t) + (t >= 17 ? ', day 2' : '');
+    document.getElementById('hAwake').textContent = (t % 1 ? t.toFixed(1) : t) + ' h';
+    var x = spX(t);
+    var nl = document.getElementById('nowLine'); nl.setAttribute('x1', x); nl.setAttribute('x2', x);
+    var sd = document.getElementById('sDot'); sd.setAttribute('cx', x); sd.setAttribute('cy', spY(s));
+    var cd = document.getElementById('cDot'); cd.setAttribute('cx', x); cd.setAttribute('cy', spY(c));
+    var pct = Math.max(4, Math.min(100, (z - 0.15) / 0.85 * 100));
+    var bi = document.getElementById('sleepyBar'); bi.style.width = pct + '%';
+    var word, info, h = (7 + t) % 24;
+    if (z < 0.3) { word = 'Fresh'; bi.style.background = 'var(--good)'; }
+    else if (z < 0.47) { word = 'A bit dull'; bi.style.background = 'var(--accent)'; }
+    else if (z < 0.7) { word = 'Sleepy'; bi.style.background = 'var(--accent)'; }
+    else { word = 'Fighting sleep'; bi.style.background = 'var(--warn)'; }
+    document.getElementById('sleepyWord').textContent = word;
+    if (t < 3) info = 'Morning. The bucket was emptied by last night\'s sleep. You feel fresh.';
+    else if (h >= 13 && h < 16.5 && t < 17) info = 'The after-lunch dip. The bucket is half full and the clock\'s push takes a short break. Many cultures nap now. Lunch is not the main cause; the dip comes even without food.';
+    else if (h >= 16.5 && h < 22 && t < 17) info = 'Evening. The bucket is fuller, but the clock pushes hardest now. This is why you can feel more awake at 9 pm than at 3 pm.';
+    else if (t < 17 && h >= 22) info = 'Late night. The clock\'s push is fading, and the bucket is full. This is the natural time to sleep.';
+    else if (h < 6.5 || (h >= 23)) info = 'Early morning, no sleep. The bucket is almost full and the clock is at its weakest. This is when night-shift workers and truck drivers make the most mistakes.';
+    else info = 'Day 2, still no sleep. The clock pushes again, so you get a "second wind". But the bucket is fuller than ever. You feel OK, but you are not OK.';
+    document.getElementById('spInfo').textContent = info;
+  }
+  tday.addEventListener('input', updateSp); updateSp();
+
+  // ---------- Chapter 2: 3D brain ----------
+  var STEPS = [
+    { t: 'The brain: two halves and a little brain', d: 'The big wrinkled part (pink) does your thinking, seeing and planning. At the back, below it, sits the cerebellum (grey) for balance. In sleep, the outer brain does not switch off. It changes rhythm into slow, big waves.', w: 'Without sleep: after one bad night, this outer brain gets slow and moody. Your reaction time drops.' },
+    { t: 'Eyes: the clock\'s window', d: 'Most eye cells help you see. But about 1 to 2% only measure brightness, mainly the blue light of the sky. Their signals run back along the optic nerves (yellow), which cross under the brain.', w: 'Without these light cells: your body clock could not tell day from night. It would drift a little every day.' },
+    { t: 'SCN: the master clock', d: 'Two tiny groups of about 10,000 cells each (orange), just above the point where the optic nerves cross. Together they keep a rhythm of about 24 hours. Morning light resets it every day, like setting a watch.', w: 'Without the SCN: animals still sleep the same total amount, but in random short bits all day and night.' },
+    { t: 'Pineal gland: the night messenger', d: 'A gland the size of a grain of rice near the middle of the brain (purple). When the SCN says "it is dark", it makes melatonin. The message takes a long road: down into your neck and back up.', w: 'Without melatonin: the "night has started" message is weaker. Melatonin does not knock you out. It tells your body it is night.' },
+    { t: 'Thalamus: the gate', d: 'Two egg-shaped parts in the centre (green). Almost every signal from your eyes, ears and skin passes through here. In deep sleep the gate closes, so the fan noise does not reach your thinking brain.', w: 'Without the gate: every small sound would wake you up.' },
+    { t: 'Brainstem: the REM switch', d: 'The stalk (blue) that joins the brain to the spinal cord. A part of it called the pons switches REM sleep on. It also blocks signals to your muscles, so your body lies still while you dream.', w: 'Without the block: you would act out your dreams. This really happens in a rare disease, and people punch or kick in their sleep.' },
+    { t: 'Hippocampus: the memory notepad', d: 'Two curved parts (teal), one deep in each side. They hold the day\'s new memories. In deep sleep they replay them and pass them to the outer brain to keep.', w: 'Without sleep after learning: much of what you studied fades. This is why an all-night study session backfires.' }
+  ];
+  var N = STEPS.length;
+  var INFO = {
+    cortex: ['Cerebrum (outer brain)', 'Thinking, seeing, planning. Makes slow waves in deep sleep.'],
+    cereb: ['Cerebellum', 'Balance and smooth movement.'],
+    eye: ['Eyes and optic nerves', 'Light cells tell the clock when it is day.'],
+    scn: ['SCN (master clock)', 'Keeps the 24-hour rhythm. Reset by morning light.'],
+    pineal: ['Pineal gland', 'Makes melatonin when it is dark: the night signal.'],
+    thal: ['Thalamus', 'The gate for senses. Closes in deep sleep.'],
+    stem: ['Brainstem and pons', 'Switches REM on and keeps your muscles still while you dream.'],
+    hippo: ['Hippocampus', 'Holds new memories and replays them in deep sleep.']
+  };
+  var step = location.hash === '#full' ? N : 1;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  var selected = null;
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Drag to turn it, tap any part, or try day and night below.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= N;
+  }
+  var DN = {
+    day: 'Daytime. Light hits the eyes. The light cells fire (yellow dots). The signal runs to the SCN, which says "day". The pineal gland stays quiet: almost no melatonin.',
+    night: 'Night time. No light reaches the eyes. The SCN sends a "dark" signal (purple dots) on a long road, down into the neck and back up. The pineal gland releases melatonin into the blood. A bright phone screen can delay this.'
+  };
+  var seeIn = document.getElementById('see'), seeTouched = false;
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+    var hemi = new THREE.HemisphereLight(0xffffff, 0x555555, 0.85); scene.add(hemi);
+    var key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(10, 14, 12); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-10, -4, 6); scene.add(fill);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var baseY = 0; pivot.rotation.y = baseY;
+
+    // 1 unit = 1 cm. The face looks along +z. Up is +y.
+    function V(p) { return new THREE.Vector3(p[0], p[1], p[2]); }
+    function curveOf(pts) { return new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal'); }
+    function tube(pts, segs, r) { var c = curveOf(pts), g = new THREE.TubeGeometry(c, segs, r, 12, false); g.userData = { curve: c }; return g; }
+    function blob(sx, sy, sz, seg) { var g = new THREE.SphereGeometry(1, seg || 28, seg ? Math.round(seg * 0.7) : 20); g.scale(sx, sy, sz); return g; }
+    function hemisphere() {
+      var g = new THREE.SphereGeometry(1, 48, 34), p = g.attributes.position, v = new THREE.Vector3();
+      for (var k = 0; k < p.count; k++) {
+        v.fromBufferAttribute(p, k);
+        var y = v.y < 0 ? v.y * 0.7 : v.y;
+        var bump = 1 + 0.022 * Math.sin(v.x * 9 + v.y * 11) * Math.sin(v.z * 13 - v.y * 7);
+        var narrowFront = v.z > 0.4 ? 1 - (v.z - 0.4) * 0.18 : 1;
+        p.setXYZ(k, v.x * 3.4 * bump * narrowFront, y * 5.4 * bump, v.z * 8.0 * bump);
+      }
+      g.computeVertexNormals(); return g;
+    }
+
+    var PARTS = [
+      { key: 'cortex', step: 1, col: 0xe59aa8, real: 0xd6b2ab },
+      { key: 'cereb', step: 1, col: 0xa9b0bb, real: 0xc9a79f },
+      { key: 'eye', step: 2, col: 0xf2c94c, real: 0xf1ece4 },
+      { key: 'scn', step: 3, col: 0xf2862e, real: 0xc99a90 },
+      { key: 'pineal', step: 4, col: 0x9b59d0, real: 0xb89a8c },
+      { key: 'thal', step: 5, col: 0x46b16a, real: 0xbfa49c },
+      { key: 'stem', step: 6, col: 0x3d8fd1, real: 0xd8c3b8 },
+      { key: 'hippo', step: 7, col: 0x22a9a0, real: 0xc4a59a }
+    ];
+    PARTS.forEach(function (p) {
+      p.mat = new THREE.MeshStandardMaterial({ color: p.col, roughness: 0.6, metalness: 0.02 });
+      p.group = new THREE.Group(); pivot.add(p.group);
+      p.add = function (geo, x, y, z, rx, ry, rz) {
+        var m = new THREE.Mesh(geo, p.mat); m.position.set(x || 0, y || 0, z || 0);
+        m.rotation.set(rx || 0, ry || 0, rz || 0); m.userData.key = p.key; p.group.add(m); return m;
+      };
+    });
+    var P = {}; PARTS.forEach(function (p) { P[p.key] = p; });
+
+    // Ghost head for orientation (not tappable)
+    var ghostMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, transparent: true, opacity: 0.08, depthWrite: false });
+    var skull = new THREE.Mesh(blob(8.0, 9.6, 10.2), ghostMat); skull.position.set(0, -0.5, 0.6); pivot.add(skull);
+    var nose = new THREE.Mesh(blob(1.0, 2.0, 1.6), ghostMat); nose.position.set(0, -4.2, 10.4); pivot.add(nose);
+    var neckG = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.2, 8, 24), ghostMat); neckG.position.set(0, -11.5, -1.5); pivot.add(neckG);
+
+    // 1 Cerebrum (two halves) and cerebellum
+    var hemiG = hemisphere();
+    P.cortex.add(hemiG, -3.55, 1.0, 0.2);
+    P.cortex.add(hemiG, 3.55, 1.0, 0.2);
+    P.cereb.add(blob(2.7, 1.8, 2.4), -2.2, -3.4, -5.3, 0.2, 0, 0);
+    P.cereb.add(blob(2.7, 1.8, 2.4), 2.2, -3.4, -5.3, 0.2, 0, 0);
+
+    // 2 Eyes and optic nerves (crossing at the chiasm), then tracts to the thalamus
+    var eyeG = new THREE.SphereGeometry(1.2, 24, 18);
+    var pupilMat = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.4 });
+    [-1, 1].forEach(function (s) {
+      P.eye.add(eyeG, s * 3.1, -2.9, 7.4);
+      var pu = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), pupilMat); pu.position.set(s * 3.1, -2.9, 8.61); P.eye.group.add(pu); pu.userData.key = 'eye';
+      P.eye.add(tube([[s * 3.0, -2.9, 6.2], [s * 1.6, -2.9, 4.2], [0, -2.8, 2.6], [-s * 1.0, -2.5, 1.3], [-s * 1.6, -1.3, -0.2]], 40, 0.28));
+    });
+
+    // 3 SCN: two tiny clusters just above the chiasm
+    var scnG = new THREE.SphereGeometry(0.32, 16, 12);
+    P.scn.add(scnG, -0.3, -2.2, 2.5); P.scn.add(scnG, 0.3, -2.2, 2.5);
+
+    // 4 Pineal gland
+    P.pineal.add(blob(0.32, 0.3, 0.5, 18), 0, -0.5, -2.5, -0.5, 0, 0);
+
+    // 5 Thalamus
+    P.thal.add(blob(0.85, 0.8, 1.45), -0.9, 0.1, -0.7);
+    P.thal.add(blob(0.85, 0.8, 1.45), 0.9, 0.1, -0.7);
+
+    // 6 Brainstem with the pons bulge
+    P.stem.add(tube([[0, -0.6, -0.9], [0, -3.0, -1.4], [0, -6.0, -2.2], [0, -10.5, -2.8]], 30, 1.05));
+    P.stem.add(blob(1.6, 1.5, 1.5), 0, -3.6, -1.0);
+
+    // 7 Hippocampus: one curved tube in each side
+    [-1, 1].forEach(function (s) {
+      P.hippo.add(tube([[s * 2.9, -2.6, 2.4], [s * 2.8, -2.2, 0.6], [s * 2.4, -1.3, -1.4], [s * 1.6, 0.0, -2.6]], 30, 0.42));
+    });
+
+    // Signal paths
+    var dayCurves = [-1, 1].map(function (s) { return curveOf([[s * 3.1, -2.9, 7.0], [s * 1.6, -2.9, 4.2], [0, -2.8, 2.6], [s * 0.3, -2.2, 2.5]]); });
+    var nightCurve = curveOf([[0.3, -2.2, 2.5], [0.6, -5.0, 1.2], [0.8, -9.5, -0.6], [0.9, -9.0, -3.4], [0.6, -5.0, -3.6], [0, -0.5, -2.5]]);
+    var dotG = new THREE.SphereGeometry(0.28, 12, 10);
+    var dayMat = new THREE.MeshBasicMaterial({ color: 0xffd84a, depthTest: false, transparent: true });
+    var nightMat = new THREE.MeshBasicMaterial({ color: 0xc58cff, depthTest: false, transparent: true });
+    var melMat = new THREE.MeshBasicMaterial({ color: 0xd9b3ff, depthTest: false, transparent: true, opacity: 0.85 });
+    var dayDots = [], nightDots = [], mel = [];
+    for (var d = 0; d < 8; d++) { var m1 = new THREE.Mesh(dotG, dayMat); m1.renderOrder = 10; m1.visible = false; pivot.add(m1); dayDots.push(m1); }
+    for (var e = 0; e < 6; e++) { var m2 = new THREE.Mesh(dotG, nightMat); m2.renderOrder = 10; m2.visible = false; pivot.add(m2); nightDots.push(m2); }
+    for (var f = 0; f < 14; f++) {
+      var m3 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), melMat); m3.renderOrder = 11; m3.visible = false; pivot.add(m3);
+      mel.push({ m: m3, dir: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize(), off: Math.random() });
+    }
+    // Sun rays in day mode
+    var rayMat = new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.55, depthWrite: false });
+    var rays = new THREE.Group(); pivot.add(rays); rays.visible = false;
+    [-1, 1].forEach(function (s) {
+      for (var r = 0; r < 3; r++) {
+        var cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6, 6), rayMat);
+        cyl.position.set(s * 3.1 + (r - 1) * 0.5, -2.9 + (r - 1) * 0.4 + 1.5, 12); cyl.rotation.x = Math.PI / 2 - 0.25; rays.add(cyl);
+      }
+    });
+
+    var real = false, mode = null, animOn = !reduced;
+    function seeK() { return +seeIn.value / 100; }
+    function setMats() {
+      PARTS.forEach(function (p) { p.mat.color.setHex(real ? p.real : p.col); });
+      var k = seeK();
+      [P.cortex, P.cereb].forEach(function (p) {
+        p.mat.transparent = k > 0; p.mat.opacity = 1 - k * 0.85; p.mat.depthWrite = k < 0.3; p.mat.needsUpdate = true;
+      });
+    }
+
+    var VIEWS = [
+      { t: [0, 0, 0], d: 28 }, { t: [0, -1.5, 2.5], d: 32 }, { t: [0, -2.2, 2.2], d: 13 },
+      { t: [0, -1.2, -0.5], d: 16 }, { t: [0, -0.4, -0.8], d: 17 }, { t: [0, -3, -1.5], d: 30 }, { t: [0, -1, 0], d: 30 }
+    ];
+    var VIEW_DIR = new THREE.Vector3(1, 0.32, 0.38).normalize();
+    var aspect = 1;
+    var camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(), wantT = new THREE.Vector3(), wantP = new THREE.Vector3();
+    function desired() {
+      var v = mode ? { t: [0, -2.5, 1], d: 32 } : VIEWS[step - 1];
+      wantT.set(v.t[0], v.t[1], v.t[2]);
+      var dd = v.d;
+      if (aspect < 1) dd *= 1 + (1 - aspect) * 0.75;
+      wantP.copy(wantT).addScaledVector(VIEW_DIR, dd);
+    }
+
+    var fadeParts = [], fadeStart = 0;
+    function applyStep(animate) {
+      PARTS.forEach(function (p) { p.group.visible = p.step <= step; p.mat.emissive.setHex(0x000000); });
+      if (step >= 2 && !seeTouched && +seeIn.value === 0) { seeIn.value = 75; document.getElementById('seeVal').textContent = '75'; }
+      if (step === 1 && !seeTouched) { seeIn.value = 0; document.getElementById('seeVal').textContent = '0'; }
+      setMats();
+      fadeParts = [];
+      if (animate && !reduced) { PARTS.forEach(function (p) { if (p.step === step) fadeParts.push(p); }); fadeStart = performance.now(); }
+      selected = null; showCaption();
+    }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(500, Math.max(300, w * 1.0)));
+      renderer.setSize(w, h); aspect = w / h; camera.aspect = aspect;
+      camera.fov = aspect < 1.1 ? 40 : 36; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+    desired(); camTarget.copy(wantT); camPos.copy(wantP);
+
+    // Drag to turn (horizontal only, so the page still scrolls)
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (ev) { down = true; sx = ev.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (ev) {
+      if (!down) return;
+      var dx = ev.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (ev) {
+      if (!down) return; down = false;
+      if (moved < 6 && ev.target === el) pick(ev);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function pick(ev) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((ev.clientX - r.left) / r.width) * 2 - 1; v2.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var objs = [];
+      PARTS.forEach(function (p) {
+        if (!p.group.visible) return;
+        if ((p.key === 'cortex' || p.key === 'cereb') && seeK() >= 0.5) return;
+        objs = objs.concat(p.group.children);
+      });
+      var hit = ray.intersectObjects(objs, false)[0];
+      PARTS.forEach(function (p) { p.mat.emissive.setHex(0x000000); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      PARTS.forEach(function (p) { if (p.key === selected) p.mat.emissive.setHex(0x5a3a00); });
+      showCaption();
+    }
+
+    function setMode(m) {
+      mode = m;
+      if (step < N) { step = N; applyStep(false); }
+      document.querySelectorAll('#dnBtns button[data-m]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-m') === m ? 'true' : 'false'); });
+      stage.classList.toggle('night', m === 'night');
+      hemi.intensity = m === 'night' ? 0.55 : 0.85;
+      document.getElementById('dnText').textContent = DN[m];
+      if (!seeTouched) { seeIn.value = 80; document.getElementById('seeVal').textContent = '80'; setMats(); }
+    }
+    function leaveMode() {
+      mode = null; stage.classList.remove('night'); hemi.intensity = 0.85;
+      document.querySelectorAll('#dnBtns button[data-m]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      document.getElementById('dnText').textContent = 'Pick Daytime or Night time.';
+    }
+    document.querySelectorAll('#dnBtns button[data-m]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-m')); }); });
+    var animBtn = document.getElementById('animBtn');
+    animBtn.textContent = animOn ? 'Pause' : 'Play';
+    animBtn.addEventListener('click', function () { animOn = !animOn; animBtn.textContent = animOn ? 'Pause' : 'Play'; });
+
+    document.getElementById('nextBtn').addEventListener('click', function () { leaveMode(); if (step < N) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { leaveMode(); if (step > 1) { step--; applyStep(false); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setMats(); });
+    seeIn.addEventListener('input', function () { seeTouched = true; document.getElementById('seeVal').textContent = seeIn.value; setMats(); });
+
+    var visible = true, phase = 0, last = 0, tmp = new THREE.Vector3(), pinealPos = new THREE.Vector3(0, -0.5, -2.5);
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function updateSignals() {
+      var isDay = mode === 'day', isNight = mode === 'night';
+      rays.visible = isDay;
+      dayDots.forEach(function (m, idx) {
+        m.visible = isDay;
+        if (!isDay) return;
+        var u = (phase * 0.45 + (idx % 4) / 4) % 1;
+        dayCurves[idx < 4 ? 0 : 1].getPointAt(u, tmp); m.position.copy(tmp);
+      });
+      nightDots.forEach(function (m, idx) {
+        m.visible = isNight;
+        if (!isNight) return;
+        var u = (phase * 0.22 + idx / nightDots.length) % 1;
+        nightCurve.getPointAt(u, tmp); m.position.copy(tmp);
+      });
+      mel.forEach(function (o) {
+        o.m.visible = isNight;
+        if (!isNight) return;
+        var u = (phase * 0.3 + o.off) % 1;
+        o.m.position.copy(pinealPos).addScaledVector(o.dir, 0.4 + u * 5);
+        o.m.scale.setScalar(1 - u * 0.7);
+      });
+      P.scn.mat.emissive.setRGB(isDay ? 0.5 * (0.5 + 0.5 * Math.sin(phase * 8)) : 0, isDay ? 0.25 * (0.5 + 0.5 * Math.sin(phase * 8)) : 0, 0);
+      if (selected !== 'pineal') P.pineal.mat.emissive.setRGB(isNight ? 0.35 : 0, 0, isNight ? 0.45 : 0);
+    }
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.1, (t - (last || t)) / 1000); last = t;
+      if (!visible) return;
+      if (animOn) phase += dt;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.35;
+      if (fadeParts.length) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeParts.forEach(function (p) {
+          var full = (p.key === 'cortex' || p.key === 'cereb') ? 1 - seeK() * 0.85 : 1;
+          p.mat.transparent = true; p.mat.opacity = k * full; p.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0);
+        });
+        if (t - fadeStart > 1400) {
+          fadeParts.forEach(function (p) { p.mat.emissive.setHex(0x000000); });
+          fadeParts = []; setMats();
+        }
+      }
+      if (mode) updateSignals(); else { rays.visible = false; dayDots.concat(nightDots).forEach(function (m) { m.visible = false; }); mel.forEach(function (o) { o.m.visible = false; }); }
+      desired();
+      var a = reduced ? 1 : 0.08;
+      camTarget.lerp(wantT, a); camPos.lerp(wantP, a);
+      camera.position.copy(camPos); camera.lookAt(camTarget);
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D model could not load on this device. Use the steps below: each one describes the next part.</div>';
+    seeIn.disabled = true; document.getElementById('realBtn').disabled = true; document.getElementById('animBtn').disabled = true;
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    document.querySelectorAll('#dnBtns button[data-m]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('#dnBtns button[data-m]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        document.getElementById('dnText').textContent = DN[b.getAttribute('data-m')];
+      });
+    });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 3: caffeine ----------
+  var mg = 40, half = 5, BED = 23, cupT = document.getElementById('cupT');
+  function cafX(h) { return 30 + (h - 6) / 21 * 320; }
+  var cafMax = 110;
+  function cafY(v) { return 150 - v / cafMax * 125; }
+  (function () {
+    var g = document.getElementById('cafGrid');
+    sv('line', { x1: 30, y1: 150, x2: 350, y2: 150, stroke: 'var(--muted)' }, g);
+    [6, 10, 14, 18, 22, 26].forEach(function (h) {
+      sv('text', { x: cafX(h), y: 166, 'text-anchor': 'middle', class: 'plotlab' }, g).textContent = clock12(h).replace(':00', '');
+    });
+    [0, 50, 100].forEach(function (v) {
+      sv('line', { x1: 30, y1: cafY(v), x2: 350, y2: cafY(v), stroke: 'var(--line)', 'stroke-dasharray': '3 3' }, g);
+      sv('text', { x: 26, y: cafY(v) + 4, 'text-anchor': 'end', class: 'plotlab' }, g).textContent = v;
+    });
+    sv('text', { x: 4, y: 16, class: 'plotlab' }, g).textContent = 'mg';
+    sv('line', { x1: cafX(BED), y1: 18, x2: cafX(BED), y2: 150, stroke: 'var(--water)', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, g);
+    sv('text', { x: cafX(BED) - 4, y: 30, 'text-anchor': 'end', class: 'svlab' }, g).textContent = 'Bed 11 pm';
+  })();
+  function updateCaf() {
+    var t0 = +cupT.value, d = '', a = '';
+    document.getElementById('cupVal').textContent = clock12(t0);
+    for (var h = t0; h <= 27.001; h += 0.25) {
+      var rise = Math.min(1, (h - t0) / 0.75), v = mg * rise * Math.pow(0.5, Math.max(0, h - t0 - 0.75) / half);
+      d += (h === t0 ? 'M' : ' L') + cafX(h).toFixed(1) + ',' + cafY(v).toFixed(1);
+    }
+    a = d + ' L' + cafX(27).toFixed(1) + ',150 L' + cafX(t0).toFixed(1) + ',150 Z';
+    document.getElementById('cafLine').setAttribute('d', d);
+    document.getElementById('cafArea').setAttribute('d', a);
+    var gap = BED - t0, left = mg * Math.pow(0.5, gap / half);
+    var dot = document.getElementById('cafDot'); dot.setAttribute('cx', cafX(BED)); dot.setAttribute('cy', cafY(left));
+    document.getElementById('cafLeft').textContent = Math.round(left);
+    var chais = left / 40, like;
+    if (left < 4) like = 'almost nothing';
+    else if (chais < 0.35) like = 'a few sips of chai';
+    else if (chais < 0.75) like = 'half a chai';
+    else if (chais < 1.25) like = 'one full chai';
+    else like = (Math.round(chais * 2) / 2) + ' cups of chai';
+    document.getElementById('cafLike').textContent = like;
+    document.getElementById('cafSum').innerHTML = mg + ' &times; 0.5^(' + (gap % 1 ? gap.toFixed(1) : gap) + ' &divide; ' + half + ') = ' + Math.round(left) + ' mg';
+    var st = document.getElementById('cafStatus');
+    if (left < 10) { st.className = 'status ok'; st.textContent = 'Very little left. This should not trouble your sleep much.'; }
+    else if (left < 25) { st.className = 'status ok'; st.textContent = 'A small amount. Some people will notice lighter, less deep sleep, even if they fall asleep fine.'; }
+    else { st.className = 'status bad'; st.textContent = 'A lot is still working at bedtime. You may fall asleep fine and still lose deep sleep. In one study, a big dose (about 4 filter coffees) taken 6 hours before bed cut sleep by about an hour.'; }
+  }
+  cupT.addEventListener('input', updateCaf);
+  document.querySelectorAll('#drinkBtns button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#drinkBtns button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      mg = +b.getAttribute('data-mg'); updateCaf();
+    });
+  });
+  document.querySelectorAll('#hlBtns button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#hlBtns button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      half = +b.getAttribute('data-h'); updateCaf();
+    });
+  });
+  updateCaf();
+
+  // ---------- Chapter 4: one night ----------
+  // Minutes after falling asleep at 11 pm. A typical healthy adult night, simplified.
+  var NIGHT = [
+    ['L', 0, 12], ['D', 12, 62], ['L', 62, 80], ['R', 80, 90],
+    ['L', 90, 110], ['D', 110, 145], ['L', 145, 165], ['R', 165, 185],
+    ['L', 185, 215], ['D', 215, 230], ['L', 230, 255], ['R', 255, 280],
+    ['L', 280, 345], ['R', 345, 380],
+    ['W', 380, 384], ['L', 384, 440], ['R', 440, 470], ['W', 470, 480]
+  ];
+  var ROWY = { W: 30, R: 62, L: 98, D: 134 }, COL = { W: 'var(--warn)', R: '#8E5BC7', L: 'var(--steel)', D: 'var(--water)' };
+  var NAME = { W: 'awake', R: 'REM sleep', L: 'light sleep', D: 'deep sleep' };
+  function hyX(m) { return 52 + m / 480 * 298; }
+  (function () {
+    var g = document.getElementById('hyGrid'), blocks = document.getElementById('hyBlocks');
+    [['W', 'Awake'], ['R', 'REM'], ['L', 'Light'], ['D', 'Deep']].forEach(function (r) {
+      sv('text', { x: 4, y: ROWY[r[0]] + 4, class: 'svlab' }, g).textContent = r[1];
+      sv('line', { x1: 52, y1: ROWY[r[0]], x2: 350, y2: ROWY[r[0]], stroke: 'var(--line)', 'stroke-dasharray': '2 4' }, g);
+    });
+    for (var m = 0; m <= 480; m += 60) sv('text', { x: hyX(m), y: 186, 'text-anchor': 'middle', class: 'plotlab' }, g).textContent = clock12(23 + m / 60).replace(':00', '').replace(' ', '');
+    var d = '';
+    NIGHT.forEach(function (s, idx) {
+      var y = ROWY[s[0]];
+      d += (idx ? ' L' + hyX(s[1]).toFixed(1) + ',' + y : 'M' + hyX(s[1]).toFixed(1) + ',' + y) + ' L' + hyX(s[2]).toFixed(1) + ',' + y;
+      sv('rect', { x: hyX(s[1]), y: y - 7, width: Math.max(1.5, hyX(s[2]) - hyX(s[1])), height: 14, rx: 3, fill: COL[s[0]] }, blocks);
+    });
+    document.getElementById('hyPath').setAttribute('d', d);
+  })();
+  var alarm = document.getElementById('alarm');
+  function totals(end) {
+    var t = { W: 0, R: 0, L: 0, D: 0 };
+    NIGHT.forEach(function (s) { t[s[0]] += Math.max(0, Math.min(end, s[2]) - s[1]); });
+    return t;
+  }
+  var FULL = totals(480);
+  function updateNight() {
+    var a = +alarm.value, t = totals(a), x = hyX(a);
+    document.getElementById('alarmVal').textContent = clock12(23 + a / 60);
+    var al = document.getElementById('hyAlarm'); al.setAttribute('x1', x); al.setAttribute('x2', x);
+    var lab = document.getElementById('hyAlarmLab'); lab.setAttribute('x', Math.max(90, x));
+    var cut = document.getElementById('hyCut'); cut.setAttribute('x', x); cut.setAttribute('width', Math.max(0, 350 - x));
+    var slept = a - t.W, hh = Math.floor(slept / 60), mm = Math.round(slept % 60);
+    document.getElementById('hyTotal').textContent = hh + ' h' + (mm ? ' ' + mm + ' min' : '');
+    document.getElementById('hyDeep').textContent = Math.round(t.D / FULL.D * 100) + '%';
+    document.getElementById('hyRem').textContent = Math.round(t.R / FULL.R * 100) + '%';
+    var cur = 'L';
+    NIGHT.forEach(function (s) { if (a > s[1] && a <= s[2]) cur = s[0]; });
+    var st = document.getElementById('hyStatus');
+    var lostSleep = Math.round((1 - slept / (480 - FULL.W)) * 100), lostRem = Math.round((1 - t.R / FULL.R) * 100);
+    if (a >= 480) { st.className = 'status ok'; st.textContent = 'A full night: about 5 trips. You woke from a short wake-up at the end, the easiest way to start the day.'; }
+    else {
+      st.className = lostRem > 25 ? 'status bad' : 'status ok';
+      st.textContent = 'You cut ' + lostSleep + '% of your sleep, but ' + lostRem + '% of your REM. The alarm caught you in ' + NAME[cur] + (cur === 'D' ? ': expect to feel very groggy.' : cur === 'R' ? ': you may remember a dream.' : '.');
+    }
+  }
+  alarm.addEventListener('input', updateNight); updateNight();
+
+  // ---------- Chapter 5: sleep debt ----------
+  var wd = document.getElementById('wd'), we = document.getElementById('we'), NEED = 8;
+  function fmtH(v) { return v % 1 ? v.toFixed(1) : String(v); }
+  function updateDebt() {
+    var a = +wd.value, b = +we.value;
+    document.getElementById('wdVal').textContent = fmtH(a);
+    document.getElementById('weVal').textContent = fmtH(b);
+    var lost = 5 * Math.max(0, NEED - a), back = 2 * Math.max(0, b - NEED), left = Math.max(0, lost - back);
+    document.getElementById('dLost').textContent = fmtH(lost);
+    document.getElementById('dBack').textContent = fmtH(back);
+    document.getElementById('dLeft').textContent = fmtH(left);
+    document.getElementById('debtSum').innerHTML = '5 &times; (8 &minus; ' + fmtH(a) + ') = ' + fmtH(lost) + ' h lost. 2 &times; (' + fmtH(b) + ' &minus; 8) = ' + fmtH(back) + ' h back.';
+    var st = document.getElementById('debtStatus');
+    if (a >= 7.5) { st.className = 'status ok'; st.textContent = 'Healthy. Little or no debt. Your weekdays are already close to what you need.'; }
+    else if (a >= 6.5) { st.className = 'status bad'; st.textContent = 'A small daily debt. You probably feel "normal". Tests would show slower attention by the end of each week.'; }
+    else if (a >= 5) { st.className = 'status bad'; st.textContent = 'Like the 6-hour group in the 2003 study: after 2 weeks, attention as bad as one full night with no sleep. The weekend helps your mood, but not everything comes back.'; }
+    else { st.className = 'status bad'; st.textContent = 'Like the 4-hour group: after 2 weeks, as bad as two nights with no sleep. Your body cannot store sleep in advance, and it cannot fully repay this.'; }
+  }
+  wd.addEventListener('input', updateDebt); we.addEventListener('input', updateDebt); updateDebt();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl16-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl16-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl16-explain') || '';
+  box.addEventListener('input', function () { store.set('dl16-explain', box.value); });
+})();
+</script>
+</body>
+</html>
