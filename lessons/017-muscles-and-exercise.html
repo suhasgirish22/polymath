@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 17: Muscles and exercise</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+/* Rolling tyre and water */
+.spin { transform-box: fill-box; transform-origin: center; animation: spin 2.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dash { animation: road 0.9s linear infinite; }
+@keyframes road { to { stroke-dashoffset: -40; } }
+.drop { animation: spray 1.1s linear infinite; }
+@keyframes spray { 0% { transform: translate(0,0); opacity: 1; } 100% { transform: translate(110px,-34px); opacity: 0; } }
+.aqua .wedge { opacity: 0; transition: opacity .4s; }
+.aqua .lift { transition: transform .5s; }
+.aqua.worn .wedge { opacity: 1; }
+.aqua.worn .lift { transform: translateY(-8px); }
+.aqua.worn .drop { display: none; }
+.aqua .grooves { transition: opacity .4s; }
+.aqua.worn .grooves { opacity: 0; }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+#tyreDot { transition: cx .5s, cy .5s; }
+
+.code { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.code button { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; padding: 6px 10px; background: var(--rubber); color: #E9ECEF; border-color: var(--rubber); }
+.code button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+input[type="text"] { font-family: var(--font-mono); font-size: 1.2rem; width: 7ch; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 17 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.meter { height: 18px; border-radius: 9px; background: var(--bg); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; border-radius: 9px; background: var(--accent); transition: width .3s, background .3s; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9rem; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.eng { display: grid; gap: 4px; }
+.eng .lab { display: flex; justify-content: space-between; gap: 8px; font-size: 0.95rem; }
+#bicep, #fibreR, #fibreGlow { transition: all .4s; }
+.crack { transition: opacity .4s; }
+.zone { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .meter i, #bicep, #fibreR, #fibreGlow, .crack { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 17 of 365</span>
+    <span class="chip">Week 3: Human body</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why do your legs hurt most two days after a trek?</h1>
+  <p class="lead">Today you will feel the lever inside your arm, build a muscle in 3D down to its tiny motors, and learn how lifting makes you stronger.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">On Saturday, Priya climbs Nandi Hills and walks back down. Her legs feel fine that evening. On Monday morning, she can barely walk down the office stairs.</p>
+  <p class="say"><b>Why does the pain come two days late?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Lactic acid got stuck in her muscles</button>
+    <button type="button" data-a="1">Tiny damage, and the slow repair work after it</button>
+    <button type="button" data-a="0">Her muscles got cold overnight</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>A muscle can only pull</h2>
+  <p>Try this. Bend your arm and feel the front of your upper arm go hard. That is your <b>biceps</b>. Now straighten your arm. The biceps goes soft. The back of the arm goes hard. That is your <b>triceps</b>.</p>
+  <p>Why two muscles? Because a muscle can only <b>pull</b>. It can never push. So every joint needs a pair: one to bend it, one to straighten it.</p>
+  <p>Here is a surprise. Your biceps is tied to your forearm only about <b>4 cm</b> from the elbow. Your hand is about <b>33 cm</b> away. That is a bad lever. Lift a bucket and see how hard the biceps must pull:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 215" role="img" aria-labelledby="lvTitle">
+      <title id="lvTitle">Side view of an arm. The upper arm bone is vertical, the forearm is flat. The biceps runs from the shoulder to a point 4 cm past the elbow. A bucket hangs from the hand or from near the elbow.</title>
+      <circle cx="56" cy="18" r="11" fill="var(--steel)"/>
+      <rect x="50" y="18" width="12" height="134" rx="5" fill="var(--steel)"/>
+      <rect x="48" y="144" width="276" height="12" rx="5" fill="var(--steel)"/>
+      <circle cx="324" cy="150" r="10" fill="var(--muted)"/>
+      <circle cx="56" cy="150" r="9" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+      <path d="M48,26 Q26,90 46,160" fill="none" stroke="var(--water)" stroke-width="9" stroke-linecap="round"/>
+      <path id="bicep" d="M66,26 Q108,85 88,144" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round"/>
+      <line x1="88" y1="118" x2="88" y2="80" stroke="var(--ink)" stroke-width="2" marker-end="url(#arUp)"/>
+      <defs>
+        <marker id="arUp" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--ink)"/></marker>
+      </defs>
+      <text x="104" y="60" class="svlab">Biceps pulls</text>
+      <text x="104" y="76" class="svlab" id="lvPullTxt" fill="var(--accent)">83 kg</text>
+      <text x="6" y="200" class="plotlab">Triceps (blue)</text>
+      <text x="40" y="178" class="plotlab">elbow</text>
+      <g id="bucket">
+        <line id="bStr" x1="320" y1="156" x2="320" y2="172" stroke="var(--ink)" stroke-width="2"/>
+        <path id="bBody" d="M299,172 L341,172 L336,206 L304,206 Z" fill="var(--water)"/>
+        <text id="bTxt" x="320" y="193" text-anchor="middle" font-family="var(--font-display)" font-size="10" font-weight="600" fill="#fff">10 kg</text>
+      </g>
+      <text x="88" y="172" text-anchor="middle" class="plotlab">4 cm</text>
+    </svg>
+  </div>
+  <label for="kg" class="ctrl">
+    <span><b>Weight you lift:</b> <span id="kgVal" class="mono">10</span> kg</span>
+    <input id="kg" type="range" min="1" max="20" step="1" value="10">
+  </label>
+  <div class="row" id="holdBtns">
+    <button type="button" data-d="33" aria-pressed="true">In your hand (33 cm)</button>
+    <button type="button" data-d="8">Bag in your elbow crook (8 cm)</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Biceps must pull</div><div class="big"><span id="pull">83</span> kg</div></div>
+    <div class="tile"><div class="small">Times the weight</div><div class="big"><span id="times">8.3</span>&times;</div></div>
+  </div>
+  <p class="small mono" id="lvSum">10 kg &times; 33 cm &divide; 4 cm = 83 kg</p>
+  <p class="note" id="lvInfo"></p>
+  <p>So why is your arm built so badly? It is not bad. It is a <b>speed lever</b>. When your biceps gets 1 cm shorter, your hand moves about 8 cm. You lose force, but your hand moves fast. That is how you can throw a ball or swing a bat.</p>
+  <details>
+    <summary>Quick check: why is it easier to carry a heavy bag on your shoulder than in your hand with a bent arm?</summary>
+    <p>On the shoulder, the bones carry the weight straight down. In a bent arm, the biceps must pull about 8 times the weight, because of the short lever.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Build a muscle, from rope to motor</h2>
+  <p>A muscle is like a thick cable made of thinner and thinner threads. At the very bottom are tiny motors. Let us build it.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn it. Tap a part to name it. At the end, press <b>Play</b> to make it pull.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="playBtn" aria-pressed="false">Play: pull</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Open the outer wrap: <span id="cutVal" class="mono">90</span>&deg;</span>
+    <input id="cut" type="range" min="0" max="180" step="5" value="90">
+  </label>
+  <p class="small">Sarcomere length now: <span class="mono" id="sarcLen">2.50</span> &micro;m. The bottom model is zoomed about a million times more than the muscle. Colours are only for learning.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Three engines feed the motors</h2>
+  <p>Every pull of a myosin head uses one <b>ATP</b>. Think of ATP as a charged battery cell. Your muscle holds only enough for about <b>2 seconds</b> of hard work. So it must recharge them all the time.</p>
+  <p>It has three engines to do this. Like a car with a turbo, a petrol engine and a big diesel tank:</p>
+  <ul class="plain">
+    <li><b>Quick store</b> (creatine phosphate): instant, but empty after about 10 seconds of all-out effort.</li>
+    <li><b>Fast sugar burn</b> (no oxygen needed): quick, lasts a minute or two. It makes <b>lactate</b> and acid. This is the "burning" feeling.</li>
+    <li><b>Oxygen engine</b>: slow to start, but burns sugar and fat for hours.</li>
+  </ul>
+  <p>Pick what you are doing. See which engine does most of the work:</p>
+  <div class="row" id="actBtns">
+    <button type="button" data-k="lift">Lift a suitcase (5 s)</button>
+    <button type="button" data-k="stairs" aria-pressed="true">Run up 6 floors (30 s)</button>
+    <button type="button" data-k="run">Run for 2 min</button>
+    <button type="button" data-k="walk">Walk 30 min</button>
+  </div>
+  <div class="eng"><div class="lab"><span>Quick store</span><span class="mono" id="e1v">25%</span></div><div class="meter"><i id="e1" style="background:var(--warn)"></i></div></div>
+  <div class="eng"><div class="lab"><span>Fast sugar burn</span><span class="mono" id="e2v">50%</span></div><div class="meter"><i id="e2" style="background:var(--accent)"></i></div></div>
+  <div class="eng"><div class="lab"><span>Oxygen engine</span><span class="mono" id="e3v">25%</span></div><div class="meter"><i id="e3" style="background:var(--water)"></i></div></div>
+  <p class="note" id="actInfo" aria-live="polite"></p>
+  <p class="small">Shares are rough, from sports science studies. All three engines always run together. Only the mix changes.</p>
+  <p>Now the big myth. Lactate is <b>not</b> waste. Your heart and other muscles burn it as fuel. Your liver turns it back into sugar. It is mostly gone within <b>an hour</b>. So it cannot cause pain two days later.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Lifting breaks a little. Rest builds a lot.</h2>
+  <p>When you lift something heavy, or walk down a steep hill, some muscle fibres get tiny damage. The Z-discs get pulled out of line. This is the answer to Priya's puzzle.</p>
+  <p>The damage is small. The <b>repair</b> is the big job. Your body sends cleaning cells. The area swells a little. Nerves get more sensitive. That swelling and repair takes a day or two to build up. So pain peaks at <b>1 to 3 days</b>.</p>
+  <p>Walking <b>down</b> hurts more than walking up. Going down, your thigh muscles work like brakes. They pull while being stretched longer. This causes more damage.</p>
+  <p>Step through what happens inside one fibre:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="fbTitle">
+      <title id="fbTitle">Cross-section of one muscle fibre, packed with small dots (myofibrils). It shows damage marks after lifting, swelling during repair, and a thicker fibre after weeks of training.</title>
+      <circle id="fibreGlow" cx="100" cy="85" r="66" fill="var(--warn)" opacity="0"/>
+      <circle id="fibreR" cx="100" cy="85" r="54" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="3"/>
+      <g id="myoDots"></g>
+      <g class="crack" id="cracks" stroke="var(--warn)" stroke-width="3" stroke-linecap="round" opacity="0">
+        <path d="M70,60 l10,8 l-6,8" fill="none"/>
+        <path d="M120,100 l8,-6 l6,10" fill="none"/>
+        <path d="M96,118 l-6,8" fill="none"/>
+      </g>
+      <text x="100" y="164" text-anchor="middle" class="plotlab">one fibre, cut across</text>
+      <text x="200" y="40" class="svlab">Repair work</text>
+      <rect x="200" y="50" width="140" height="14" rx="7" fill="var(--bg)"/>
+      <rect id="repBar" x="200" y="50" width="0" height="14" rx="7" fill="var(--good)"/>
+      <text x="200" y="96" class="svlab">Soreness</text>
+      <rect x="200" y="106" width="140" height="14" rx="7" fill="var(--bg)"/>
+      <rect id="soreBar" x="200" y="106" width="0" height="14" rx="7" fill="var(--warn)"/>
+    </svg>
+  </div>
+  <div class="row" id="tlBtns">
+    <button type="button" data-s="0" aria-pressed="true">Before</button>
+    <button type="button" data-s="1">Just after</button>
+    <button type="button" data-s="2">Day 1</button>
+    <button type="button" data-s="3">Day 2</button>
+    <button type="button" data-s="4">Day 4</button>
+    <button type="button" data-s="5">After 10 weeks</button>
+  </div>
+  <p class="explain" id="tlText" aria-live="polite"></p>
+  <p>Here is a secret. In the first <b>4 to 8 weeks</b> of training, you get stronger long before you look bigger. Your brain is learning to use more fibres at once. The muscle growth comes later.</p>
+  <p>To keep growing, the muscle must keep meeting a load it is not used to. This is called <b>progressive overload</b>. Each week, do a little more. Find where you are:</p>
+  <label for="lw" class="ctrl">
+    <span><b>Weight you lift:</b> <span id="lwVal" class="mono">20</span> kg</span>
+    <input id="lw" type="range" min="2.5" max="100" step="2.5" value="20">
+  </label>
+  <label for="lr" class="ctrl">
+    <span><b>Times you can lift it, with good form:</b> <span id="lrVal" class="mono">10</span></span>
+    <input id="lr" type="range" min="1" max="20" step="1" value="10">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Your one-time max (estimate)</div><div class="big"><span id="orm">27</span> kg</div></div>
+    <div class="tile"><div class="small">Next week, try</div><div class="big" id="nextW" style="font-size:1.1rem">20 kg &times; 11</div></div>
+  </div>
+  <p class="small mono" id="ormSum">20 &times; (1 + 10 &divide; 30) = 26.7 kg</p>
+  <div class="status ok" id="repStatus"></div>
+  <p>Repair needs bricks. Muscle is built from <b>protein</b>. Studies find that more protein stops helping at about <b>1.6 g per kg</b> of body weight a day, for people who lift. For a 70 kg person: 70 &times; 1.6 = <b>112 g</b> a day. One egg has about 6 g. 100 g of paneer has about 18 g. And the building happens while you rest and sleep (Day 16).</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Use it or lose it</h2>
+  <p>Muscle is expensive to keep. So your body removes what you do not use. After about age 30, an inactive person loses roughly <b>3 to 8%</b> of muscle every 10 years. It gets faster after 60.</p>
+  <p>Work it out at 5% per 10 years: from 30 to 70 is 4 steps. 0.95 &times; 0.95 &times; 0.95 &times; 0.95 = 0.81. So about <b>a fifth</b> of your muscle is gone. That is why old people fall, and struggle to stand up from the floor.</p>
+  <p>Training slows this a lot. The World Health Organization (WHO) says adults need, every week:</p>
+  <ul class="plain">
+    <li><b>150 to 300 minutes</b> of moderate activity (brisk walk, cycling), or <b>75 to 150</b> of hard activity (running, football). One hard minute counts as two moderate minutes.</li>
+    <li>Muscle strengthening on <b>2 or more days</b>.</li>
+  </ul>
+  <p>A 2024 study found that about <b>half of Indian adults</b> do not reach this. Check your own week:</p>
+  <label for="wMod" class="ctrl">
+    <span><b>Moderate minutes a week:</b> <span id="wModVal" class="mono">90</span></span>
+    <input id="wMod" type="range" min="0" max="350" step="10" value="90">
+  </label>
+  <label for="wVig" class="ctrl">
+    <span><b>Hard minutes a week:</b> <span id="wVigVal" class="mono">0</span></span>
+    <input id="wVig" type="range" min="0" max="180" step="5" value="0">
+  </label>
+  <label for="wStr" class="ctrl">
+    <span><b>Strength days a week:</b> <span id="wStrVal" class="mono">0</span></span>
+    <input id="wStr" type="range" min="0" max="5" step="1" value="0">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Your score</div><div class="big"><span id="wScore">90</span> / 150</div></div>
+    <div class="tile"><div class="small">Strength days</div><div class="big"><span id="wStrOut">0</span> / 2</div></div>
+  </div>
+  <div class="meter" aria-hidden="true"><i id="wBar"></i></div>
+  <p class="small mono" id="wSum">90 + 2 &times; 0 = 90 minutes</p>
+  <div class="status bad" id="wStatus"></div>
+  <h3>How hard is "moderate"?</h3>
+  <p>A simple test: at moderate effort you can talk, but not sing. With a heart rate watch, a common rule is: your max heart rate is about 220 minus your age.</p>
+  <label for="age" class="ctrl">
+    <span><b>Your age:</b> <span id="ageVal" class="mono">28</span></span>
+    <input id="age" type="range" min="16" max="75" step="1" value="28">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Max heart rate (rough)</div><div class="big"><span id="hrMax">192</span></div></div>
+    <div class="tile"><div class="small">Moderate (50 to 70%)</div><div class="big"><span id="hrMod">96 to 134</span></div></div>
+    <div class="tile"><div class="small">Hard (70 to 85%)</div><div class="big"><span id="hrVig">134 to 163</span></div></div>
+  </div>
+  <p class="small">This rule can be off by 10 beats or more for one person. The talk test is often just as good.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Soreness the next day is lactic acid."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Lactate is cleared within about an hour, and it is even used as fuel. Late soreness comes from small damage and the repair swelling after it.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"If you stop going to the gym, your muscle turns into fat."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Muscle and fat are different tissues. One cannot become the other. Unused muscle shrinks. If you keep eating the same, fat grows. It only looks like a swap.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"100 crunches a day will burn belly fat."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Working one muscle does not burn the fat on top of it. Your body takes fat from all over, in its own order. Crunches build the belly muscle. Food and total activity decide the fat.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (5 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/2tM1LFFxeKg" title="What makes muscles grow? by TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=2tM1LFFxeKg" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>What makes muscles grow? (Jeffrey Siegel)</b><br><span style="color:#C3CAD1;font-size:.9rem">TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 4. When the animation zooms into the fibre, pause. Name the parts you built in 3D. When he talks about sleep and protein, link it to Day 16 and Day 15.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small tests on your own body</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Hold a full 1 litre water bottle in your hand with your elbow bent. Then hang a bag in your elbow crook. Feel the lever from Chapter 1.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Do 2 home strength sessions: squats, push-ups (on a wall or knees is fine) and lunges. 2 or 3 rounds each. Stop when you have 2 good reps left. Write down your reps.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>In the second session, beat your first by one rep. That is progressive overload.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Note when soreness peaks after the first session: Day 1 or Day 2? Then add up your walking minutes for the week in the Chapter 5 sliders.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only. Sharp pain in a joint, or pain that gets worse over a week, is not normal soreness. Stop and see a doctor.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why does your biceps pull about 8 times the weight in your hand?</summary><p>It is tied only about 4 cm from the elbow, while the hand is about 33 cm away. 33 &divide; 4 = about 8. It is a speed lever: you lose force but your hand moves fast.</p></details>
+  <details><summary>2. What actually moves when a muscle gets shorter?</summary><p>Myosin heads grab the thin actin ropes and pull them toward the middle of each sarcomere. The filaments slide past each other. Nothing itself shrinks. Each pull uses one ATP.</p></details>
+  <details><summary>3. Why does soreness peak 1 to 3 days after a hard workout?</summary><p>Small damage in fibres starts a repair process: cleaning cells, swelling and more sensitive nerves. That builds up over a day or two. Lactate is gone within an hour, so it is not the cause.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 16, Sleep):</b></p>
+  <details><summary>4. What does caffeine really do to sleepiness?</summary><p>It is a fake key. It blocks the adenosine locks, so you cannot feel the sleep pressure. The sand is still there, and hits you when the caffeine wears off.</p></details>
+  <details><summary>5. Which part of sleep releases most growth hormone, the one that helps repair muscle?</summary><p>Early deep sleep, in the first half of the night.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 10, Interest rates and RBI):</b></p>
+  <details><summary>6. What is the repo rate, in one sentence?</summary><p>The rate at which the RBI lends money to banks for one night, with government bonds kept as a guarantee.</p></details>
+  <details><summary>7. The RBI raises the repo rate. Name the steps until inflation falls.</summary><p>Banks pay more for money. Loan and FD rates rise. People and companies borrow and spend less, and save more. Shops cannot raise prices as easily. Inflation slows, after a year or more.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: why muscles come in pairs, how myosin and actin make a pull, the three engines, why soreness comes late, and how a muscle grows.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. A muscle can only pull, so..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 5, Gearbox:</b> your arm is like top gear. A small move at the muscle becomes a big, fast move at the hand, but with less force. Your legs on a cycle use gears to fix this.</li>
+    <li><b>Day 15 and Day 16:</b> digestion breaks protein into amino acids in the small intestine. Deep sleep releases growth hormone. Both feed the repair.</li>
+    <li><b>Physics:</b> one myosin head pulls with only a few piconewtons. Billions of them, working together, let you lift a suitcase.</li>
+    <li><b>Tomorrow, the immune system:</b> the cleaning cells that rush in after a hard workout are immune cells. Tomorrow you meet the whole army.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Three kinds of muscle</caption>
+        <thead><tr><th>Type</th><th>Where</th><th>You control it?</th></tr></thead>
+        <tbody>
+          <tr><td>Skeletal</td><td>Arms, legs, back, face. Over 600 of them.</td><td>Yes</td></tr>
+          <tr><td>Heart (cardiac)</td><td>Only the heart</td><td>No</td></tr>
+          <tr><td>Smooth</td><td>Gut, blood vessels, bladder</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Two kinds of skeletal fibre</caption>
+        <thead><tr><th>Fibre</th><th>Good at</th><th>Tires</th></tr></thead>
+        <tbody>
+          <tr><td>Slow (type I)</td><td>Long walks, posture, cycling. Uses the oxygen engine. Darker red.</td><td>Slowly</td></tr>
+          <tr><td>Fast (type II)</td><td>Sprints, jumps, heavy lifts. Uses quick store and sugar burn.</td><td>Fast</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Size chain:</b> muscle &rarr; bundles (fascicles) &rarr; fibres (one cell each, about 0.01 to 0.1 mm thick) &rarr; myofibrils &rarr; sarcomeres (about 2 to 3 &micro;m long) &rarr; actin and myosin.</li>
+      <li><b>One-time max (Epley):</b> weight &times; (1 + reps &divide; 30). Only an estimate. Do not test a true max without a trainer.</li>
+      <li><b>Reps:</b> many reps ranges build muscle if you go close to failure. About 6 to 15 is a practical middle. 1 to 5 builds mostly strength.</li>
+      <li><b>Soreness (DOMS):</b> peaks 24 to 72 hours after. The second time you do the same workout, it hurts much less.</li>
+      <li><b>WHO weekly target:</b> 150 to 300 min moderate or 75 to 150 min hard, plus strength on 2+ days. Any movement is better than none.</li>
+      <li><b>Max heart rate:</b> 220 &minus; age is the common rule. 208 &minus; 0.7 &times; age (Tanaka) fits studies a bit better in older people.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="016-sleep.html">&larr; Day 16: Sleep</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 18, Immune system (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function press(list, el) { list.forEach(function (x) { x.setAttribute('aria-pressed', x === el ? 'true' : 'false'); }); }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = $('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(document.querySelectorAll('#guess button'), b);
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'The hike made <b>tiny damage</b> in her thigh muscles, mostly on the way down. The pain comes from the <b>repair work</b>, which takes a day or two to build up. Lactic acid is gone within an hour. Chapter 4 shows the timeline.';
+    });
+  });
+
+  // Chapter 1: lever
+  var kg = $('kg'), holdD = 33, holdBtns = document.querySelectorAll('#holdBtns button');
+  function updateLever() {
+    var w = +kg.value, F = w * holdD / 4;
+    $('kgVal').textContent = w;
+    $('pull').textContent = Math.round(F);
+    $('times').textContent = (holdD / 4).toFixed(1);
+    $('lvPullTxt').textContent = Math.round(F) + ' kg';
+    $('lvSum').textContent = w + ' kg × ' + holdD + ' cm ÷ 4 cm = ' + Math.round(F) + ' kg';
+    $('bicep').setAttribute('stroke-width', (6 + Math.min(F, 170) / 12).toFixed(1));
+    var x = 56 + holdD * 8;
+    $('bStr').setAttribute('x1', x); $('bStr').setAttribute('x2', x);
+    $('bBody').setAttribute('d', 'M' + (x - 21) + ',172 L' + (x + 21) + ',172 L' + (x + 16) + ',206 L' + (x - 16) + ',206 Z');
+    $('bTxt').setAttribute('x', x); $('bTxt').textContent = w + ' kg';
+    $('lvInfo').textContent = holdD === 33
+      ? 'In your hand, the biceps pulls about 8 times the weight. A ' + w + ' kg bucket feels like lifting ' + Math.round(F) + ' kg straight up.'
+      : 'Near the elbow, the lever is only 2 times. Same ' + w + ' kg, but the biceps pulls just ' + Math.round(F) + ' kg. This is why people carry heavy bags in the elbow crook.';
+  }
+  kg.addEventListener('input', updateLever);
+  holdBtns.forEach(function (b) { b.addEventListener('click', function () { press(holdBtns, b); holdD = +b.getAttribute('data-d'); updateLever(); }); });
+  updateLever();
+
+  // ---------- 3D muscle ----------
+  var STEPS = [
+    { key: 'bone', t: 'Bones: the anchors', d: 'Muscles are tied to bones. Here the left bone is your shoulder blade, the right one is in your forearm. A muscle pulls the two ends closer.', w: '' },
+    { key: 'tendon', t: 'Tendons: the ropes', d: 'Strong white cords that tie muscle to bone. They hardly stretch, so the pull reaches the bone fully.', w: 'Without them: the muscle would pull, but the bone would not move. A torn tendon feels exactly like that.' },
+    { key: 'bundle', t: 'Bundles: cable inside a cable', d: 'A muscle is many bundles packed together, like the wires inside a thick cable. Small blood vessels and nerves run between them.', w: 'Without them: the middle of a thick muscle would get no blood and no signals.' },
+    { key: 'wrap', t: 'Outer wrap: the sausage skin', d: 'A tough sheet around the whole muscle. Use the slider to open it. It lets muscles slide past their neighbours smoothly.', w: 'Without it: muscles would rub and stick together, and the pull would spread out instead of going into the tendon.' },
+    { key: 'fibre', t: 'Fibre: one long cell', d: 'Pull one thread out of a bundle. This is a muscle fibre, one single cell. It is thinner than a hair but can be many centimetres long.', w: 'Training makes each fibre thicker. You mostly do not grow new fibres.' },
+    { key: 'zdisc', t: 'Sarcomere: the tiny box', d: 'Now zoom in about a million times. A fibre is a long chain of tiny boxes called sarcomeres. The blue walls are Z-discs. Each box is about 2.5 µm long, so 4,000 in a row make just 1 cm.', w: 'Without the chain: no shortening. When every box gets a little shorter, the whole muscle gets shorter.' },
+    { key: 'myosin', t: 'Myosin: the motors', d: 'Thick rods in the middle, covered in tiny heads. Each head grabs, pulls, lets go and grabs again, like hands pulling a rope. Each pull uses one ATP.', w: 'Without ATP: the heads cannot let go. That is why a body goes stiff after death (rigor mortis).' },
+    { key: 'actin', t: 'Actin: the ropes', d: 'Thin ropes fixed to the Z-discs. The myosin heads pull them toward the middle. Press Play: the ropes slide, the boxes get shorter, and the muscle gets shorter and fatter. Nothing itself shrinks.', w: 'Without actin: the motors would have nothing to grab.' }
+  ];
+  var INFO = {
+    bone: 'Bone: the anchor the muscle pulls on.',
+    tendon: 'Tendon: tough rope from muscle to bone.',
+    bundle: 'Bundle (fascicle): a group of fibres, with blood vessels between.',
+    wrap: 'Outer wrap: tough sheet around the whole muscle.',
+    fibre: 'Muscle fibre: one long cell, thinner than a hair.',
+    zdisc: 'Z-disc: the wall at each end of a sarcomere.',
+    myosin: 'Myosin: thick filament with heads that pull, using ATP.',
+    actin: 'Actin: thin rope pulled toward the middle.'
+  };
+  var N = STEPS.length;
+  var step = location.hash === '#full' ? N : 1;
+  var stepbar = $('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = $('cap');
+  var selected = null;
+
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Press Play to make it pull. Drag to turn it, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1;
+    $('nextBtn').disabled = step >= N;
+  }
+
+  function init3D() {
+    var stage = $('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    var LOOK = new THREE.Vector3(0, -1.35, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(5, 8, 7); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-6, -2, 5); scene.add(fill);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var baseY = 0.18; pivot.rotation.y = baseY;
+    // Muscle lies along world x. Local frame: lathe axis = y, so turn the group.
+    var arm = new THREE.Group(); arm.rotation.z = -Math.PI / 2; pivot.add(arm);
+    var belly = new THREE.Group(); arm.add(belly);
+    var inset = new THREE.Group(); inset.position.set(0, -3.0, 0); pivot.add(inset);
+
+    function mat(col, o) {
+      o = o || {};
+      return new THREE.MeshStandardMaterial({ color: col, metalness: 0, roughness: o.rough || 0.7, side: THREE.DoubleSide, transparent: !!o.alpha, opacity: o.alpha || 1, depthWrite: !o.alpha });
+    }
+    var LAYERS = [
+      { key: 'bone', step: 1, col: 0xe9dcbc, real: 0xe6dcc6, parent: arm },
+      { key: 'tendon', step: 2, col: 0xf7f7f2, real: 0xe4ded2, parent: arm },
+      { key: 'bundle', step: 3, col: 0xd2553f, real: 0x8e2a22, parent: belly },
+      { key: 'wrap', step: 4, col: 0x7fb7d6, real: 0xe2d9d0, parent: belly, alpha: 0.42 },
+      { key: 'fibre', step: 5, col: 0xf0a030, real: 0xa3352b, parent: belly },
+      { key: 'zdisc', step: 6, col: 0x2d6e92, real: 0x6f6f6f, parent: inset },
+      { key: 'myosin', step: 7, col: 0xc98400, real: 0x505050, parent: inset },
+      { key: 'actin', step: 8, col: 0x2e9d5f, real: 0x9a9a9a, parent: inset }
+    ];
+    var L = {};
+    LAYERS.forEach(function (l) {
+      l.mat = mat(l.col, { alpha: l.alpha });
+      l.group = new THREE.Group(); l.parent.add(l.group); L[l.key] = l;
+    });
+    function add(layer, geo, x, y, z) {
+      var m = new THREE.Mesh(geo, L[layer].mat); m.position.set(x || 0, y || 0, z || 0);
+      m.userData.key = layer; L[layer].group.add(m); return m;
+    }
+
+    // Shape of the belly: thick middle, thin ends. HALF = 3 units (a biceps is ~30 cm, so 1 unit ~ 5 cm).
+    var HALF = 3, R = 1.0;
+    function s(y) { var u = Math.max(0, 1 - (y / HALF) * (y / HALF)); return Math.pow(u, 0.85); }
+    function profile(fn) { var pts = []; for (var y = -HALF; y <= HALF + 1e-6; y += 0.2) pts.push(new THREE.Vector2(fn(y), y)); return pts; }
+
+    // Bones
+    [-1, 1].forEach(function (sg) {
+      add('bone', new THREE.CylinderGeometry(0.4, 0.36, 1.1, 24), 0, sg * 4.6, 0);
+      add('bone', new THREE.SphereGeometry(0.55, 24, 16), 0, sg * 4.05, 0);
+    });
+    // Tendons (unit length, stretched each frame)
+    var tendons = [-1, 1].map(function (sg) { var t = add('tendon', new THREE.CylinderGeometry(0.11, 0.15, 1, 16), 0, 0, 0); t.userData.sg = sg; return t; });
+    // Bundles: 7 spindles that meet at the ends
+    var offs = [[0, 0]];
+    for (var k = 0; k < 6; k++) offs.push([Math.cos(k * Math.PI / 3) * 0.58, Math.sin(k * Math.PI / 3) * 0.58]);
+    offs.forEach(function (o) {
+      var g = new THREE.LatheGeometry(profile(function (y) { return 0.03 + 0.31 * s(y); }), 28);
+      var p = g.attributes.position;
+      for (var v = 0; v < p.count; v++) { var sy = s(p.getY(v)); p.setX(v, p.getX(v) + o[0] * sy); p.setZ(v, p.getZ(v) + o[1] * sy); }
+      g.computeVertexNormals();
+      add('bundle', g);
+    });
+    // Outer wrap: rebuilt when cut changes. Opening faces the camera.
+    var PHI_C = -Math.PI / 4, cut = 90 * Math.PI / 180;
+    function buildWrap() {
+      var gr = L.wrap.group;
+      while (gr.children.length) { var c = gr.children.pop(); c.geometry.dispose(); }
+      var start = PHI_C + cut / 2, len = Math.PI * 2 - cut;
+      add('wrap', new THREE.LatheGeometry(profile(function (y) { return 0.13 + 0.9 * s(y); }), 64, cut > 0.001 ? start : 0, cut > 0.001 ? len : Math.PI * 2));
+    }
+    buildWrap();
+    // One fibre pulled out in front (local x -> world -y, local z -> world z)
+    add('fibre', new THREE.CylinderGeometry(0.07, 0.07, 5.0, 16), 0.45, 0, 1.45);
+
+    // Sarcomere inset. 1 um = 1.8 units. Rest length 2.5 um.
+    var K = 1.8, ACT = 1.0 * K, MYO = 1.6 * K;
+    var zdiscs = [], actinGroups = [];
+    [-1, 1].forEach(function (sg) {
+      var z = add('zdisc', new THREE.CylinderGeometry(0.8, 0.8, 0.08, 36), 0, 0, 0);
+      z.rotation.z = Math.PI / 2; z.userData.sg = sg; zdiscs.push(z);
+      var ag = new THREE.Group(); ag.userData.sg = sg; L.actin.group.add(ag); actinGroups.push(ag);
+      for (var a = 0; a < 6; a++) {
+        var ang = a * Math.PI / 3 + Math.PI / 6;
+        var m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, ACT, 8), L.actin.mat);
+        m.rotation.z = Math.PI / 2; m.position.set(-sg * ACT / 2, Math.cos(ang) * 0.5, Math.sin(ang) * 0.5);
+        m.userData.key = 'actin'; ag.add(m);
+      }
+    });
+    var heads = [];
+    var myoPos = [[0, 0]];
+    for (var q = 0; q < 3; q++) myoPos.push([Math.cos(q * 2 * Math.PI / 3) * 0.26, Math.sin(q * 2 * Math.PI / 3) * 0.26]);
+    var headGeo = new THREE.SphereGeometry(0.045, 8, 6);
+    myoPos.forEach(function (p, pi) {
+      var m = add('myosin', new THREE.CylinderGeometry(0.07, 0.07, MYO, 10), 0, p[0], p[1]); m.rotation.z = Math.PI / 2;
+      for (var hx = 0.22; hx <= MYO / 2 - 0.05; hx += 0.2) {
+        [-1, 1].forEach(function (sg) {
+          var ang = hx * 7 + pi + (sg > 0 ? 0 : 1.3);
+          var h = add('myosin', headGeo, sg * hx, p[0] + Math.cos(ang) * 0.1, p[1] + Math.sin(ang) * 0.1);
+          h.userData.base = h.position.x; h.userData.sg = sg; heads.push(h);
+        });
+      }
+    });
+    // Zoom lines from the fibre to the inset (shown with the sarcomere step, drawn in pivot space)
+    var lineMat = new THREE.LineBasicMaterial({ color: 0x8c97a3 });
+    var zoomG = new THREE.Group(); pivot.add(zoomG); L.zdisc.lines = [zoomG];
+    [-1, 1].forEach(function (sg) {
+      var g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(sg * 0.2, -0.45, 1.45), new THREE.Vector3(sg * 2.25, -3.0 + 0.8, 0)]);
+      zoomG.add(new THREE.Line(g, lineMat));
+    });
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 24), L.zdisc.mat);
+    ring.position.set(0, -0.45, 1.45); ring.rotation.y = Math.PI / 2; ring.userData.key = 'zdisc';
+    var ringG = new THREE.Group(); ringG.add(ring); pivot.add(ringG); L.zdisc.lines.push(ringG);
+
+    // Contraction state c: 0 = rest (2.5 um), 1 = pulled (2.0 um)
+    var cState = 0;
+    function applyContraction() {
+      var half = (1.25 - 0.25 * cState) * K;
+      zdiscs.forEach(function (z) { z.position.x = z.userData.sg * half; });
+      actinGroups.forEach(function (g) { g.position.x = g.userData.sg * half; });
+      var t = performance.now() / 1000;
+      heads.forEach(function (h, idx) { h.position.x = h.userData.base + (playing ? h.userData.sg * -0.03 * Math.sin(t * 9 + idx) : 0); });
+      var sy = 1 - 0.12 * cState, sxz = 1 / Math.sqrt(sy);
+      belly.scale.set(sxz, sy, sxz);
+      tendons.forEach(function (tn) {
+        var a = HALF * sy, b = 4.0;
+        tn.position.y = tn.userData.sg * (a + b) / 2; tn.scale.y = b - a;
+      });
+      $('sarcLen').textContent = (2.5 - 0.5 * cState).toFixed(2);
+    }
+
+    var real = false, playing = false, phase = 0, lastT = 0;
+    function setVisible() {
+      LAYERS.forEach(function (l) {
+        var on = l.step <= step; l.group.visible = on;
+        if (l.lines) l.lines.forEach(function (g) { g.visible = on; });
+      });
+    }
+    var fadeLayer = null, fadeStart = 0;
+    function applyStep(animate) {
+      setVisible();
+      LAYERS.forEach(function (l) { l.mat.emissive.setHex(0x000000); });
+      fadeLayer = null;
+      if (animate && !reduced) {
+        fadeLayer = LAYERS[step - 1]; fadeStart = performance.now();
+        fadeLayer.mat.transparent = true; fadeLayer.mat.opacity = 0;
+      }
+      selected = null; showCaption();
+    }
+    function setColours() { LAYERS.forEach(function (l) { l.mat.color.setHex(real ? l.real : l.col); }); }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(480, Math.max(300, w * 0.9)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = 40;
+      // Fit about 11.4 units wide and 6.2 tall
+      var tanV = Math.tan(camera.fov * Math.PI / 360), tanH = tanV * camera.aspect;
+      var dist = Math.max(5.6 / tanH, 3.1 / tanV) + 2.2;
+      var dir = new THREE.Vector3(0.18, 0.3, 1).normalize();
+      camera.position.copy(LOOK).addScaledVector(dir, dist);
+      camera.lookAt(LOOK); camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    // Drag to turn (horizontal only, so the page still scrolls)
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function shown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var hits = ray.intersectObjects(pivot.children, true).filter(function (h) { return h.object.isMesh && h.object.userData.key && shown(h.object); });
+      var solid = hits.filter(function (h) { return h.object.userData.key !== 'wrap'; });
+      var hit = solid[0] || hits[0];
+      LAYERS.forEach(function (l) { l.mat.emissive.setHex(0x000000); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      L[selected].mat.emissive.setHex(0x6a4500);
+      showCaption();
+    }
+
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = $('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var playBtn = $('playBtn');
+    playBtn.addEventListener('click', function () {
+      playing = !playing; playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      playBtn.textContent = playing ? 'Pause' : 'Play: pull';
+      if (reduced) { cState = playing ? 1 : 0; applyContraction(); }
+    });
+    var cutIn = $('cut'), pending = false;
+    cutIn.addEventListener('input', function () {
+      $('cutVal').textContent = cutIn.value;
+      cut = (+cutIn.value) * Math.PI / 180;
+      if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; buildWrap(); }); }
+    });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0; lastT = t;
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.22;
+      if (playing && !reduced) { phase += dt; cState = (1 - Math.cos(phase * 2.2)) / 2; }
+      else if (!playing && !reduced && cState > 0) { cState = Math.max(0, cState - dt * 1.5); phase = 0; }
+      applyContraction();
+      if (fadeLayer) {
+        var kk = Math.min(1, (t - fadeStart) / 700);
+        fadeLayer.mat.opacity = kk * (fadeLayer.alpha || 1);
+        var glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeLayer.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0);
+        if (t - fadeStart > 1400) {
+          fadeLayer.mat.opacity = fadeLayer.alpha || 1;
+          fadeLayer.mat.transparent = !!fadeLayer.alpha;
+          fadeLayer.mat.emissive.setHex(0x000000);
+          fadeLayer = null;
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = $('stage');
+    stage.innerHTML = '<div class="fail">The 3D muscle could not load on this device. Use the steps below: each one describes the next part.</div>';
+    $('cut').disabled = true; $('realBtn').disabled = true; $('playBtn').disabled = true;
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // Chapter 3: engines
+  var ACTS = {
+    lift: [80, 15, 5, 'A short, all-out effort. The quick store does almost everything. It refills in about 3 minutes of rest. That is why weight lifters rest between sets.'],
+    stairs: [25, 50, 25, 'After about 10 seconds the quick store runs low. The fast sugar burn takes over. Acid builds up, and your thighs start to burn.'],
+    run: [10, 35, 55, 'By 2 minutes, the oxygen engine is doing more than half. Your breathing and heart rate have caught up. It took them about a minute.'],
+    walk: [1, 4, 95, 'Almost all oxygen engine, burning a mix of sugar and fat. You can keep this up for hours. No burning feeling at all.']
+  };
+  var actBtns = document.querySelectorAll('#actBtns button');
+  function showAct(k) {
+    var a = ACTS[k];
+    actBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-k') === k ? 'true' : 'false'); });
+    [1, 2, 3].forEach(function (n) { $('e' + n).style.width = a[n - 1] + '%'; $('e' + n + 'v').textContent = a[n - 1] + '%'; });
+    $('actInfo').textContent = a[3];
+  }
+  actBtns.forEach(function (b) { b.addEventListener('click', function () { showAct(b.getAttribute('data-k')); }); });
+  showAct('stairs');
+
+  // Chapter 4: timeline
+  var TL = [
+    { r: 54, crack: 0, glow: 0, rep: 0, sore: 0, dots: 19, t: '<b>Before.</b> One fibre, packed with myofibrils (the dots). Each myofibril is a long chain of sarcomeres.' },
+    { r: 54, crack: 1, glow: 0, rep: 0.15, sore: 0.05, dots: 19, t: '<b>Just after.</b> Some Z-discs are pulled out of line (red marks). The muscle feels tired and "pumped" with blood. The burning stops within minutes. Lactate is gone within an hour.' },
+    { r: 55, crack: 1, glow: 0.18, rep: 0.85, sore: 0.55, dots: 19, t: '<b>Day 1.</b> Repair crews arrive: immune cells clean up. The area swells a little. Protein building runs high. Soreness starts.' },
+    { r: 55, crack: 0.6, glow: 0.28, rep: 1, sore: 1, dots: 19, t: '<b>Day 2.</b> Soreness peaks. Stairs going down hurt most. Light walking helps. This is normal soreness, called DOMS.' },
+    { r: 54.5, crack: 0, glow: 0.05, rep: 0.35, sore: 0.1, dots: 19, t: '<b>Day 4.</b> Repair done. Soreness gone. The fibre is ready for the next session. Train again about now, a little harder.' },
+    { r: 61, crack: 0, glow: 0, rep: 0, sore: 0, dots: 27, t: '<b>After 10 weeks</b> of regular training: the fibre is thicker, with more myofibrils inside. More motors in a row means more pull.' }
+  ];
+  function drawDots(n, r) {
+    var g = $('myoDots'), html = '', placed = 0, rings = [[0, 1], [0.42, 6], [0.78, 12], [0.78, 0]];
+    var pts = [[100, 85]];
+    for (var a = 0; a < 6; a++) pts.push([100 + Math.cos(a * Math.PI / 3) * r * 0.42, 85 + Math.sin(a * Math.PI / 3) * r * 0.42]);
+    for (var b = 0; b < 12; b++) pts.push([100 + Math.cos(b * Math.PI / 6 + 0.26) * r * 0.76, 85 + Math.sin(b * Math.PI / 6 + 0.26) * r * 0.76]);
+    for (var c = 0; c < 8; c++) pts.push([100 + Math.cos(c * Math.PI / 4 + 0.4) * r * 0.6, 85 + Math.sin(c * Math.PI / 4 + 0.4) * r * 0.6]);
+    pts.slice(0, n).forEach(function (p) { html += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="6.5" fill="var(--warn)" opacity="0.55"/>'; });
+    g.innerHTML = html;
+  }
+  var tlBtns = document.querySelectorAll('#tlBtns button');
+  function showTL(i) {
+    var s = TL[i];
+    press(tlBtns, tlBtns[i]);
+    $('fibreR').setAttribute('r', s.r);
+    $('fibreGlow').setAttribute('r', s.r + 12); $('fibreGlow').setAttribute('opacity', s.glow);
+    $('cracks').setAttribute('opacity', s.crack);
+    $('repBar').setAttribute('width', 140 * s.rep); $('soreBar').setAttribute('width', 140 * s.sore);
+    drawDots(s.dots, s.r);
+    $('tlText').innerHTML = s.t;
+  }
+  tlBtns.forEach(function (b, i) { b.addEventListener('click', function () { showTL(i); }); });
+  showTL(0);
+
+  // Chapter 4: one-time max (Epley) and progressive overload
+  var lw = $('lw'), lr = $('lr');
+  function updateORM() {
+    var w = +lw.value, r = +lr.value, orm = r === 1 ? w : w * (1 + r / 30);
+    $('lwVal').textContent = w; $('lrVal').textContent = r;
+    $('orm').textContent = Math.round(orm);
+    $('ormSum').textContent = r === 1 ? 'One rep: the weight is your max.' : w + ' × (1 + ' + r + ' ÷ 30) = ' + orm.toFixed(1) + ' kg';
+    var next = r < 15 ? w + ' kg × ' + (r + 1) : (w + 2.5) + ' kg × ' + Math.max(8, r - 5);
+    $('nextW').textContent = next;
+    var st = $('repStatus');
+    if (r <= 5) { st.className = 'status ok'; st.textContent = 'Heavy: ' + Math.round(w / orm * 100) + '% of your max. This mostly trains strength and your nerves. Use a spotter or trainer.'; }
+    else if (r <= 15) { st.className = 'status ok'; st.textContent = 'Good range for growth: ' + Math.round(w / orm * 100) + '% of your max. Stop 1 or 2 reps before you truly cannot lift.'; }
+    else { st.className = 'status bad'; st.textContent = 'Light: ' + Math.round(w / orm * 100) + '% of your max. It can still build muscle if you go near your limit, but it takes many reps. Try a heavier weight.'; }
+  }
+  lw.addEventListener('input', updateORM); lr.addEventListener('input', updateORM); updateORM();
+
+  // Chapter 5: weekly target and heart rate
+  var wMod = $('wMod'), wVig = $('wVig'), wStr = $('wStr');
+  function updateWeek() {
+    var m = +wMod.value, g = +wVig.value, sd = +wStr.value, score = m + 2 * g;
+    $('wModVal').textContent = m; $('wVigVal').textContent = g; $('wStrVal').textContent = sd;
+    $('wScore').textContent = score; $('wStrOut').textContent = sd;
+    $('wBar').style.width = Math.min(100, score / 300 * 100) + '%';
+    $('wBar').style.background = score >= 150 ? 'var(--good)' : 'var(--accent)';
+    $('wSum').textContent = m + ' + 2 × ' + g + ' = ' + score + ' minutes';
+    var st = $('wStatus'), aOk = score >= 150, sOk = sd >= 2;
+    if (aOk && sOk) { st.className = 'status ok'; st.textContent = 'You meet both WHO targets. Most people in India do not. Keep it going.'; }
+    else if (aOk) { st.className = 'status bad'; st.textContent = 'Heart and lungs: done. Muscles: add ' + (2 - sd) + ' strength day' + (2 - sd === 1 ? '' : 's') + '. Squats and push-ups at home count.'; }
+    else if (sOk) { st.className = 'status bad'; st.textContent = 'Strength: done. Add ' + (150 - score) + ' more moderate minutes. A 10 minute walk after lunch and dinner adds 140 a week.'; }
+    else { st.className = 'status bad'; st.textContent = 'Short by ' + (150 - score) + ' minutes and ' + (2 - sd) + ' strength day' + (2 - sd === 1 ? '' : 's') + '. Start small: two 10 minute walks a day, plus squats twice a week.'; }
+  }
+  [wMod, wVig, wStr].forEach(function (x) { x.addEventListener('input', updateWeek); }); updateWeek();
+  var age = $('age');
+  function updateHR() {
+    var a = +age.value, mx = 220 - a;
+    $('ageVal').textContent = a; $('hrMax').textContent = mx;
+    $('hrMod').textContent = Math.round(mx * 0.5) + ' to ' + Math.round(mx * 0.7);
+    $('hrVig').textContent = Math.round(mx * 0.7) + ' to ' + Math.round(mx * 0.85);
+  }
+  age.addEventListener('input', updateHR); updateHR();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl17-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl17-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get('dl17-explain') || '';
+  box.addEventListener('input', function () { store.set('dl17-explain', box.value); });
+})();
+</script>
+</body>
+</html>
