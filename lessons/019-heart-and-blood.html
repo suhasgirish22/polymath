@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 19: Heart and blood</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+/* Rolling tyre and water */
+.spin { transform-box: fill-box; transform-origin: center; animation: spin 2.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dash { animation: road 0.9s linear infinite; }
+@keyframes road { to { stroke-dashoffset: -40; } }
+.drop { animation: spray 1.1s linear infinite; }
+@keyframes spray { 0% { transform: translate(0,0); opacity: 1; } 100% { transform: translate(110px,-34px); opacity: 0; } }
+.aqua .wedge { opacity: 0; transition: opacity .4s; }
+.aqua .lift { transition: transform .5s; }
+.aqua.worn .wedge { opacity: 1; }
+.aqua.worn .lift { transform: translateY(-8px); }
+.aqua.worn .drop { display: none; }
+.aqua .grooves { transition: opacity .4s; }
+.aqua.worn .grooves { opacity: 0; }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+#tyreDot { transition: cx .5s, cy .5s; }
+
+.code { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.code button { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; padding: 6px 10px; background: var(--rubber); color: #E9ECEF; border-color: var(--rubber); }
+.code button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+input[type="text"] { font-family: var(--font-mono); font-size: 1.2rem; width: 7ch; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) {
+  .spin, .dash, .drop { animation: none; }
+  .aqua .lift, .aqua .wedge, #tyreDot { transition: none; }
+}
+.jr .box { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
+.jr .box.on { stroke: var(--accent); stroke-width: 3; }
+.jr text { font-family: var(--font-display); font-size: 11px; font-weight: 600; fill: var(--ink); }
+.jr .lab { font-family: var(--font-body); font-size: 10px; font-weight: 400; fill: var(--muted); }
+.beat { transform-box: fill-box; transform-origin: center; animation: thump 0.83s ease-in-out infinite; }
+@keyframes thump { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.12); } 30% { transform: scale(0.96); } 45% { transform: scale(1.06); } }
+.layer { transition: y .9s ease, height .9s ease, fill .9s ease; }
+.plotlab { font-family: var(--font-body); font-size: 10px; fill: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.85rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+@media (prefers-reduced-motion: reduce) {
+  .beat { animation: none; }
+  .layer { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 19 of 365</span>
+    <span class="chip">Week 3: Human body</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>What makes the "lub-dub" in your chest?</h1>
+  <p class="lead">Today you will follow one drop of blood around your body, build a heart in 3D and make it beat, read a blood pressure number, and spin blood in a test tube.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">At a check-up, the doctor puts a cold stethoscope on your chest. You hear it too: <b>lub-dub, lub-dub</b>. Two sounds, again and again.</p>
+  <p class="say"><b>What actually makes that sound?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The heart muscle squeezing</button>
+    <button type="button" data-a="0">Blood splashing against the walls</button>
+    <button type="button" data-a="1">Small doors inside the heart slamming shut</button>
+    <button type="button" data-a="0">Air moving in the lungs</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Follow one drop of blood</h2>
+  <p>Your heart is about the size of your fist. It weighs about 300 g, like a mobile phone and a half.</p>
+  <p>Here is the first surprise. It is not one pump. It is <b>two pumps</b>, joined side by side. The right side sends blood to the lungs. The left side sends it to the whole body.</p>
+  <p>Press <b>Next stop</b> and ride along with one red blood cell. Watch its colour.</p>
+  <div class="fig">
+    <svg class="jr" id="journey" viewBox="0 0 360 300" role="img" aria-labelledby="jTitle">
+      <title id="jTitle">Map of the double loop: body, right atrium, right ventricle, lungs, left atrium, left ventricle, aorta and back to the body. A dot shows the blood cell.</title>
+      <path d="M180,265 L60,265 L60,140 L85,140" fill="none" stroke="var(--water)" stroke-width="6" stroke-linejoin="round" opacity="0.55"/>
+      <path d="M110,205 L110,212 L150,212 L150,62 L170,45" fill="none" stroke="var(--water)" stroke-width="6" stroke-linejoin="round" opacity="0.55"/>
+      <path d="M190,45 L210,62 L210,140 L225,140" fill="none" stroke="var(--warn)" stroke-width="6" stroke-linejoin="round" opacity="0.55"/>
+      <path d="M250,205 L250,212 L300,212 L300,265 L180,265" fill="none" stroke="var(--warn)" stroke-width="6" stroke-linejoin="round" opacity="0.55"/>
+      <rect class="box" id="bxLungs" x="100" y="18" width="160" height="44" rx="12"/>
+      <text x="180" y="38" text-anchor="middle">LUNGS</text>
+      <text x="180" y="52" text-anchor="middle" class="lab">blood picks up oxygen</text>
+      <rect class="box" id="bxRA" x="85" y="120" width="50" height="38" rx="8"/>
+      <text x="110" y="137" text-anchor="middle">Right</text><text x="110" y="150" text-anchor="middle" class="lab">atrium</text>
+      <rect class="box" id="bxRV" x="85" y="165" width="50" height="40" rx="8"/>
+      <text x="110" y="183" text-anchor="middle">Right</text><text x="110" y="196" text-anchor="middle" class="lab">ventricle</text>
+      <rect class="box" id="bxLA" x="225" y="120" width="50" height="38" rx="8"/>
+      <text x="250" y="137" text-anchor="middle">Left</text><text x="250" y="150" text-anchor="middle" class="lab">atrium</text>
+      <rect class="box" id="bxLV" x="225" y="165" width="50" height="40" rx="8"/>
+      <text x="250" y="183" text-anchor="middle">Left</text><text x="250" y="196" text-anchor="middle" class="lab">ventricle</text>
+      <rect class="box" id="bxBody" x="100" y="245" width="160" height="44" rx="12"/>
+      <text x="180" y="263" text-anchor="middle">BODY</text>
+      <text x="180" y="278" text-anchor="middle" class="lab">brain, muscles, gut, skin</text>
+      <text x="180" y="112" text-anchor="middle" class="lab">your heart</text>
+      <line x1="180" y1="118" x2="180" y2="208" stroke="var(--line)" stroke-width="3"/>
+      <text x="30" y="200" class="lab" transform="rotate(-90 30 200)">big veins</text>
+      <text x="330" y="236" class="lab" transform="rotate(-90 330 236)">aorta</text>
+      <circle id="cell" cx="180" cy="265" r="9" fill="var(--water)" stroke="var(--surface)" stroke-width="2"/>
+    </svg>
+  </div>
+  <div class="legend"><span><i style="background:var(--warn)"></i>full of oxygen (bright red)</span><span><i style="background:var(--water)"></i>oxygen used up (dark red, drawn blue)</span></div>
+  <div class="cap" id="jCap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="jPrev">Back</button>
+    <button type="button" id="jNext" class="primary">Next stop</button>
+  </div>
+  <p>So why two pumps? The lungs are close and delicate. They need a <b>gentle push</b>. The body is big, and the blood must reach your toes and your brain. It needs a <b>strong push</b>. One pump cannot do both jobs well.</p>
+  <details>
+    <summary>Quick check: is blood ever really blue?</summary>
+    <p>No. Blood with oxygen is bright red. Blood without much oxygen is dark red. Veins only look blue because of how light passes through your skin. Books draw them blue to make the map easy.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Build a heart, part by part</h2>
+  <p>Now build the real thing. You are looking at the heart from the front, so its right side is on <b>your left</b>. Like a person facing you.</p>
+  <p>Press <b>Next</b> to add each part. <b>Drag sideways</b> to turn it. Use the <b>cut</b> slider to open the front. Press <b>Beat</b> to make it pump.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="beatBtn" aria-pressed="false">Beat</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Cut the front open: <span id="cutVal" class="mono">60</span>&deg;</span>
+    <input id="cut" type="range" min="0" max="160" step="5" value="60">
+  </label>
+  <p class="small">Blue and red are teaching colours, for "oxygen used up" and "full of oxygen". A real heart is dark red muscle with some yellow fat. Press "Real colours" to see.</p>
+  <p>Look at the cut walls. The <b>left ventricle wall is about three times thicker</b> than the right. It has to push blood around the whole body. The right one only pushes it next door, to the lungs.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Lub-dub: the sound of doors closing</h2>
+  <p>The heart has <b>four valves</b>. Think of them as one-way doors. They open when blood pushes forward. They slam shut when blood tries to go back.</p>
+  <p><b>Lub</b> is the two doors between the atria and ventricles closing. This happens when the ventricles start to squeeze. <b>Dub</b> is the two doors at the exits closing, when the squeeze ends.</p>
+  <p class="w" style="color:var(--warn)">Without valves: each squeeze would push blood forward and backward. Most of the work would be wasted.</p>
+  <p>What starts each beat? A tiny patch of cells in the right atrium, the <b>natural pacemaker</b>. It fires a small electric spark about once a second. The spark spreads and the muscle squeezes. The heart does not need the brain to beat. The brain only speeds it up or slows it down.</p>
+  <p>Now play with your own numbers. <b>Heart rate</b> is beats per minute. <b>Stroke volume</b> is how much blood the left ventricle pushes out in one beat.</p>
+  <div class="row" style="justify-content:center">
+    <svg width="70" height="64" viewBox="0 0 70 64" aria-hidden="true"><path id="beatIcon" class="beat" d="M35 60 C10 42 2 30 2 18 C2 8 10 2 19 2 C26 2 31 6 35 12 C39 6 44 2 51 2 C60 2 68 8 68 18 C68 30 60 42 35 60 Z" fill="var(--warn)"/></svg>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 96" role="img" aria-labelledby="cTitle">
+      <title id="cTitle">One heartbeat on a timeline: atria squeeze, then ventricles squeeze, then rest. Lub at the start of the ventricle squeeze, dub at its end.</title>
+      <rect x="10" y="30" width="45" height="26" rx="5" fill="var(--water)" opacity="0.35"/>
+      <text x="32" y="47" text-anchor="middle" class="plotlab" style="fill:var(--ink)">atria</text>
+      <rect x="55" y="30" width="122" height="26" rx="5" fill="var(--warn)" opacity="0.35"/>
+      <text x="116" y="47" text-anchor="middle" class="plotlab" style="fill:var(--ink)">ventricles squeeze</text>
+      <rect x="177" y="30" width="173" height="26" rx="5" fill="var(--line)"/>
+      <text x="263" y="47" text-anchor="middle" class="plotlab" style="fill:var(--ink)">relax and refill</text>
+      <line x1="55" y1="22" x2="55" y2="64" stroke="var(--ink)" stroke-width="2"/><text x="55" y="16" text-anchor="middle" font-family="var(--font-display)" font-weight="800" font-size="13" fill="var(--ink)">LUB</text>
+      <line x1="177" y1="22" x2="177" y2="64" stroke="var(--ink)" stroke-width="2"/><text x="177" y="16" text-anchor="middle" font-family="var(--font-display)" font-weight="800" font-size="13" fill="var(--ink)">DUB</text>
+      <line id="cursor" x1="10" y1="26" x2="10" y2="60" stroke="var(--accent)" stroke-width="4"/>
+      <text x="10" y="84" class="plotlab">one beat = <tspan id="beatLen">0.83</tspan> s. At a faster rate, the rest part gets shorter first.</text>
+    </svg>
+  </div>
+  <label for="hr" class="ctrl">
+    <span><b>Heart rate:</b> <span id="hrVal" class="mono">72</span> beats per minute</span>
+    <input id="hr" type="range" min="40" max="190" step="1" value="72">
+  </label>
+  <label for="sv" class="ctrl">
+    <span><b>Stroke volume:</b> <span id="svVal" class="mono">70</span> ml per beat</span>
+    <input id="sv" type="range" min="40" max="130" step="5" value="70">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Blood pumped per minute</div><div class="big"><span id="lpm">5.0</span> L</div></div>
+    <div class="tile"><div class="small">Per day</div><div class="big"><span id="lpd">7,260</span> L</div></div>
+    <div class="tile"><div class="small">Beats per day</div><div class="big" id="bpd">1,03,680</div></div>
+  </div>
+  <p class="small mono" id="hrSum"></p>
+  <div class="status ok" id="hrStatus"></div>
+  <div class="row"><button type="button" id="listenBtn" aria-pressed="false">Listen to lub-dub</button><span class="small">Uses your speaker. Plays at the heart rate above.</span></div>
+  <p>At rest: 72 beats &times; 70 ml = about <b>5 litres every minute</b>. Your body has only about 5 litres of blood. So all your blood goes round the whole loop about <b>once a minute</b>.</p>
+  <p>Over a day: 5 litres &times; 1,440 minutes = about <b>7,200 litres</b>. That is more than a full water tanker. Every single day, without a break.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>What does "120 over 80" mean?</h2>
+  <p>Every squeeze pushes blood into the arteries. Their walls stretch, then spring back. So the pressure goes up and down with every beat.</p>
+  <p>The <b>top number</b> is the highest pressure, during the squeeze. The <b>bottom number</b> is the lowest, between beats. The unit is mmHg: how high the pressure could push a column of mercury, in millimetres.</p>
+  <p>Mercury is 13.6 times heavier than water. So 120 mmHg could push water up 120 &times; 13.6 = <b>1,632 mm, about 1.6 m</b>. That is about your own height. This is why a cut artery can spurt so far.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 290" role="img" aria-labelledby="bpTitle">
+      <title id="bpTitle">Two water columns showing how high each blood pressure number could push water, next to a 1.7 metre person.</title>
+      <g id="bpGrid"></g>
+      <rect x="120" y="20" width="44" height="250" rx="6" fill="none" stroke="var(--line)" stroke-width="2"/>
+      <rect id="colSys" class="layer" x="122" y="100" width="40" height="168" rx="4" fill="var(--warn)" opacity="0.75"/>
+      <rect x="200" y="20" width="44" height="250" rx="6" fill="none" stroke="var(--line)" stroke-width="2"/>
+      <rect id="colDia" class="layer" x="202" y="150" width="40" height="118" rx="4" fill="var(--water)" opacity="0.75"/>
+      <text x="142" y="286" text-anchor="middle" class="plotlab">top number</text>
+      <text x="222" y="286" text-anchor="middle" class="plotlab">bottom number</text>
+      <g fill="var(--muted)" opacity="0.55">
+        <circle cx="300" cy="107" r="11"/>
+        <rect x="288" y="120" width="24" height="66" rx="8"/>
+        <rect x="289" y="182" width="9" height="88" rx="4"/>
+        <rect x="302" y="182" width="9" height="88" rx="4"/>
+      </g>
+      <text x="300" y="88" text-anchor="middle" class="plotlab">1.7 m person</text>
+    </svg>
+  </div>
+  <label for="sys" class="ctrl">
+    <span><b>Top number:</b> <span id="sysVal" class="mono">120</span> mmHg</span>
+    <input id="sys" type="range" min="85" max="180" step="1" value="120">
+  </label>
+  <label for="dia" class="ctrl">
+    <span><b>Bottom number:</b> <span id="diaVal" class="mono">80</span> mmHg</span>
+    <input id="dia" type="range" min="50" max="120" step="1" value="80">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Water height (top)</div><div class="big"><span id="hSys">1.63</span> m</div></div>
+    <div class="tile"><div class="small">Same as</div><div class="big"><span id="psiSys">2.3</span> psi</div></div>
+  </div>
+  <div class="status ok" id="bpStatus"></div>
+  <p>Compare with Day 1: your car tyre is at about 33 psi. Your arteries work at only about 2.3 psi. Low, but it never stops, for your whole life.</p>
+  <p>Why high pressure is bad: it is like running a garden pipe at full pressure for years. The walls get damaged and stiff. The heart has to push harder and its wall gets thick. Most people with high BP feel <b>nothing</b>. That is why it is called a "silent killer". The only way to know is to measure it.</p>
+  <p class="small">The levels here follow common guidelines, for learning only. One reading is not a diagnosis. A doctor measures it several times.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>What is inside one drop of blood?</h2>
+  <p>Blood looks like one red liquid. Put a tube of it in a machine that spins very fast, and it splits into layers. Heavy things go to the bottom. Try it:</p>
+  <div class="row" style="align-items:flex-start;gap:16px;flex-wrap:nowrap">
+    <svg viewBox="0 0 90 250" width="90" style="flex:none" role="img" aria-labelledby="tubeTitle">
+      <title id="tubeTitle">A test tube of blood. When spun, it splits into yellow plasma on top, a thin white layer, and red cells at the bottom.</title>
+      <defs><clipPath id="tubeClip"><path d="M20,20 L70,20 L70,205 Q70,235 45,235 Q20,235 20,205 Z"/></clipPath></defs>
+      <g clip-path="url(#tubeClip)">
+        <rect id="lyPlasma" class="layer" x="20" y="40" width="50" height="200" fill="#9C2A2A"/>
+        <rect id="lyBuffy" class="layer" x="20" y="40" width="50" height="0" fill="#F2EFE6"/>
+        <rect id="lyRed" class="layer" x="20" y="40" width="50" height="200" fill="#9C2A2A"/>
+      </g>
+      <path d="M20,20 L70,20 L70,205 Q70,235 45,235 Q20,235 20,205 Z" fill="none" stroke="var(--muted)" stroke-width="3"/>
+      <rect x="16" y="12" width="58" height="12" rx="3" fill="var(--steel)"/>
+    </svg>
+    <div class="stack" style="flex:1">
+      <button type="button" id="spinBtn" class="primary">Spin the tube</button>
+      <div class="row" id="layerBtns">
+        <button type="button" data-l="plasma" disabled>Plasma</button>
+        <button type="button" data-l="buffy" disabled>White layer</button>
+        <button type="button" data-l="red" disabled>Red cells</button>
+      </div>
+    </div>
+  </div>
+  <div class="cap" id="layerCap" aria-live="polite"><span>Press "Spin the tube" first.</span></div>
+  <p>Look at the numbers. One tiny drop, about one microlitre, holds about <b>5 million red cells</b>. Each one lives about <b>120 days</b>. So your bone marrow makes about <b>2 million new red cells every second</b>.</p>
+  <p>Red cells are red because of <b>haemoglobin</b>, a protein built around <b>iron</b>. Little iron means little haemoglobin. Then less oxygen reaches your muscles and brain, and you feel tired and breathless. This is <b>anaemia</b>. It is very common in India, especially in women.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Your heart is on the left side of your chest."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">Mostly false. It sits in the middle, behind your breastbone. Only its tip points to the left, where you feel the beat most strongly.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"A heart attack and a cardiac arrest are the same thing."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. A heart attack is a <b>pipe problem</b>: a coronary artery gets blocked and part of the muscle starves. The person is usually awake, often with chest pain. A cardiac arrest is an <b>electric problem</b>: the heart stops pumping, and the person collapses and stops breathing normally. A heart attack can lead to an arrest.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"If your blood pressure was high, you would feel it."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Most people with high BP feel completely normal for years. Headaches are not a reliable sign. Only a BP machine can tell you.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (ABOUT 10 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/X9ZZ6tcxArI" title="The Heart, Part 1: Under Pressure, by CrashCourse" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=X9ZZ6tcxArI" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The Heart, Part 1: Under Pressure</b><br><span style="color:#C3CAD1;font-size:.9rem">CrashCourse Anatomy &amp; Physiology #25, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 4. It is fast, so use the speed setting at 0.75 if needed. Pause when the blood enters the right atrium and say the next four stops yourself.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four things for your own pump</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Find your pulse on your wrist or neck. Count for 30 seconds and double it. Do it in the morning, sitting calmly. Put the number in the slider in Chapter 3.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Get your blood pressure measured once, at a clinic, pharmacy or with a home machine. Sit quietly for 5 minutes first. Note both numbers.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Learn hands-only CPR. Watch one short video from a hospital or the Red Cross. Remember: centre of the chest, push hard about 5 cm deep, 100 to 120 times a minute. In India, call 108 or 112 first.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Take the stairs instead of the lift every day this week. Notice how your pulse rises, then how fast it comes back down.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only. This lesson is for learning, not medical advice.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Name the stops of one blood cell, starting from the body.</summary><p>Big veins, right atrium, right ventricle, pulmonary artery, lungs, pulmonary veins, left atrium, left ventricle, aorta, body.</p></details>
+  <details><summary>2. Why is the left ventricle wall much thicker than the right?</summary><p>The left side pushes blood around the whole body, so it needs much higher pressure. The right side only pushes it to the lungs next door.</p></details>
+  <details><summary>3. What is the "dub" sound?</summary><p>The two exit valves (to the aorta and to the lung artery) slamming shut at the end of the squeeze, so blood cannot fall back into the ventricles.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 18, Immune system):</b></p>
+  <details><summary>4. How does a vaccine protect you without making you sick?</summary><p>It shows your body a dead germ, a piece of it, or a recipe for its spike. B cells learn the shape and memory cells stay. When the real germ comes, the army is ready in a day or two.</p></details>
+  <details><summary>5. Why do antibiotics not help with a cold?</summary><p>Colds are caused by viruses. Antibiotics only kill bacteria.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 12, Mutual funds):</b></p>
+  <details><summary>6. A pot is worth &#8377;80,000 and has 4,000 units. What is the NAV? What does &#8377;2,000 buy?</summary><p>80,000 &divide; 4,000 = &#8377;20 per unit. &#8377;2,000 buys 100 units.</p></details>
+  <details><summary>7. Why can a 1% yearly fee cost lakhs?</summary><p>It is taken every year from the whole pot, so it also removes the growth that money would have made. Over 20 years the gap compounds. A direct plan or a cheap index fund keeps more for you.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: the two pumps, the route of the blood, what makes lub-dub, what 120/80 means, and what is in blood.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. The heart is really two pumps..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 18, Immune system:</b> the white layer in the spun tube is your army. Blood is the road it travels on.</li>
+    <li><b>Day 15 and 17, Digestion and Muscles:</b> food enters your blood in the small intestine. Your calf muscles squeeze the leg veins while you walk, and one-way valves in the veins push blood back up. That is why legs swell on a long flight if you never move.</li>
+    <li><b>Day 1, Tyres:</b> pressure is pressure. 120 mmHg is about 16 kPa, or 2.3 psi.</li>
+    <li><b>Tomorrow, brain basics:</b> your brain is about 2% of your weight but takes about 15% of the blood your heart pumps. Tomorrow you will see why it is so hungry.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">The four valves</caption>
+        <thead><tr><th>Valve</th><th>Between</th><th>Closes on</th></tr></thead>
+        <tbody>
+          <tr><td>Tricuspid</td><td>Right atrium and right ventricle</td><td>Lub</td></tr>
+          <tr><td>Mitral</td><td>Left atrium and left ventricle</td><td>Lub</td></tr>
+          <tr><td>Pulmonary</td><td>Right ventricle and lung artery</td><td>Dub</td></tr>
+          <tr><td>Aortic</td><td>Left ventricle and aorta</td><td>Dub</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Normal adult numbers (rough)</caption>
+        <tbody>
+          <tr><td>Resting heart rate</td><td>60 to 100 per minute (fit people can be lower)</td></tr>
+          <tr><td>Blood pressure</td><td>About 120/80 or lower is healthy. 140/90 or more is high.</td></tr>
+          <tr><td>Blood volume</td><td>About 5 litres (about 7% of body weight)</td></tr>
+          <tr><td>Haemoglobin</td><td>WHO calls it anaemia below 13 g/dL in men, 12 g/dL in women</td></tr>
+          <tr><td>Platelets</td><td>1.5 to 4.5 lakh per microlitre. They fall in dengue.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Arteries</b> carry blood away from the heart. Thick, stretchy walls. <b>Veins</b> carry it back. Thin walls, one-way valves. <b>Capillaries</b> join them. Their wall is one cell thick, so oxygen and food can pass through.</li>
+      <li><b>Exception:</b> the pulmonary artery carries oxygen-poor blood, and the pulmonary veins carry oxygen-rich blood. Artery and vein mean direction, not colour.</li>
+      <li><b>Coronary arteries:</b> the heart's own blood supply, on its surface. A block here is a heart attack.</li>
+      <li><b>Blood groups:</b> A, B, AB, O, each Rh positive or negative. O negative red cells can be given to almost anyone in an emergency.</li>
+      <li><b>Blood donation in India:</b> age 18 to 65, at least 45 kg. Men can give every 3 months, women every 4 months.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="018-immune-system.html">&larr; Day 18: Immune system</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 20, Brain basics (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmtIN(n) { return Math.round(n).toLocaleString('en-IN'); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'It is the sound of <b>valves</b>, one-way doors inside the heart, snapping shut. "Lub" is one pair closing, "dub" is the other pair. Chapter 3 shows when each one closes.';
+    });
+  });
+
+  // ---------- Chapter 1: journey ----------
+  var J = [
+    { box: 'bxBody', pts: [[180, 265]], col: 'water', t: 'Start: in your big toe', d: 'Your cell has just given its oxygen to the muscles in your foot. Now it is dark red. It has to go back to the heart.', w: '' },
+    { box: 'bxRA', pts: [[60, 265], [60, 140], [110, 140]], col: 'water', t: 'Big veins, then the right atrium', d: 'Veins carry blood back to the heart. They empty into the right atrium, a small waiting room on top.', w: 'Without the atrium: blood would arrive in bursts with nowhere to wait between beats.' },
+    { box: 'bxRV', pts: [[110, 185]], col: 'water', t: 'Right ventricle', d: 'A door opens and the cell drops into the right ventricle, the pumping room below. It squeezes gently.', w: 'Without it: nothing would push blood through the lungs.' },
+    { box: 'bxLungs', pts: [[110, 212], [150, 212], [150, 62], [180, 42]], col: 'warn', t: 'Lungs: oxygen in, carbon dioxide out', d: 'Through the pulmonary artery to the lungs. In tiny pipes next to the air sacs, the cell drops carbon dioxide and grabs oxygen. It turns bright red.', w: 'Without this stop: the blood would go round and round with no fresh oxygen.' },
+    { box: 'bxLA', pts: [[210, 62], [210, 140], [250, 140]], col: 'warn', t: 'Left atrium', d: 'The pulmonary veins bring the fresh red blood back to the heart. This time to the left side. Another waiting room.', w: '' },
+    { box: 'bxLV', pts: [[250, 185]], col: 'warn', t: 'Left ventricle: the strong pump', d: 'Down into the left ventricle, the strongest room. It squeezes hard enough to reach your brain and your toes.', w: 'Without its thick wall: blood would never climb up to your head when you stand.' },
+    { box: 'bxBody', pts: [[250, 212], [300, 212], [300, 265], [180, 265]], col: 'water', t: 'Aorta, then the whole body', d: 'Out through the aorta, the biggest artery, as thick as a garden pipe. It branches again and again into tiny capillaries. There the cell gives away its oxygen and turns dark again. The full loop takes about one minute.', w: '' }
+  ];
+  var jStep = 0, cell = document.getElementById('cell'), jCap = document.getElementById('jCap'), jAnim = null;
+  function jShow() {
+    var s = J[jStep];
+    document.querySelectorAll('#journey .box').forEach(function (b) { b.classList.toggle('on', b.id === s.box); });
+    var html = '<span class="small">Stop ' + (jStep + 1) + ' of ' + J.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    jCap.innerHTML = html;
+    document.getElementById('jPrev').disabled = jStep <= 0;
+    document.getElementById('jNext').textContent = jStep >= J.length - 1 ? 'Go round again' : 'Next stop';
+  }
+  function jPlace(x, y, col) { cell.setAttribute('cx', x); cell.setAttribute('cy', y); cell.setAttribute('fill', 'var(--' + col + ')'); }
+  function jMove(from, s) {
+    var pts = [from].concat(s.pts), segs = [], total = 0;
+    for (var i = 1; i < pts.length; i++) { var L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(L); total += L; }
+    if (jAnim) cancelAnimationFrame(jAnim);
+    var last = pts[pts.length - 1];
+    if (reduced || total < 1) { jPlace(last[0], last[1], s.col); return; }
+    var dur = Math.max(500, total * 6), t0 = performance.now(), oldCol = cell.getAttribute('fill').replace('var(--', '').replace(')', '');
+    (function tick(t) {
+      var k = Math.min(1, (t - t0) / dur), d = k * total, i = 0;
+      while (i < segs.length - 1 && d > segs[i]) { d -= segs[i]; i++; }
+      var f = segs[i] ? Math.min(1, d / segs[i]) : 1;
+      jPlace(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f, k > 0.85 ? s.col : oldCol);
+      if (k < 1) jAnim = requestAnimationFrame(tick);
+    })(t0);
+  }
+  document.getElementById('jNext').addEventListener('click', function () {
+    var from = [+cell.getAttribute('cx'), +cell.getAttribute('cy')];
+    jStep = jStep >= J.length - 1 ? 1 : jStep + 1;
+    jMove(from, J[jStep]); jShow();
+  });
+  document.getElementById('jPrev').addEventListener('click', function () {
+    if (jStep <= 0) return;
+    jStep--;
+    var p = J[jStep].pts[J[jStep].pts.length - 1];
+    if (jAnim) cancelAnimationFrame(jAnim);
+    jPlace(p[0], p[1], J[jStep].col); jShow();
+  });
+  jShow();
+
+  // ---------- Chapter 2: 3D heart ----------
+  var STEPS = [
+    { t: 'Right atrium and the big veins', d: 'Two big veins (the venae cavae) bring used blood from your head and your body. They empty into the right atrium, a thin-walled waiting room.', w: 'Without it: returning blood would have nowhere to collect between beats.' },
+    { t: 'Right ventricle', d: 'Below it sits the right ventricle. It pumps blood to the lungs only, so its wall is thin.', w: 'Without it: blood could not get through the lungs to pick up oxygen.' },
+    { t: 'Pulmonary artery: to the lungs', d: 'Leaves the right ventricle and splits in two, one branch for each lung. It is an artery carrying blue blood. Artery just means "away from the heart".', w: '' },
+    { t: 'Left atrium and the lung veins', d: 'Four pulmonary veins bring bright red blood back from the lungs into the left atrium.', w: '' },
+    { t: 'Left ventricle: the strong pump', d: 'The biggest room, with a wall about 1 cm thick. Open the cut slider and compare it with the right side.', w: 'Without its thick wall: it could not make 120 mmHg, and blood would not reach your brain.' },
+    { t: 'Septum: the middle wall', d: 'A thick wall of muscle between the right and left sides. Blue blood and red blood never mix.', w: 'Without it: used blood would mix with fresh blood, and your body would get less oxygen.' },
+    { t: 'Four valves: the one-way doors', d: 'Two between the atria and ventricles, two at the exits. Press Beat and watch them flap open and shut. Their closing is lub-dub.', w: 'Without them: blood would slosh back and forth with every squeeze.' },
+    { t: 'Aorta: the main pipe', d: 'Leaves the left ventricle, curves over the top like a walking stick, and runs down your back. Every other artery in the body branches from it.', w: '' },
+    { t: 'Coronary arteries: the heart feeds itself', d: 'Thin arteries on the outside of the heart. They branch off the aorta right at its start and feed the heart muscle.', w: 'Without them: the heart muscle starves. A blocked coronary artery is a heart attack.' }
+  ];
+  var INFO = {
+    ra: ['Right atrium', 'Collects used blood from the body.'],
+    vc: ['Vena cava', 'Big vein bringing used blood back from the head or the body.'],
+    rv: ['Right ventricle', 'Thin-walled pump. Sends blood to the lungs.'],
+    pa: ['Pulmonary artery', 'Carries oxygen-poor blood to the lungs.'],
+    la: ['Left atrium', 'Collects fresh blood from the lungs.'],
+    pv: ['Pulmonary vein', 'Brings oxygen-rich blood back from the lungs.'],
+    lv: ['Left ventricle', 'Thick-walled main pump. Sends blood to the whole body.'],
+    sep: ['Septum', 'Muscle wall that keeps the two sides apart.'],
+    valve: ['Valve', 'One-way door. Its closing makes lub or dub.'],
+    ao: ['Aorta', 'The biggest artery. Carries fresh blood to the whole body.'],
+    cor: ['Coronary artery', 'Feeds the heart muscle itself.']
+  };
+  var NSTEP = STEPS.length;
+  var step = location.hash === '#full' ? NSTEP : 1;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < NSTEP; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  var selected = null;
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Press Beat, open the cut, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= NSTEP;
+  }
+  var beatOn = false, beatBtn = document.getElementById('beatBtn');
+  function setBeat(on) { beatOn = on; beatBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); beatBtn.textContent = on ? 'Pause beat' : 'Beat'; }
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(5, 8, 7); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-6, -2, 5); scene.add(fill);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var heart = new THREE.Group(); heart.rotation.z = 0.15; pivot.add(heart);
+    var baseY = 0; pivot.rotation.y = baseY;
+
+    function thick(c, t) {
+      var L = [], R = [];
+      for (var k = 0; k < c.length; k++) {
+        var a = c[Math.max(0, k - 1)], b = c[Math.min(c.length - 1, k + 1)];
+        var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+        L.push([Math.max(0.001, c[k][0] + nx * t / 2), c[k][1] + ny * t / 2]); R.push([Math.max(0.001, c[k][0] - nx * t / 2), c[k][1] - ny * t / 2]);
+      }
+      return L.concat(R.reverse());
+    }
+    function scaleC(c, s) { return c.map(function (p) { return [p[0] * s, p[1] * s]; }); }
+    // 1 unit is about 2.7 cm. Wall centre-lines, lathed around a vertical axis.
+    var VENT = [[0.02, -1.25], [0.3, -1.15], [0.55, -0.85], [0.7, -0.4], [0.72, 0], [0.66, 0.3], [0.5, 0.45]];
+    var ATR = [[0.42, -0.32], [0.55, -0.1], [0.6, 0.15], [0.5, 0.4], [0.3, 0.55], [0.02, 0.6]];
+
+    var COL = { blue: 0x4f7fcf, red: 0xd2463f, sep: 0xc9a25a, valve: 0xf3efe2, cor: 0xf0a020 };
+    var REAL = { muscle: 0x8a2f2c, vein: 0x6e4a66, artery: 0xc9a59a, valve: 0xe9dfcf, fat: 0xd8b25a };
+    var PARTS = [];
+    function mat(col, real, metal) {
+      return new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, metalness: metal || 0.05, side: THREE.DoubleSide });
+    }
+    function addPart(key, step, col, real, obj) {
+      var p = { key: key, step: step, col: col, real: real, mat: mat(col, real), group: obj || new THREE.Group() };
+      heart.add(p.group); PARTS.push(p); return p;
+    }
+    var CHAMBERS = [];
+    function chamber(key, step, profile, pos, col) {
+      var p = addPart(key, step, col, REAL.muscle);
+      p.group.position.set(pos[0], pos[1], pos[2]); p.profile = profile; CHAMBERS.push(p); return p;
+    }
+    var cut = 60 * Math.PI / 180;
+    function rebuildChamber(p) {
+      while (p.group.children.length) { var c = p.group.children.pop(); c.geometry.dispose(); }
+      var start = cut / 2, len = Math.PI * 2 - cut, open = cut > 0.001;
+      var pts = p.profile.map(function (q) { return new THREE.Vector2(q[0], q[1]); });
+      pts.push(pts[0].clone());
+      var m = new THREE.Mesh(new THREE.LatheGeometry(pts, 72, open ? start : 0, open ? len : Math.PI * 2), p.mat);
+      m.userData.key = p.key; p.group.add(m);
+      if (open) [start, start + len].forEach(function (phi) {
+        var sh = new THREE.Shape(p.profile.map(function (q) { return new THREE.Vector2(q[0], q[1]); }));
+        var cm = new THREE.Mesh(new THREE.ShapeGeometry(sh), p.mat);
+        cm.rotation.y = phi - Math.PI / 2; cm.userData.key = p.key; p.group.add(cm);
+      });
+    }
+    function tube(pts, r) {
+      var curve = new THREE.CatmullRomCurve3(pts.map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); }));
+      return new THREE.TubeGeometry(curve, 48, r, 14, false);
+    }
+    function vessel(p, key, pts, r) {
+      var m = new THREE.Mesh(tube(pts, r), p.mat); m.userData.key = key; p.group.add(m);
+      [pts[0], pts[pts.length - 1]].forEach(function (q) {
+        var s = new THREE.Mesh(new THREE.SphereGeometry(r * 0.98, 14, 10), p.mat); s.position.set(q[0], q[1], q[2]); s.userData.key = key; p.group.add(s);
+      });
+    }
+
+    // Step 1: right atrium + venae cavae
+    var RA = chamber('ra', 1, thick(scaleC(ATR, 1.1), 0.07), [-1.0, 0.4, 0.05], COL.blue);
+    var VC = addPart('vc', 1, COL.blue, REAL.vein);
+    vessel(VC, 'vc', [[-1.05, 1.95, -0.02], [-1.03, 1.4, 0], [-1.02, 0.95, 0.02]], 0.2);
+    vessel(VC, 'vc', [[-1.15, -1.7, -1.05], [-1.15, -0.8, -1.05], [-1.05, 0.05, -0.5], [-1.0, 0.3, -0.25]], 0.2);
+    // Step 2: right ventricle (thin wall)
+    var RV = chamber('rv', 2, thick(VENT, 0.09), [-0.95, -0.55, 0.1], COL.blue);
+    // Step 3: pulmonary artery
+    var PA = addPart('pa', 3, COL.blue, REAL.artery);
+    vessel(PA, 'pa', [[-0.5, -0.2, 0.5], [-0.35, 0.45, 0.78], [-0.15, 1.2, 0.65], [-0.05, 1.65, 0.45]], 0.22);
+    vessel(PA, 'pa', [[-0.05, 1.65, 0.45], [-0.8, 1.85, 0.25], [-2.0, 1.65, 0.0]], 0.16);
+    vessel(PA, 'pa', [[-0.05, 1.65, 0.45], [0.9, 1.85, 0.3], [1.95, 1.55, -0.05]], 0.16);
+    // Step 4: left atrium + pulmonary veins
+    var LA = chamber('la', 4, thick(scaleC(ATR, 1.1), 0.07), [0.95, 0.42, -0.3], COL.red);
+    var PV = addPart('pv', 4, COL.red, REAL.vein);
+    [[0.62, -0.08], [0.25, -0.08], [0.62, -0.55], [0.25, -0.55]].forEach(function (q) {
+      vessel(PV, 'pv', [[2.25, q[0] + 0.05, q[1]], [1.85, q[0], q[1]], [1.4, q[0] - 0.02, q[1] - 0.02]], 0.09);
+    });
+    // Step 5: left ventricle (thick wall)
+    var LV = chamber('lv', 5, thick(scaleC(VENT, 1.12), 0.32), [0.92, -0.6, -0.05], COL.red);
+    // Step 6: septum
+    var SEP = addPart('sep', 6, COL.sep, REAL.muscle);
+    var sepShape = new THREE.Shape();
+    sepShape.moveTo(-0.55, 0.95); sepShape.lineTo(0.45, 0.95); sepShape.quadraticCurveTo(0.6, -0.2, 0.05, -1.75); sepShape.quadraticCurveTo(-0.65, -0.3, -0.55, 0.95);
+    var sepM = new THREE.Mesh(new THREE.ExtrudeGeometry(sepShape, { depth: 0.16, bevelEnabled: false }), SEP.mat);
+    sepM.rotation.y = -Math.PI / 2; sepM.position.set(0.02, -0.15, 0.05); sepM.userData.key = 'sep'; SEP.group.add(sepM);
+    // Step 7: valves (rings + leaflets that flap)
+    var VAL = addPart('valve', 7, COL.valve, REAL.valve);
+    var LEAF = [];
+    function valve(c, r, n, dir, tilt) {
+      var g = new THREE.Group(); g.position.set(c[0], c[1], c[2]); if (tilt) g.rotation.set(tilt[0], 0, tilt[1]); VAL.group.add(g);
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 8, 32), VAL.mat); ring.rotation.x = Math.PI / 2; ring.userData.key = 'valve'; g.add(ring);
+      var w = 2 * r * Math.sin(Math.PI / n);
+      for (var k = 0; k < n; k++) {
+        var a = (k + 0.5) / n * Math.PI * 2;
+        var hg = new THREE.Group(); hg.position.set(r * Math.cos(a), 0, r * Math.sin(a)); hg.rotation.set(0, -a, 0); g.add(hg);
+        var inner = new THREE.Group(); hg.add(inner);
+        var sh = new THREE.Shape(); sh.moveTo(0, -w / 2); sh.lineTo(0, w / 2); sh.lineTo(-r * 0.97, 0); sh.lineTo(0, -w / 2);
+        var geo = new THREE.ShapeGeometry(sh); geo.rotateX(Math.PI / 2);
+        var lm = new THREE.Mesh(geo, VAL.mat); lm.userData.key = 'valve'; inner.add(lm);
+        LEAF.push({ obj: inner, dir: dir });
+      }
+    }
+    valve([-0.95, -0.06, 0.1], 0.44, 3, 'av');            // tricuspid
+    valve([0.92, -0.06, -0.12], 0.46, 2, 'av');              // mitral
+    valve([-0.47, 0.02, 0.58], 0.2, 3, 'sl', [0.3, 0.2]); // pulmonary
+    valve([0.47, 0.02, -0.1], 0.22, 3, 'sl', [0, 0.25]);   // aortic
+    // Step 8: aorta
+    var AO = addPart('ao', 8, COL.red, REAL.artery);
+    vessel(AO, 'ao', [[0.55, -0.2, -0.1], [0.3, 0.6, -0.1], [0.15, 1.5, -0.2], [0.25, 2.15, -0.55], [0.5, 2.05, -1.2], [0.55, 1.2, -1.4], [0.55, -1.9, -1.4]], 0.24);
+    vessel(AO, 'ao', [[0.18, 2.1, -0.42], [0.05, 2.55, -0.4]], 0.09);
+    vessel(AO, 'ao', [[0.38, 2.2, -0.8], [0.45, 2.6, -0.8]], 0.08);
+    // Step 9: coronary arteries
+    var COR = addPart('cor', 9, COL.cor, REAL.fat);
+    vessel(COR, 'cor', [[0.3, 0.0, 0.45], [0.02, -0.4, 0.6], [-0.06, -1.0, 0.52], [0.15, -1.5, 0.3], [0.4, -1.8, 0.05]], 0.05);
+    vessel(COR, 'cor', [[0.3, 0.0, 0.45], [-0.4, -0.1, 0.66], [-1.0, -0.18, 0.66], [-1.62, -0.32, 0.2], [-1.65, -0.6, -0.3]], 0.05);
+    vessel(COR, 'cor', [[0.35, 0.0, 0.42], [0.9, -0.12, 0.56], [1.6, -0.25, 0.25], [1.8, -0.5, -0.3]], 0.05);
+
+    function rebuildAll() { CHAMBERS.forEach(rebuildChamber); }
+    rebuildAll();
+
+    var real = false;
+    function setColours() { PARTS.forEach(function (p) { p.mat.color.setHex(real ? p.real : p.col); }); }
+
+    // Camera frames the visible parts, so part 1 is not tiny.
+    var camTarget = new THREE.Vector3(), camDist = 8, curTarget = new THREE.Vector3(-1.0, 0.4, 0), curDist = 6;
+    function frame() {
+      var box = new THREE.Box3();
+      PARTS.forEach(function (p) { if (p.step <= step) box.expandByObject(p.group); });
+      var c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+      heart.updateMatrixWorld();
+      camTarget.copy(c);
+      var aspect = camera.aspect || 1, fovR = camera.fov * Math.PI / 180;
+      var needH = Math.max(s.y, s.x / aspect) * 1.08;
+      camDist = Math.max(5.5, needH / 2 / Math.tan(fovR / 2) + 1.5);
+    }
+
+    var fadePart = null, fadeStart = 0;
+    function applyStep(animate) {
+      PARTS.forEach(function (p) { p.group.visible = p.step <= step; p.mat.emissive.setHex(0x000000); p.mat.transparent = false; p.mat.opacity = 1; });
+      fadePart = null;
+      if (animate && !reduced) {
+        fadePart = PARTS.filter(function (p) { return p.step === step; }); fadeStart = performance.now();
+        fadePart.forEach(function (p) { p.mat.transparent = true; p.mat.opacity = 0; });
+      }
+      selected = null; showCaption(); frame();
+    }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(480, Math.max(300, w * 0.95)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = w / h < 1.1 ? 40 : 36; camera.updateProjectionMatrix(); frame();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var hits = ray.intersectObjects(heart.children, true).filter(function (h) {
+        var o = h.object; while (o && o !== heart) { if (!o.visible) return false; o = o.parent; } return true;
+      });
+      PARTS.forEach(function (p) { p.mat.emissive.setHex(0x000000); });
+      if (!hits.length) { selected = null; showCaption(); return; }
+      selected = hits[0].object.userData.key;
+      PARTS.forEach(function (p) { if (p.key === selected || (selected === 'vc' && p.key === 'vc')) p.mat.emissive.setHex(0x5a3a00); });
+      showCaption();
+    }
+
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    beatBtn.addEventListener('click', function () { setBeat(!beatOn); });
+    var cutIn = document.getElementById('cut'), pending = false;
+    cutIn.addEventListener('input', function () {
+      document.getElementById('cutVal').textContent = cutIn.value;
+      cut = (+cutIn.value) * Math.PI / 180;
+      if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; rebuildAll(); }); }
+    });
+
+    function smooth(x) { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); }
+    function pulse(p, a, b) { return p < a || p > b ? 0 : Math.sin(Math.PI * (p - a) / (b - a)); }
+    var phase = 0.7, lastT = 0;
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0; lastT = t;
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.3;
+      if (beatOn) phase = (phase + dt / 1.1) % 1;   // slowed to about 55 beats a minute so you can follow it
+      var ka = pulse(phase, 0, 0.16), kv = pulse(phase, 0.16, 0.52);
+      [RA, LA].forEach(function (p) { p.group.scale.set(1 - 0.1 * ka, 1 - 0.07 * ka, 1 - 0.1 * ka); });
+      [RV, LV].forEach(function (p) { p.group.scale.set(1 - 0.09 * kv, 1 - 0.05 * kv, 1 - 0.09 * kv); });
+      var avOpen = 1 - smooth((phase - 0.14) / 0.04) + smooth((phase - 0.54) / 0.05);
+      var slOpen = smooth((phase - 0.2) / 0.05) - smooth((phase - 0.47) / 0.04);
+      LEAF.forEach(function (l) { l.obj.rotation.z = l.dir === 'av' ? 1.15 * Math.min(1, avOpen) : -1.15 * Math.max(0, slOpen); });
+      var tgtD = camDist; curDist += (tgtD - curDist) * 0.08; curTarget.lerp(camTarget, 0.08);
+      camera.position.set(curTarget.x + curDist * 0.12, curTarget.y + curDist * 0.1, curTarget.z + curDist);
+      camera.lookAt(curTarget);
+      if (fadePart) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadePart.forEach(function (p) { p.mat.opacity = k; p.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0); });
+        if (t - fadeStart > 1400) { fadePart.forEach(function (p) { p.mat.opacity = 1; p.mat.transparent = false; p.mat.emissive.setHex(0x000000); }); fadePart = null; }
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    curTarget.copy(camTarget); curDist = camDist;
+    if (!reduced) setBeat(true);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D heart could not load on this device. Use the steps below: each one describes the next part.</div>';
+    document.getElementById('cut').disabled = true; document.getElementById('realBtn').disabled = true; beatBtn.disabled = true;
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 3: heart rate x stroke volume ----------
+  var hr = document.getElementById('hr'), sv = document.getElementById('sv'), icon = document.getElementById('beatIcon'), cursor = document.getElementById('cursor');
+  function updateHR() {
+    var h = +hr.value, s = +sv.value, lpm = h * s / 1000;
+    document.getElementById('hrVal').textContent = h;
+    document.getElementById('svVal').textContent = s;
+    document.getElementById('lpm').textContent = lpm.toFixed(1);
+    document.getElementById('lpd').textContent = fmtIN(lpm * 1440);
+    document.getElementById('bpd').textContent = fmtIN(h * 1440);
+    document.getElementById('beatLen').textContent = (60 / h).toFixed(2);
+    document.getElementById('hrSum').textContent = h + ' beats x ' + s + ' ml = ' + fmtIN(h * s) + ' ml = ' + lpm.toFixed(1) + ' L per minute. x 1,440 minutes = ' + fmtIN(lpm * 1440) + ' L per day (about ' + (lpm * 1440 / 5000).toFixed(1) + ' water tankers of 5,000 L).';
+    icon.style.animationDuration = (60 / h).toFixed(2) + 's';
+    var st = document.getElementById('hrStatus');
+    if (h < 60) { st.className = 'status ok'; st.textContent = 'Slow. Normal for many fit people at rest, because their stroke volume is bigger. If you feel dizzy or faint, see a doctor.'; }
+    else if (h <= 100) { st.className = 'status ok'; st.textContent = 'Normal resting range for adults: 60 to 100 beats per minute.'; }
+    else if (h <= 150) { st.className = 'status bad'; st.textContent = 'Fast. Normal while exercising, scared or with a fever. If it stays above 100 at rest, see a doctor.'; }
+    else { st.className = 'status bad'; st.textContent = 'Very fast. Only during hard exercise. Notice: at high rates there is little time to refill, so real stroke volume stops rising.'; }
+  }
+  hr.addEventListener('input', updateHR); sv.addEventListener('input', updateHR); updateHR();
+  (function moveCursor(t) {
+    requestAnimationFrame(moveCursor);
+    if (reduced) return;
+    var period = 60000 / +hr.value, p = (t % period) / period;
+    // squeeze lasts about 0.3 s; atria about 0.1 s; rest gets the remainder
+    var sec = p * period / 1000, x;
+    if (sec < 0.1) x = 10 + sec / 0.1 * 45;
+    else if (sec < 0.4) x = 55 + (sec - 0.1) / 0.3 * 122;
+    else x = 177 + (sec - 0.4) / Math.max(0.05, period / 1000 - 0.4) * 173;
+    cursor.setAttribute('x1', Math.min(350, x)); cursor.setAttribute('x2', Math.min(350, x));
+  })(0);
+  // Listen: WebAudio lub-dub
+  var actx = null, listenTimer = null, listenBtn = document.getElementById('listenBtn');
+  function thud(time, freq, gain) {
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq, time); o.frequency.exponentialRampToValueAtTime(freq * 0.6, time + 0.12);
+    g.gain.setValueAtTime(0.0001, time); g.gain.exponentialRampToValueAtTime(gain, time + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, time + 0.14);
+    o.connect(g); g.connect(actx.destination); o.start(time); o.stop(time + 0.16);
+  }
+  function scheduleBeat() {
+    var now = actx.currentTime + 0.02;
+    thud(now, 70, 0.9); thud(now + 0.3, 95, 0.6);
+    listenTimer = setTimeout(scheduleBeat, 60000 / +hr.value);
+  }
+  listenBtn.addEventListener('click', function () {
+    var on = listenBtn.getAttribute('aria-pressed') !== 'true';
+    listenBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    listenBtn.textContent = on ? 'Stop sound' : 'Listen to lub-dub';
+    if (!on) { clearTimeout(listenTimer); return; }
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); scheduleBeat(); }
+    catch (e) { listenBtn.textContent = 'Sound not available'; listenBtn.disabled = true; }
+  });
+
+  // ---------- Chapter 4: blood pressure ----------
+  var sys = document.getElementById('sys'), dia = document.getElementById('dia');
+  var PXM = 100, BASE = 268; // 100 px per metre of water
+  var grid = document.getElementById('bpGrid'), gh = '';
+  for (var m = 0; m <= 2.4; m += 0.5) {
+    var gy = BASE - m * PXM;
+    gh += '<line x1="40" y1="' + gy + '" x2="330" y2="' + gy + '" stroke="var(--line)" stroke-width="1"/><text x="34" y="' + (gy + 3) + '" text-anchor="end" class="plotlab">' + m.toFixed(1) + ' m</text>';
+  }
+  grid.innerHTML = gh;
+  function updateBP(src) {
+    var s = +sys.value, d = +dia.value;
+    if (d > s - 20) { if (src === 'dia') { s = d + 20; sys.value = s; } else { d = s - 20; dia.value = d; } }
+    document.getElementById('sysVal').textContent = s; document.getElementById('diaVal').textContent = d;
+    var hs = s * 13.6 / 1000, hd = d * 13.6 / 1000;
+    var cs = document.getElementById('colSys'), cd = document.getElementById('colDia');
+    cs.setAttribute('height', (hs * PXM).toFixed(1)); cs.setAttribute('y', (BASE - hs * PXM).toFixed(1));
+    cd.setAttribute('height', (hd * PXM).toFixed(1)); cd.setAttribute('y', (BASE - hd * PXM).toFixed(1));
+    document.getElementById('hSys').textContent = hs.toFixed(2);
+    document.getElementById('psiSys').textContent = (s * 0.01934).toFixed(1);
+    var st = document.getElementById('bpStatus');
+    if (s < 90 || d < 60) { st.className = 'status bad'; st.textContent = s + '/' + d + ': on the low side. Fine for some people, but it can cause dizziness when you stand up quickly.'; }
+    else if (s <= 120 && d <= 80) { st.className = 'status ok'; st.textContent = s + '/' + d + ': healthy. About 120/80 or lower is the target for adults.'; }
+    else if (s < 140 && d < 90) { st.className = 'status bad'; st.textContent = s + '/' + d + ': higher than ideal. Not yet "high BP", but a warning to move more, eat less salt and check again.'; }
+    else { st.className = 'status bad'; st.textContent = s + '/' + d + ': high blood pressure range (140/90 or more). If repeated readings show this, see a doctor.'; }
+  }
+  sys.addEventListener('input', function () { updateBP('sys'); }); dia.addEventListener('input', function () { updateBP('dia'); }); updateBP('sys');
+
+  // ---------- Chapter 5: spin the tube ----------
+  var LAY = {
+    plasma: ['Plasma: about 55%', 'A yellow liquid, about 90% water. It carries sugar, salts, proteins, hormones and waste. Red cells float in it like boats on a river.', 'Without it: the cells would have nothing to flow in, and food from your gut could not reach your body.'],
+    buffy: ['White layer: under 1%', 'A thin white band of white blood cells (your army from Day 18) and platelets. Platelets are tiny cell pieces that rush to a cut and stick together to make a plug.', 'Without platelets: a small cut would keep bleeding. In dengue, platelets fall, which is why doctors watch the count.'],
+    red: ['Red cells: about 45%', 'Small discs, dented in the middle like a pressed vada. They are full of haemoglobin, which grabs oxygen in the lungs and lets it go in the body.', 'Without them: plasma alone could carry only a tiny amount of oxygen. You would be out of breath just sitting.']
+  };
+  var spun = false, layerBtns = document.querySelectorAll('#layerBtns button'), layerCap = document.getElementById('layerCap');
+  function setLayer(y, h, id) { var r = document.getElementById(id); r.setAttribute('y', y); r.setAttribute('height', h); }
+  function showLayer(k) {
+    layerBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-l') === k ? 'true' : 'false'); });
+    layerCap.innerHTML = '<span class="t">' + LAY[k][0] + '</span><span>' + LAY[k][1] + '</span><span class="w">' + LAY[k][2] + '</span>';
+  }
+  document.getElementById('spinBtn').addEventListener('click', function () {
+    spun = !spun;
+    this.textContent = spun ? 'Shake it up again' : 'Spin the tube';
+    var top = 40, total = 200;
+    if (spun) {
+      setLayer(top, total, 'lyPlasma'); document.getElementById('lyPlasma').setAttribute('fill', '#E8C65A');
+      setLayer(top + total * 0.55 - 3, 6, 'lyBuffy');
+      setLayer(top + total * 0.55 + 3, total * 0.45, 'lyRed'); document.getElementById('lyRed').setAttribute('fill', '#8E1F22');
+      layerBtns.forEach(function (b) { b.disabled = false; });
+      showLayer('plasma');
+    } else {
+      document.getElementById('lyPlasma').setAttribute('fill', '#9C2A2A');
+      setLayer(top, 0, 'lyBuffy'); setLayer(top, total, 'lyRed'); document.getElementById('lyRed').setAttribute('fill', '#9C2A2A');
+      layerBtns.forEach(function (b) { b.disabled = true; b.setAttribute('aria-pressed', 'false'); });
+      layerCap.innerHTML = '<span>Mixed again. Press "Spin the tube".</span>';
+    }
+  });
+  layerBtns.forEach(function (b) { b.addEventListener('click', function () { showLayer(b.getAttribute('data-l')); }); });
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl19-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl19-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl19-explain') || '';
+  box.addEventListener('input', function () { store.set('dl19-explain', box.value); });
+})();
+</script>
+</body>
+</html>
