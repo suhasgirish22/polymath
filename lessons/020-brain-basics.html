@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 20: Brain basics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+/* Rolling tyre and water */
+.spin { transform-box: fill-box; transform-origin: center; animation: spin 2.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dash { animation: road 0.9s linear infinite; }
+@keyframes road { to { stroke-dashoffset: -40; } }
+.drop { animation: spray 1.1s linear infinite; }
+@keyframes spray { 0% { transform: translate(0,0); opacity: 1; } 100% { transform: translate(110px,-34px); opacity: 0; } }
+.aqua .wedge { opacity: 0; transition: opacity .4s; }
+.aqua .lift { transition: transform .5s; }
+.aqua.worn .wedge { opacity: 1; }
+.aqua.worn .lift { transform: translateY(-8px); }
+.aqua.worn .drop { display: none; }
+.aqua .grooves { transition: opacity .4s; }
+.aqua.worn .grooves { opacity: 0; }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+#tyreDot { transition: cx .5s, cy .5s; }
+
+.code { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.code button { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; padding: 6px 10px; background: var(--rubber); color: #E9ECEF; border-color: var(--rubber); }
+.code button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+input[type="text"] { font-family: var(--font-mono); font-size: 1.2rem; width: 7ch; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) {
+  .spin, .dash, .drop { animation: none; }
+  .aqua .lift, .aqua .wedge, #tyreDot { transition: none; }
+}
+.dg text { font-family: var(--font-display); font-size: 11px; font-weight: 600; fill: var(--ink); }
+.dg .lab { font-family: var(--font-body); font-size: 10px; font-weight: 400; fill: var(--muted); }
+.dg .path { fill: none; stroke: var(--line); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; transition: stroke .4s; }
+.dg .path.on { stroke: var(--accent); }
+.dg .path.hot { stroke: var(--warn); }
+.myelin { transition: opacity .4s; }
+.react { width: 100%; min-height: 150px; border-radius: 12px; font-family: var(--font-display); font-size: 1.4rem; font-weight: 800; border: 0; color: #fff; background: var(--water); touch-action: manipulation; }
+.react.wait { background: var(--warn); }
+.react.go { background: var(--good); }
+.plotlab { font-family: var(--font-body); font-size: 10px; fill: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.85rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 20 of 365</span>
+    <span class="chip">Week 3: Human body</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Who pulls your hand off a hot tawa?</h1>
+  <p class="lead">Today you will race nerve signals, test your own reaction time, build a brain in 3D, and see why your memory fades and how to stop it.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You are making dosa. Your finger touches the hot tawa. Your hand jumps back. Only <b>after</b> that do you feel "Aaah, hot!"</p>
+  <p class="say"><b>So who moved your hand, before you even felt the heat?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Your brain, very fast</button>
+    <button type="button" data-a="1">Your spinal cord, without asking the brain</button>
+    <button type="button" data-a="0">The muscles in your hand, on their own</button>
+    <button type="button" data-a="0">The skin, which shrinks from the heat</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>A nerve cell is a wire with a gap</h2>
+  <p>Your brain and nerves are made of cells called <b>neurons</b>. You have about <b>86 billion</b> of them in your brain. That is ten times more than all the people on Earth.</p>
+  <p>A neuron is shaped like a tree with a very long trunk. The branches (<b>dendrites</b>) collect messages. The long trunk (<b>axon</b>) carries a tiny electric spark to the end. One axon can be as long as your leg.</p>
+  <p>Press <b>Fire</b>. Then switch the fatty coat off and fire again.</p>
+  <div class="fig">
+    <svg class="dg" id="neuron" viewBox="0 0 360 150" role="img" aria-labelledby="nTitle">
+      <title id="nTitle">A neuron: branches on the left, cell body, a long axon with a fatty coat in segments, and endings on the right. A spark travels along it.</title>
+      <g stroke="var(--muted)" stroke-width="3" stroke-linecap="round" fill="none">
+        <path d="M44,70 L18,40 M30,55 L14,58 M44,80 L16,108 M28,96 L12,92 M46,64 L40,26 M50,86 L46,124"/>
+        <path d="M320,75 L346,52 M320,75 L350,75 M320,75 L346,98"/>
+      </g>
+      <circle cx="50" cy="75" r="16" fill="var(--steel)"/>
+      <line x1="66" y1="75" x2="322" y2="75" stroke="var(--muted)" stroke-width="4"/>
+      <g class="myelin" id="myelin" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5">
+        <rect x="76" y="66" width="40" height="18" rx="9"/>
+        <rect x="124" y="66" width="40" height="18" rx="9"/>
+        <rect x="172" y="66" width="40" height="18" rx="9"/>
+        <rect x="220" y="66" width="40" height="18" rx="9"/>
+        <rect x="268" y="66" width="40" height="18" rx="9"/>
+      </g>
+      <circle cx="346" cy="52" r="4" fill="var(--accent)"/><circle cx="350" cy="75" r="4" fill="var(--accent)"/><circle cx="346" cy="98" r="4" fill="var(--accent)"/>
+      <circle id="spark" cx="66" cy="75" r="7" fill="var(--warn)" opacity="0"/>
+      <text x="50" y="142" text-anchor="middle" class="lab">cell body</text>
+      <text x="192" y="58" text-anchor="middle" class="lab">axon with fatty coat (myelin)</text>
+      <text x="330" y="132" text-anchor="middle" class="lab">endings: the gap</text>
+      <text x="20" y="18" class="lab">dendrites</text>
+    </svg>
+  </div>
+  <div class="row">
+    <button type="button" id="fireBtn" class="primary">Fire</button>
+    <button type="button" id="myBtn" aria-pressed="true">Fatty coat: on</button>
+  </div>
+  <p id="nOut" class="note">With the coat on, the spark jumps from gap to gap. That is much faster.</p>
+  <p>The coat is called <b>myelin</b>. It works like the plastic on an electric wire. Without it: the spark leaks and crawls slowly. In a disease called multiple sclerosis, this coat gets damaged, and signals become slow and patchy.</p>
+  <p>At the end of the axon there is a tiny <b>gap</b> before the next cell. It is called a <b>synapse</b>. The spark cannot jump it. So the cell squirts out chemicals. They float across and tell the next cell "fire" or "stay quiet". Without the gap: every signal would spread everywhere, like every phone in a building ringing at once. The gap lets the brain choose.</p>
+  <h3>Race: stub your toe</h3>
+  <p>Different nerves have different speeds. Thick nerves with a thick coat are fast. Thin nerves with no coat are slow. Set the distance from toe to brain and press <b>Race</b>.</p>
+  <div class="fig">
+    <svg class="dg" id="race" viewBox="0 0 360 150" role="img" aria-labelledby="rTitle">
+      <title id="rTitle">Three lanes from toe to brain. A touch signal, a sharp pain signal and a burning pain signal race. The burning pain is much slower.</title>
+      <text x="10" y="16" class="lab">TOE</text><text x="350" y="16" text-anchor="end" class="lab">BRAIN</text>
+      <line x1="20" y1="40" x2="340" y2="40" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/>
+      <line x1="20" y1="80" x2="340" y2="80" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/>
+      <line x1="20" y1="120" x2="340" y2="120" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/>
+      <text x="20" y="60" class="lab">touch: "something hit my toe" (thick coat)</text>
+      <text x="20" y="100" class="lab">sharp pain: "ouch!" (thin coat)</text>
+      <text x="20" y="140" class="lab">burning ache (no coat)</text>
+      <circle id="r0" cx="20" cy="40" r="8" fill="var(--water)"/>
+      <circle id="r1" cx="20" cy="80" r="8" fill="var(--accent)"/>
+      <circle id="r2" cx="20" cy="120" r="8" fill="var(--warn)"/>
+    </svg>
+  </div>
+  <label for="dist" class="ctrl">
+    <span><b>Toe to brain:</b> <span id="distVal" class="mono">1.6</span> m</span>
+    <input id="dist" type="range" min="0.5" max="2" step="0.1" value="1.6">
+  </label>
+  <div class="row"><button type="button" id="raceBtn" class="primary">Race</button></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Touch (60 m/s)</div><div class="big"><span id="t0">27</span> ms</div></div>
+    <div class="tile"><div class="small">Sharp pain (20 m/s)</div><div class="big"><span id="t1">80</span> ms</div></div>
+    <div class="tile"><div class="small">Burning (1 m/s)</div><div class="big"><span id="t2">1,600</span> ms</div></div>
+  </div>
+  <p class="small mono" id="raceSum"></p>
+  <p>This is why, when you hit your toe on the cot, you first know "I hit it", then a sharp "ouch", and then, more than a second later, the deep ache rolls in. Three messages, three speeds.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>The shortcut that saves your hand</h2>
+  <p>Back to the tawa. If the signal had to go all the way up to your brain, get thought about, and come back down, your finger would burn longer.</p>
+  <p>So your body has a shortcut. It is called a <b>reflex</b>. Press <b>Next</b> to follow it.</p>
+  <div class="fig">
+    <svg class="dg" id="arc" viewBox="0 0 360 240" role="img" aria-labelledby="aTitle">
+      <title id="aTitle">Reflex path: heat sensor in the finger, nerve to the spinal cord, straight back out to the arm muscle. A second path goes up the spinal cord to the brain.</title>
+      <ellipse cx="270" cy="38" rx="62" ry="28" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="270" y="42" text-anchor="middle">BRAIN</text>
+      <rect x="258" y="66" width="24" height="150" rx="12" fill="var(--steel)" opacity="0.55"/>
+      <text x="300" y="160" class="lab">spinal cord</text>
+      <path class="path" id="pIn" d="M40,200 L120,200 L180,150 L258,150"/>
+      <path class="path" id="pOut" d="M258,165 L190,165 L130,120 L95,120"/>
+      <path class="path" id="pUp" d="M270,150 L270,66"/>
+      <rect x="18" y="186" width="44" height="28" rx="12" fill="var(--steel)"/>
+      <text x="40" y="204" text-anchor="middle" style="fill:#1C1F23">finger</text>
+      <rect x="0" y="216" width="80" height="8" rx="3" fill="var(--rubber)"/>
+      <text x="40" y="232" text-anchor="middle" class="lab">hot tawa</text>
+      <ellipse cx="88" cy="120" rx="30" ry="14" fill="var(--warn)" opacity="0.5"/>
+      <text x="88" y="104" text-anchor="middle" class="lab">arm muscle</text>
+      <circle id="aDot" cx="40" cy="200" r="7" fill="var(--warn)" opacity="0"/>
+    </svg>
+  </div>
+  <div class="cap" id="aCap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="aPrev">Back</button>
+    <button type="button" id="aNext" class="primary">Next</button>
+  </div>
+  <p>The spinal cord is not just a cable. It is a small brain of its own for simple emergencies. Your knee jerk at the doctor is the same kind of shortcut.</p>
+  <h3>Now test the long way: your brain</h3>
+  <p>A thinking reaction must go up to the brain, get checked, and come back. Tap the box below. Wait for <b>green</b>, then tap as fast as you can. Do it 5 times.</p>
+  <button type="button" class="react" id="react">Tap here to start</button>
+  <div class="readouts">
+    <div class="tile"><div class="small">Last try</div><div class="big"><span id="rLast">-</span> ms</div></div>
+    <div class="tile"><div class="small">Your average</div><div class="big"><span id="rAvg">-</span> ms</div></div>
+    <div class="tile"><div class="small">Tries</div><div class="big" id="rN">0</div></div>
+  </div>
+  <p>Most people get about <b>200 to 300 ms</b>. A reflex takes only about <b>30 to 50 ms</b>. The brain is slower because it must see, decide, and then act.</p>
+  <p>Why this matters on the road (Day 2, Brakes): during your reaction, the car keeps going at full speed.</p>
+  <label for="spd" class="ctrl">
+    <span><b>Your speed:</b> <span id="spdVal" class="mono">60</span> km/h</span>
+    <input id="spd" type="range" min="20" max="120" step="5" value="60">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Reaction used</div><div class="big"><span id="rUse">250</span> ms</div></div>
+    <div class="tile"><div class="small">Distance before braking starts</div><div class="big"><span id="rDist">4.2</span> m</div></div>
+  </div>
+  <p class="small mono" id="rSum"></p>
+  <p class="note">On a real road you also have to notice the danger and move your foot. That makes it about <b>1 to 1.5 seconds</b>. At 60 km/h that is 17 to 25 m, before the brakes even start. Looking at your phone adds more.</p>
+</section>
+
+<!-- CHAPTER 3: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Build a brain, part by part</h2>
+  <p>Your brain weighs about <b>1.3 to 1.4 kg</b>, like a small papaya. It is soft, like firm curd, so it floats in liquid inside your skull.</p>
+  <p>We build it from the bottom up. That is also roughly the order in which animals got these parts over millions of years. The old parts at the bottom keep you alive. The new parts on top let you think.</p>
+  <p>Press <b>Next</b> to add each part. <b>Drag sideways</b> to turn it. The front of the head is on the right. Use the <b>open</b> slider to lift one half like a lid and see inside.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Lift the near half open: <span id="cutVal" class="mono">0</span>%</span>
+    <input id="cut" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small">The colours are only for learning. A real brain is pinkish grey all over. Press "Real colours" at the end to see.</p>
+  <h3>What lights up?</h3>
+  <p>Many parts work together for every job. Pick an action and watch which parts glow. Press <b>Pause</b> to stop the glow.</p>
+  <div class="row" id="acts">
+    <button type="button" data-act="see">See a mango</button>
+    <button type="button" data-act="hear">Hear your name</button>
+    <button type="button" data-act="bike">Ride a bike</button>
+    <button type="button" data-act="mem">Remember today</button>
+    <button type="button" data-act="sleep">Breathe in sleep</button>
+    <button type="button" id="actStop">Pause</button>
+  </div>
+  <p id="actOut" class="note">Pick an action above.</p>
+  <p>Why so many wrinkles? The thinking layer on the outside (the <b>cortex</b>) is a sheet only about 2 to 4 mm thick. Spread flat, it would be about the size of a pillowcase. Wrinkles let a big sheet fit inside a small skull, like a crumpled dupatta in a fist.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>The hungriest 2% of you</h2>
+  <p>Your brain is only about <b>2%</b> of your body weight. But at rest it uses about <b>20%</b> of your energy. Yesterday you saw it takes about 15% of the blood your heart pumps. That is about 750 ml every minute.</p>
+  <p>Why so hungry? Every spark needs the cell to pump salts back to where they were. 86 billion cells, firing all day, even in sleep. That pumping costs most of the energy.</p>
+  <label for="kcal" class="ctrl">
+    <span><b>Food you eat in a day:</b> <span id="kcalVal" class="mono">2000</span> kcal</span>
+    <input id="kcal" type="range" min="1400" max="3200" step="100" value="2000">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Brain uses</div><div class="big"><span id="bk">400</span> kcal</div></div>
+    <div class="tile"><div class="small">As power</div><div class="big"><span id="bw">19</span> W</div></div>
+    <div class="tile"><div class="small">In idlis (40 kcal each)</div><div class="big" id="bi">10</div></div>
+  </div>
+  <p class="small mono" id="bSum"></p>
+  <p>So your brain runs on about <b>20 watts</b>, like a dim LED bulb. A computer that copies even a small part of the brain needs thousands of times more power. The brain is amazingly efficient.</p>
+  <p>But it has a weakness. It keeps almost <b>no stored fuel</b>. It needs a steady stream of oxygen and sugar from the blood.</p>
+  <ul class="plain">
+    <li>Blood stops for about <b>10 seconds</b>: you faint.</li>
+    <li>About <b>4 to 6 minutes</b> with no oxygen: brain cells start to die.</li>
+  </ul>
+  <p>This is why CPR from Day 19 matters. Pushing on the chest keeps some blood flowing to the brain until help comes.</p>
+  <p>It is also why a <b>stroke</b> is an emergency. A blocked or burst artery in the brain starves one area. Every minute, about 2 million brain cells die. Doctors say "time is brain".</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why you forget, and how to stop it</h2>
+  <p>When you learn something, a group of neurons fires together. Each time they fire together again, the gaps between them get stronger. Scientists say: <b>"cells that fire together, wire together."</b> Like a path across a field. Walk it once, it fades. Walk it every week, it becomes a road.</p>
+  <p>Without practice, a new memory fades fast. Most of it is gone in a few days. But each time you <b>pull it back out</b> of your head, it fades more slowly. Try it. Pick review days:</p>
+  <div class="fig">
+    <svg id="curve" viewBox="0 0 360 190" role="img" aria-labelledby="fTitle">
+      <title id="fTitle">Memory left over 60 days. Without review it drops near zero within days. Each review jumps it back up and makes the next drop slower.</title>
+      <g id="fGrid"></g>
+      <path id="fLine" d="" fill="none" stroke="var(--accent)" stroke-width="3"/>
+      <path id="fBase" d="" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4"/>
+    </svg>
+  </div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>with your reviews</span><span><i style="background:var(--muted)"></i>no review</span></div>
+  <div class="row" id="revBtns">
+    <button type="button" data-d="1" aria-pressed="false">Review on day 1</button>
+    <button type="button" data-d="7" aria-pressed="false">Day 7</button>
+    <button type="button" data-d="30" aria-pressed="false">Day 30</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Memory left on day 60</div><div class="big"><span id="fLeft">0</span>%</div></div>
+    <div class="tile"><div class="small">Minutes spent reviewing</div><div class="big" id="fMin">0</div></div>
+  </div>
+  <p class="small">This is a simple model, for learning. The shape is real (it was first measured by Hermann Ebbinghaus in 1885). The exact numbers depend on you and the topic.</p>
+  <p>This is why every lesson here asks you about lessons from 1 day and 7 days ago. Answering from memory, even badly, is the review. Reading again is much weaker.</p>
+  <p>And sleep (Day 16) is when the brain replays the day and moves new memories from the <b>hippocampus</b> into long-term storage in the cortex. Study at night, sleep well, review tomorrow.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"We use only 10% of our brain."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Brain scans show activity all over the brain across a day. Damage to almost any small area causes some problem. Your body would not spend 20% of its energy on an organ that is 90% asleep.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Some people are left-brained (logical) and some are right-brained (creative)."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Some jobs lean more on one side. Language is mostly on the left for most people. But large studies found no "left-brained" or "right-brained" people. Both halves work together all the time, through the corpus callosum.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Your brain itself cannot feel pain."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="t">True. Brain tissue has no pain sensors. Surgeons can even operate on an awake patient's brain. A headache comes from the covers around the brain, blood vessels, and muscles of the head and neck.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (ABOUT 11 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/vHrmiy4W9C0" title="Meet Your Master: Getting to Know Your Brain, by CrashCourse" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=vHrmiy4W9C0" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Meet Your Master: Getting to Know Your Brain</b><br><span style="color:#C3CAD1;font-size:.9rem">CrashCourse Psychology #4, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 3. It is fast, so try speed 0.75. Each time a new brain part comes up, pause and say its job before he does.</span>
+  </a>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/qPix_X-9t7E" title="The Nervous System, Part 1, by CrashCourse" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=qPix_X-9t7E" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The Nervous System, Part 1</b><br><span style="color:#C3CAD1;font-size:.9rem">CrashCourse Anatomy &amp; Physiology #8, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Optional, for the wiring. Pause when the neuron is drawn and name the dendrites, axon and myelin yourself.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four things for your own brain</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Do the reaction test in Chapter 2 on a fresh morning, and again late at night or after a bad sleep. Write both averages. Notice the gap.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Learn the stroke signs, <b>BE FAST</b>: Balance lost, Eyes blurred, Face drooping, Arm weak, Speech slurred, Time to call 108 or 112. Teach them to one family member.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Before opening tomorrow's lesson, say out loud 3 things from today without looking. That one review beats reading it twice.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Wear a proper helmet on every two-wheeler ride, even short ones, strap closed. Brain cells that die mostly do not come back.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only. This lesson is for learning, not medical advice.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why do you feel the deep ache of a stubbed toe a second later than the "ouch"?</summary><p>Burning pain travels on thin nerves with no fatty coat (myelin), at about 1 m/s. Sharp pain uses coated nerves at about 20 m/s, so it arrives first.</p></details>
+  <details><summary>2. Which part pulled your hand off the tawa, and why is it faster?</summary><p>The spinal cord. In a reflex the signal goes in to the spinal cord and straight back out to the muscle. It does not wait for the brain to see, think and decide.</p></details>
+  <details><summary>3. Which brain part helps you balance on a bike, and which one stores new memories at first?</summary><p>Balance and smooth movement: the cerebellum, at the back bottom. New memories: the hippocampus, deep inside, before sleep moves them to the cortex.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 19, Heart and blood):</b></p>
+  <details><summary>4. What makes the "lub-dub" sound?</summary><p>Valves slamming shut. Lub: the two doors between atria and ventricles close as the squeeze starts. Dub: the two exit doors close as it ends.</p></details>
+  <details><summary>5. What do the two numbers in 120/80 mean?</summary><p>Top: the highest pressure in the arteries, during the squeeze. Bottom: the lowest, between beats. Both in mmHg.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 13, Insurance):</b></p>
+  <details><summary>6. A phone costs &#8377;20,000. There is a 1 in 10 chance it is stolen this year. What is the fair premium?</summary><p>1/10 &times; &#8377;20,000 = &#8377;2,000. A real insurer charges more, for its costs and profit.</p></details>
+  <details><summary>7. Why does insurance need lakhs of buyers, not 10?</summary><p>With many buyers, bad luck averages out and total claims become predictable. With 10, one big claim can empty the pot.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what a neuron is, why myelin matters, what a reflex is, why the brain is so hungry, and how to remember things longer.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. A neuron is..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 16, Sleep:</b> sleep is when the brain files the day's memories and washes away waste. A tired brain reacts slower, which you can now measure.</li>
+    <li><b>Day 2, Brakes:</b> stopping distance = reaction distance + braking distance. The first part is your brain, not your car.</li>
+    <li><b>Day 19, Heart:</b> the brain gets about 15% of every heartbeat and has no stored fuel. That is why a stopped heart hurts the brain first.</li>
+    <li><b>Tomorrow, nutrition myths:</b> does sugar really "power your brain"? Do you need to eat every 2 hours to think well? Tomorrow you test food beliefs, and take the Week 3 exam.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Main parts and their jobs</caption>
+        <thead><tr><th>Part</th><th>Where</th><th>Main job</th></tr></thead>
+        <tbody>
+          <tr><td>Frontal lobe</td><td>Front, behind forehead</td><td>Planning, self-control, starting movement, speaking</td></tr>
+          <tr><td>Parietal lobe</td><td>Top, middle</td><td>Touch, body map, where things are in space</td></tr>
+          <tr><td>Temporal lobe</td><td>Sides, near ears</td><td>Hearing, understanding words, faces</td></tr>
+          <tr><td>Occipital lobe</td><td>Back</td><td>Vision</td></tr>
+          <tr><td>Cerebellum</td><td>Back, bottom</td><td>Balance, timing, smooth movement</td></tr>
+          <tr><td>Brainstem</td><td>Bottom, joins spinal cord</td><td>Breathing, heart rate, waking up</td></tr>
+          <tr><td>Thalamus</td><td>Centre</td><td>Relay station for senses (all except smell)</td></tr>
+          <tr><td>Hippocampus</td><td>Deep, inside temporal lobe</td><td>Making new memories, finding your way</td></tr>
+          <tr><td>Corpus callosum</td><td>Between the halves</td><td>Bridge of about 200 million fibres joining left and right</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Numbers:</b> weight 1.3 to 1.4 kg. About 86 billion neurons. About 20% of resting energy, about 20 W. About 15% of heart output.</li>
+      <li><b>Nerve speeds:</b> thick coated nerves up to about 120 m/s. Thin uncoated ones about 0.5 to 2 m/s.</li>
+      <li><b>Cross-wiring:</b> the left half of the brain controls the right side of the body, and the other way round.</li>
+      <li><b>Protection:</b> skull, three covers (meninges), and a clear liquid (CSF) that makes the brain float.</li>
+      <li><b>Grey and white matter:</b> grey is cell bodies (the cortex). White is coated axons (the wiring underneath). The myelin makes it look white.</li>
+      <li><b>Stroke signs, BE FAST:</b> Balance, Eyes, Face, Arm, Speech, Time. Call 108 or 112 at once.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="019-heart-and-blood.html">&larr; Day 19: Heart and blood</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 21, Nutrition myths (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmtIN(n) { return Math.round(n).toLocaleString('en-IN'); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'It is your <b>spinal cord</b>. It sends the "pull back" order on its own, as a shortcut. Your brain hears about it a moment later, and only then do you feel "hot!". Chapter 2 shows the path.';
+    });
+  });
+
+  // ---------- Chapter 1: neuron ----------
+  var myOn = true, spark = document.getElementById('spark'), myEl = document.getElementById('myelin'), nAnim = null;
+  var myBtn = document.getElementById('myBtn'), nOut = document.getElementById('nOut');
+  myBtn.addEventListener('click', function () {
+    myOn = !myOn; myBtn.setAttribute('aria-pressed', myOn ? 'true' : 'false');
+    myBtn.textContent = myOn ? 'Fatty coat: on' : 'Fatty coat: off';
+    myEl.style.opacity = myOn ? 1 : 0.08;
+    nOut.textContent = myOn ? 'With the coat on, the spark jumps from gap to gap. That is much faster.' : 'Coat off. Now the spark has to crawl along every bit of the wire. Press Fire and compare.';
+  });
+  var NODES = [66, 120, 168, 216, 264, 312, 322];
+  document.getElementById('fireBtn').addEventListener('click', function () {
+    if (nAnim) cancelAnimationFrame(nAnim);
+    var dur = myOn ? 500 : 3000, t0 = performance.now();
+    spark.setAttribute('opacity', 1);
+    if (reduced) { spark.setAttribute('cx', 322); nOut.textContent = myOn ? 'Arrived fast: it jumped gap to gap.' : 'Arrived slowly: it crawled the whole way.'; return; }
+    (function tick(t) {
+      var k = Math.min(1, (t - t0) / dur), x;
+      if (myOn) { var seg = k * (NODES.length - 1), i = Math.floor(seg), f = seg - i; i = Math.min(i, NODES.length - 2); x = f < 0.7 ? NODES[i] : NODES[i] + (NODES[i + 1] - NODES[i]) * (f - 0.7) / 0.3; }
+      else x = 66 + 256 * k;
+      spark.setAttribute('cx', x.toFixed(1));
+      if (k < 1) nAnim = requestAnimationFrame(tick);
+      else nOut.textContent = myOn ? 'Arrived in a flash. Real coated nerves carry signals at up to about 120 m/s, faster than a cricket ball.' : 'Arrived slowly. Uncoated nerves carry signals at only about 0.5 to 2 m/s, walking speed.';
+    })(t0);
+  });
+
+  // Race
+  var SPD = [60, 20, 1], dist = document.getElementById('dist'), raceAnim = null;
+  function updRace() {
+    var d = +dist.value;
+    document.getElementById('distVal').textContent = d.toFixed(1);
+    for (var i = 0; i < 3; i++) document.getElementById('t' + i).textContent = fmtIN(d / SPD[i] * 1000);
+    document.getElementById('raceSum').textContent = 'time = distance / speed. ' + d.toFixed(1) + ' m / 1 m/s = ' + fmtIN(d * 1000) + ' ms. ' + d.toFixed(1) + ' m / 60 m/s = ' + fmtIN(d / 60 * 1000) + ' ms.';
+  }
+  dist.addEventListener('input', updRace); updRace();
+  document.getElementById('raceBtn').addEventListener('click', function () {
+    if (raceAnim) cancelAnimationFrame(raceAnim);
+    var d = +dist.value, t0 = performance.now();
+    (function tick(t) {
+      var s = (t - t0) / 1000, done = true;
+      for (var i = 0; i < 3; i++) {
+        var k = reduced ? 1 : Math.min(1, s * SPD[i] / d);
+        if (k < 1) done = false;
+        document.getElementById('r' + i).setAttribute('cx', (20 + 320 * k).toFixed(1));
+      }
+      if (!done) raceAnim = requestAnimationFrame(tick);
+    })(t0);
+  });
+
+  // ---------- Chapter 2: reflex arc ----------
+  var ARC = [
+    { on: [], dot: null, t: 'Touch', d: 'Your finger touches the hot tawa. Heat sensors in your skin fire.', w: '' },
+    { on: ['pIn'], dot: [258, 150], t: 'Signal in to the spinal cord', d: 'A coated nerve carries the alarm up your arm to the spinal cord in your neck. About 0.8 m, at about 60 m/s: about 13 ms.', w: '' },
+    { on: ['pIn', 'pOut'], dot: [95, 120], t: 'Straight back out: pull!', d: 'Inside the spinal cord, the alarm passes to a nerve that goes straight back to your arm muscle. The muscle pulls. Your hand jumps away. Total: about 30 to 50 ms.', w: 'Without this shortcut: your finger would stay on the tawa while your brain was still working out what happened.' },
+    { on: ['pIn', 'pOut', 'pUp'], dot: [270, 66], t: 'Meanwhile, up to the brain', d: 'The same alarm also travels up the spinal cord to the brain. It arrives a little later. Now you feel "hot!", and your hand is already safe.', w: '' },
+    { on: ['pIn', 'pOut', 'pUp'], dot: [270, 38], t: 'The brain takes over', d: 'Now the thinking part works. You shake your hand, put it under water, and remember to use a cloth next time. That learning is your brain, not the reflex.', w: '' }
+  ];
+  var aStep = 0, aDot = document.getElementById('aDot'), aCap = document.getElementById('aCap');
+  function aShow() {
+    var s = ARC[aStep];
+    ['pIn', 'pOut', 'pUp'].forEach(function (id) {
+      var el = document.getElementById(id), on = s.on.indexOf(id) >= 0;
+      el.setAttribute('class', 'path' + (on ? (id === 'pOut' ? ' hot' : ' on') : ''));
+    });
+    if (s.dot) { aDot.setAttribute('opacity', 1); aDot.setAttribute('cx', s.dot[0]); aDot.setAttribute('cy', s.dot[1]); }
+    else { aDot.setAttribute('opacity', 1); aDot.setAttribute('cx', 40); aDot.setAttribute('cy', 200); }
+    var html = '<span class="small">Step ' + (aStep + 1) + ' of ' + ARC.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    aCap.innerHTML = html;
+    document.getElementById('aPrev').disabled = aStep <= 0;
+    document.getElementById('aNext').disabled = aStep >= ARC.length - 1;
+  }
+  document.getElementById('aNext').addEventListener('click', function () { if (aStep < ARC.length - 1) { aStep++; aShow(); } });
+  document.getElementById('aPrev').addEventListener('click', function () { if (aStep > 0) { aStep--; aShow(); } });
+  aShow();
+
+  // Reaction test
+  var rBtn = document.getElementById('react'), rState = 'idle', rTimer = null, rStart = 0, rTimes = [];
+  function rAvg() { if (!rTimes.length) return 250; var s = 0; rTimes.forEach(function (x) { s += x; }); return s / rTimes.length; }
+  function updDist() {
+    var v = +document.getElementById('spd').value, t = rAvg() / 1000, d = v / 3.6 * t;
+    document.getElementById('spdVal').textContent = v;
+    document.getElementById('rUse').textContent = Math.round(t * 1000);
+    document.getElementById('rDist').textContent = d.toFixed(1);
+    document.getElementById('rSum').textContent = v + ' km/h / 3.6 = ' + (v / 3.6).toFixed(1) + ' m every second. x ' + t.toFixed(3) + ' s = ' + d.toFixed(1) + ' m.' + (rTimes.length ? ' (using your average)' : ' (using a typical 250 ms)');
+  }
+  document.getElementById('spd').addEventListener('input', updDist); updDist();
+  function rPress() {
+    if (rState === 'idle' || rState === 'done' || rState === 'early') {
+      rState = 'wait'; rBtn.className = 'react wait'; rBtn.textContent = 'Wait for green...';
+      rTimer = setTimeout(function () { rState = 'go'; rBtn.className = 'react go'; rBtn.textContent = 'TAP NOW!'; rStart = performance.now(); }, 1500 + Math.random() * 2500);
+    } else if (rState === 'wait') {
+      clearTimeout(rTimer); rState = 'early'; rBtn.className = 'react'; rBtn.textContent = 'Too early! Tap to try again';
+    } else if (rState === 'go') {
+      var ms = Math.round(performance.now() - rStart);
+      rTimes.push(ms); if (rTimes.length > 5) rTimes.shift();
+      rState = 'done'; rBtn.className = 'react'; rBtn.textContent = ms + ' ms. Tap to go again';
+      document.getElementById('rLast').textContent = ms;
+      document.getElementById('rAvg').textContent = Math.round(rAvg());
+      document.getElementById('rN').textContent = rTimes.length;
+      updDist();
+    }
+  }
+  rBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); rPress(); });
+  rBtn.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); rPress(); } });
+
+  // ---------- Chapter 3: 3D brain ----------
+  var STEPS = [
+    { t: 'Brainstem and spinal cord', d: 'The oldest part. It runs breathing, heart rate, swallowing and waking up, all without you thinking. The spinal cord hangs below it, down your back.', w: 'Without it: you would stop breathing. Damage here is the most dangerous of all.' },
+    { t: 'Cerebellum: the "little brain"', d: 'At the back and bottom, with fine ridges. It handles balance, timing and smooth movement, like riding a bike or catching a ball. Alcohol slows it, which is why drunk people wobble.', w: 'Without it: you could still move, but every movement would be shaky and clumsy.' },
+    { t: 'Thalamus: the relay station', d: 'Two egg shapes in the centre. Almost every sense (sight, sound, touch, taste) passes through here first, and gets sent to the right area on top.', w: 'Without it: signals from your eyes and ears would not reach the thinking parts.' },
+    { t: 'Hippocampus: the memory maker', d: 'Curved like a seahorse, one on each side. It writes down new memories, like a notebook, and helps you find your way around. During sleep, the memories get copied to the cortex.', w: 'Without it: you could remember your childhood, but nothing new for more than a few minutes.' },
+    { t: 'Corpus callosum: the bridge', d: 'A thick band of about 200 million fibres joining the left and right halves. The left half controls the right side of your body, and the right half controls the left. The bridge keeps them working as one.', w: 'Without it: each half would work almost alone. Your two hands could struggle to work together.' },
+    { t: 'Frontal lobe: the boss', d: 'Behind your forehead. Planning, self-control, decisions, starting movements, and speaking. It is the last part to finish growing, at about age 25.', w: 'Without it: you could still see and hear, but planning and controlling impulses would be very hard.' },
+    { t: 'Parietal lobe: the body map', d: 'On top, behind the frontal lobe. It feels touch, knows where each part of your body is, and judges distance, like reaching for a glass without looking.', w: 'Without it: you might not know where your own arm is with your eyes closed.' },
+    { t: 'Temporal lobe: hearing and words', d: 'On each side, near your ears. It handles sound, understanding speech, and recognising faces. The hippocampus sits inside it.', w: 'Without it: you might hear sounds but not understand the words.' },
+    { t: 'Occipital lobe: vision', d: 'At the very back. Surprising: you see with the back of your head. The eyes send signals all the way here. Now drag to turn, lift the lid, and try "What lights up?".', w: 'Without it: your eyes could work perfectly, and you would still be blind.' }
+  ];
+  var INFO = {
+    stem: ['Brainstem', 'Breathing, heart rate, swallowing, waking up.'],
+    cbl: ['Cerebellum', 'Balance, timing and smooth movement.'],
+    thal: ['Thalamus', 'Relay station for the senses.'],
+    hip: ['Hippocampus', 'Makes new memories, helps you find your way.'],
+    cc: ['Corpus callosum', 'Bridge joining the left and right halves.'],
+    front: ['Frontal lobe', 'Planning, self-control, movement, speech.'],
+    par: ['Parietal lobe', 'Touch, body map, space.'],
+    temp: ['Temporal lobe', 'Hearing, words, faces.'],
+    occ: ['Occipital lobe', 'Vision.']
+  };
+  var ACTS = {
+    see: [['occ', 'thal', 'temp'], 'Light hits your eyes. The signal goes through the thalamus to the occipital lobe at the back, which builds the picture. The temporal lobe then says "that is a mango".'],
+    hear: [['temp', 'thal', 'front'], 'Sound goes through the thalamus to the temporal lobe, which understands the word. The frontal lobe makes you turn your head and answer.'],
+    bike: [['front', 'par', 'cbl', 'stem'], 'The frontal lobe starts the movement. The parietal lobe tracks your body. The cerebellum keeps balance and timing. The brainstem sends it all down the spinal cord.'],
+    mem: [['hip', 'front', 'temp'], 'The hippocampus writes down the day. The frontal lobe decides what was important. Tonight, in sleep, it gets copied to the cortex.'],
+    sleep: [['stem'], 'Only the brainstem is needed to keep you breathing. It works all night, even in deep sleep, without you knowing.']
+  };
+  var NSTEP = STEPS.length;
+  var step = location.hash === '#full' ? NSTEP : 1;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < NSTEP; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  var selected = null, act = null;
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= NSTEP;
+  }
+  var actBtns = document.querySelectorAll('#acts button[data-act]'), actOut = document.getElementById('actOut');
+  function setAct(k) {
+    act = k;
+    actBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-act') === k ? 'true' : 'false'); });
+    if (k) actOut.textContent = ACTS[k][1]; else actOut.textContent = 'Paused. Pick an action above.';
+  }
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(-6, 9, 7); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(6, -3, -5); scene.add(fill);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var brain = new THREE.Group(); pivot.add(brain);
+    var baseY = 0; pivot.rotation.y = baseY;
+
+    // 1 unit = 1 cm. +z is the front of the head, +y is up, x is left-right.
+    var COL = { stem: 0x8c97a3, cbl: 0xd2604f, thal: 0xf2d24b, hip: 0x47c2b4, cc: 0xf3efe2, front: 0xe0a03a, par: 0x5fae6e, temp: 0x4f8fcf, occ: 0xb36bd1 };
+    var REAL = { stem: 0xd8b8ac, cbl: 0xbf8f8a, thal: 0xd9c2b8, hip: 0xd9c2b8, cc: 0xf0e8de, front: 0xc99c98, par: 0xc99c98, temp: 0xc99c98, occ: 0xc99c98 };
+    var STEPOF = { stem: 1, cbl: 2, thal: 3, hip: 4, cc: 5, front: 6, par: 7, temp: 8, occ: 9 };
+    var PARTS = {};
+    Object.keys(STEPOF).forEach(function (k) {
+      PARTS[k] = { key: k, step: STEPOF[k], mat: new THREE.MeshStandardMaterial({ color: COL[k], roughness: 0.75, metalness: 0.02, side: THREE.DoubleSide }), meshes: [] };
+    });
+    function addMesh(k, geo, parent) {
+      var m = new THREE.Mesh(geo, PARTS[k].mat); m.userData.key = k; (parent || brain).add(m); PARTS[k].meshes.push(m); return m;
+    }
+    function tube(pts, r) {
+      var curve = new THREE.CatmullRomCurve3(pts.map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); }));
+      return new THREE.TubeGeometry(curve, 48, r, 16, false);
+    }
+    function capTube(k, pts, r, parent) {
+      addMesh(k, tube(pts, r), parent);
+      [pts[0], pts[pts.length - 1]].forEach(function (q) { var s = addMesh(k, new THREE.SphereGeometry(r, 16, 12), parent); s.position.set(q[0], q[1], q[2]); });
+    }
+
+    // Brainstem + spinal cord
+    capTube('stem', [[0, -0.6, -1.0], [0, -2.6, -1.5], [0, -4.6, -2.1], [0, -6.6, -2.5]], 0.95);
+    capTube('stem', [[0, -6.6, -2.5], [0, -8.5, -2.7], [0, -10.2, -2.8]], 0.55);
+    var pons = addMesh('stem', new THREE.SphereGeometry(1.25, 24, 16)); pons.position.set(0, -3.0, -1.1); pons.scale.set(1.1, 1, 0.9);
+
+    // Cerebellum with fine ridges
+    var cg = new THREE.SphereGeometry(1, 64, 40), cp = cg.attributes.position;
+    for (var j = 0; j < cp.count; j++) {
+      var x = cp.getX(j), y = cp.getY(j), z = cp.getZ(j), f = 1 + 0.045 * Math.sin(y * 16 + z * 3);
+      cp.setXYZ(j, x * 4.6 * f, y * 2.0 * f, z * 2.7 * f);
+    }
+    cg.computeVertexNormals();
+    var cbl = addMesh('cbl', cg); cbl.position.set(0, -3.5, -5.3);
+
+    // Thalamus (two eggs) and hippocampus (two curved tubes), deep inside
+    [-1, 1].forEach(function (s) {
+      var th = addMesh('thal', new THREE.SphereGeometry(1, 24, 16)); th.position.set(0.85 * s, -0.3, -1.0); th.scale.set(0.8, 0.75, 1.3);
+      capTube('hip', [[2.6 * s, -2.9, 1.6], [2.6 * s, -2.5, -0.4], [2.2 * s, -1.6, -2.3], [1.4 * s, -0.4, -3.4]], 0.42);
+    });
+    // Corpus callosum: an arched flat band on the midline
+    var ccG = tube([[0, 0.7, 3.0], [0, 1.7, 1.2], [0, 1.9, -1.3], [0, 1.2, -3.7]], 0.42);
+    var cc = addMesh('cc', ccG); cc.scale.x = 4.5;
+    var ccEnds = [[0, 0.7, 3.0], [0, 1.2, -3.7]];
+    ccEnds.forEach(function (q) { var s = addMesh('cc', new THREE.SphereGeometry(0.42, 16, 12)); s.position.set(q[0], q[1], q[2]); s.scale.x = 4.5; });
+
+    // Cerebral hemispheres: a deformed, wrinkled ellipsoid, split into four lobes
+    function hemiPositions() {
+      var g = new THREE.SphereGeometry(1, 96, 64), p = g.attributes.position;
+      for (var j = 0; j < p.count; j++) {
+        var ux = p.getX(j), uy = p.getY(j), uz = p.getZ(j);
+        var x = ux * 3.35, y = uy * 5.4, z = uz * 8.3;
+        if (y < 0) y *= 0.5;
+        if (x < 0) x *= 0.28;                                   // flat inner face
+        var tb = Math.max(0, 1 - Math.pow((z - 0.6) / 4.2, 2));   // temporal lobe hangs down at the sides
+        var side = Math.max(0, ux);
+        if (uy < 0.25) y -= 2.4 * tb * side * Math.min(1, (0.25 - uy) * 2.2);
+        var w = 1 + 0.03 * (Math.sin(ux * 9 + uy * 5) * Math.sin(uz * 11 + uy * 3) + Math.sin(uz * 17 - ux * 7 + uy * 13) * 0.7);
+        p.setXYZ(j, x * w, y * w, z * w);
+      }
+      g.computeVertexNormals();
+      return g.toNonIndexed();
+    }
+    function lobeOf(cx, cy, cz) {
+      if (cz < -5.0 + 0.15 * cy) return 'occ';
+      if (cy < -0.6 && cz > -5.2 && cz < 4.6 && cx > 0.9) return 'temp';
+      if (cz > 0.9 - 0.3 * cy) return 'front';
+      return 'par';
+    }
+    var base = hemiPositions(), bp = base.attributes.position.array, bn = base.attributes.normal.array;
+    var HEMI = [];
+    [-1, 1].forEach(function (s) {
+      var hp = new THREE.Group(); brain.add(hp); hp.position.set(0, 5.2, 0); var hg = new THREE.Group(); hp.add(hg); hg.position.set(0.1 * s, -5.2, 0); HEMI.push({ g: hp, s: s });
+      var buckets = { front: [[], []], par: [[], []], temp: [[], []], occ: [[], []] };
+      for (var t = 0; t < bp.length; t += 9) {
+        var cx = (bp[t] + bp[t + 3] + bp[t + 6]) / 3, cy = (bp[t + 1] + bp[t + 4] + bp[t + 7]) / 3, cz = (bp[t + 2] + bp[t + 5] + bp[t + 8]) / 3;
+        var b = buckets[lobeOf(cx, cy, cz)];
+        for (var v = 0; v < 9; v += 3) {
+          b[0].push(bp[t + v] * s, bp[t + v + 1], bp[t + v + 2]);
+          b[1].push(bn[t + v] * s, bn[t + v + 1], bn[t + v + 2]);
+        }
+      }
+      Object.keys(buckets).forEach(function (k) {
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(buckets[k][0], 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(buckets[k][1], 3));
+        addMesh(k, geo, hg);
+      });
+    });
+
+    var open = 0;
+    function placeHemis() { HEMI.forEach(function (h) { if (h.s < 0) h.g.rotation.z = -open * 1.9; }); }
+    placeHemis();
+
+    var real = false;
+    function setColours() { Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.color.setHex(real ? REAL[k] : COL[k]); }); }
+
+    var camTarget = new THREE.Vector3(), camDist = 20, curTarget = new THREE.Vector3(0, -4, -2), curDist = 14;
+    var DIR = new THREE.Vector3(-0.92, 0.32, 0.4).normalize();
+    function frame() {
+      var box = new THREE.Box3();
+      brain.updateMatrixWorld(true);
+      Object.keys(PARTS).forEach(function (k) { if (PARTS[k].step <= step) PARTS[k].meshes.forEach(function (m) { box.expandByObject(m); }); });
+      var sph = box.getBoundingSphere(new THREE.Sphere());
+      camTarget.copy(sph.center);
+      var fovR = camera.fov * Math.PI / 180, aspect = camera.aspect || 1;
+      var fit = Math.min(fovR / 2, Math.atan(Math.tan(fovR / 2) * aspect));
+      camDist = Math.max(9, sph.radius * 0.95 / Math.sin(fit));
+    }
+
+    var fading = null, fadeStart = 0;
+    function applyStep(animate) {
+      Object.keys(PARTS).forEach(function (k) {
+        var p = PARTS[k], vis = p.step <= step;
+        p.meshes.forEach(function (m) { m.visible = vis; });
+        p.mat.emissive.setHex(0x000000); p.mat.transparent = false; p.mat.opacity = 1;
+      });
+      fading = null;
+      if (animate && !reduced) {
+        fading = Object.keys(PARTS).filter(function (k) { return PARTS[k].step === step; }).map(function (k) { return PARTS[k]; });
+        fadeStart = performance.now();
+        fading.forEach(function (p) { p.mat.transparent = true; p.mat.opacity = 0; });
+      }
+      selected = null; showCaption(); frame();
+    }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(480, Math.max(300, w * 0.95)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = w / h < 1.1 ? 40 : 36; camera.updateProjectionMatrix(); frame();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var hits = ray.intersectObjects(brain.children, true).filter(function (h) { return h.object.visible; });
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.emissive.setHex(0x000000); });
+      if (!hits.length) { selected = null; showCaption(); return; }
+      setAct(null);
+      selected = hits[0].object.userData.key;
+      PARTS[selected].mat.emissive.setHex(0x5a3a00);
+      showCaption();
+    }
+
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var cutIn = document.getElementById('cut');
+    cutIn.addEventListener('input', function () {
+      document.getElementById('cutVal').textContent = cutIn.value;
+      open = (+cutIn.value) / 100; placeHemis(); frame();
+    });
+    actBtns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (step < NSTEP) { step = NSTEP; applyStep(false); }
+        selected = null; showCaption();
+        setAct(b.getAttribute('data-act'));
+      });
+    });
+    document.getElementById('actStop').addEventListener('click', function () { setAct(null); });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.3;
+      curDist += (camDist - curDist) * 0.08; curTarget.lerp(camTarget, 0.08);
+      camera.position.copy(curTarget).addScaledVector(DIR, curDist);
+      camera.lookAt(curTarget);
+      if (act) {
+        var on = ACTS[act][0], g = reduced ? 0.6 : 0.35 + 0.35 * Math.sin(t / 220);
+        Object.keys(PARTS).forEach(function (k) {
+          var p = PARTS[k];
+          if (on.indexOf(k) >= 0) { p.mat.emissive.setRGB(0.9 * g, 0.65 * g, 0.1 * g); p.mat.transparent = false; p.mat.opacity = 1; }
+          else { p.mat.emissive.setHex(0x000000); p.mat.transparent = true; p.mat.opacity = 0.35; }
+        });
+      } else if (!fading && !selected) {
+        Object.keys(PARTS).forEach(function (k) { var p = PARTS[k]; if (p.mat.opacity !== 1) { p.mat.opacity = 1; p.mat.transparent = false; } p.mat.emissive.setHex(0x000000); });
+      }
+      if (fading) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fading.forEach(function (p) { p.mat.opacity = k; p.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0); });
+        if (t - fadeStart > 1400) { fading.forEach(function (p) { p.mat.opacity = 1; p.mat.transparent = false; p.mat.emissive.setHex(0x000000); }); fading = null; }
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    curTarget.copy(camTarget); curDist = camDist;
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D brain could not load on this device. Use the steps below: each one describes the next part.</div>';
+    document.getElementById('cut').disabled = true; document.getElementById('realBtn').disabled = true;
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    actBtns.forEach(function (b) { b.addEventListener('click', function () { setAct(b.getAttribute('data-act')); }); });
+    document.getElementById('actStop').addEventListener('click', function () { setAct(null); });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 4: energy ----------
+  var kcal = document.getElementById('kcal');
+  function updE() {
+    var k = +kcal.value, b = k * 0.2, w = b * 4184 / 86400;
+    document.getElementById('kcalVal').textContent = k;
+    document.getElementById('bk').textContent = fmtIN(b);
+    document.getElementById('bw').textContent = Math.round(w);
+    document.getElementById('bi').textContent = Math.round(b / 40);
+    document.getElementById('bSum').textContent = k + ' x 20% = ' + fmtIN(b) + ' kcal. x 4,184 J = ' + fmtIN(b * 4184) + ' J, spread over 86,400 seconds = ' + w.toFixed(1) + ' W, all day and all night.';
+  }
+  kcal.addEventListener('input', updE); updE();
+
+  // ---------- Chapter 5: forgetting curve ----------
+  var X0 = 40, X1 = 350, Y0 = 160, Y1 = 20, DAYS = 60;
+  function px(d) { return X0 + (X1 - X0) * d / DAYS; }
+  function py(r) { return Y0 - (Y0 - Y1) * r; }
+  var gh = '';
+  [0, 0.5, 1].forEach(function (r) { gh += '<line x1="' + X0 + '" y1="' + py(r) + '" x2="' + X1 + '" y2="' + py(r) + '" stroke="var(--line)"/><text x="' + (X0 - 4) + '" y="' + (py(r) + 3) + '" text-anchor="end" class="plotlab">' + (r * 100) + '%</text>'; });
+  [0, 7, 30, 60].forEach(function (d) { gh += '<text x="' + px(d) + '" y="' + (Y0 + 14) + '" text-anchor="' + (d === 0 ? 'start' : d === 60 ? 'end' : 'middle') + '" class="plotlab">day ' + d + '</text>'; });
+  document.getElementById('fGrid').innerHTML = gh;
+  var revs = {};
+  function curve(rv) {
+    var S = 1.2, last = 0, pts = [], days = Object.keys(rv).filter(function (k) { return rv[k]; }).map(Number).sort(function (a, b) { return a - b; }), i = 0;
+    for (var d = 0; d <= DAYS; d += 0.25) {
+      if (i < days.length && d >= days[i]) { last = days[i]; S *= 4; i++; }
+      pts.push([d, Math.exp(-(d - last) / S)]);
+    }
+    return pts;
+  }
+  function path(pts) { return pts.map(function (p, k) { return (k ? 'L' : 'M') + px(p[0]).toFixed(1) + ',' + py(p[1]).toFixed(1); }).join(' '); }
+  document.getElementById('fBase').setAttribute('d', path(curve({})));
+  function updF() {
+    var pts = curve(revs);
+    document.getElementById('fLine').setAttribute('d', path(pts));
+    document.getElementById('fLeft').textContent = Math.round(pts[pts.length - 1][1] * 100);
+    var n = Object.keys(revs).filter(function (k) { return revs[k]; }).length;
+    document.getElementById('fMin').textContent = n * 5;
+  }
+  document.querySelectorAll('#revBtns button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var d = b.getAttribute('data-d'); revs[d] = !revs[d];
+      b.setAttribute('aria-pressed', revs[d] ? 'true' : 'false'); updF();
+    });
+  });
+  updF();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl20-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl20-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get('dl20-explain') || '';
+  box.addEventListener('input', function () { store.set('dl20-explain', box.value); });
+})();
+</script>
+</body>
+</html>
