@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 22: How the internet works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Packets */
+.env { display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; }
+.env i { width: 18px; height: 13px; border-radius: 2px; background: var(--accent); position: relative; }
+.env i::after { content: ""; position: absolute; left: 2px; right: 2px; top: 2px; height: 5px; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 5px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+.label { font-family: var(--font-mono); font-size: 0.85rem; background: var(--bg); border: 1px dashed var(--accent); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+
+/* Network and DNS */
+.net .link { stroke: var(--line); stroke-width: 5; stroke-linecap: round; transition: stroke .3s; }
+.net .link.cut { stroke: var(--warn); stroke-dasharray: 6 8; }
+.net .node { fill: var(--surface); stroke: var(--ink); stroke-width: 2; }
+.net .node.end { fill: var(--accent); stroke: var(--accent); }
+.net text { font-family: var(--font-body); font-size: 12px; fill: var(--ink); }
+.net .pk { fill: var(--water); }
+.net .pkt { font-family: var(--font-mono); font-size: 10px; font-weight: 600; fill: #fff; }
+.tray { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; align-items: center; }
+.tray b { font-family: var(--font-mono); background: var(--water); color: #fff; border-radius: 6px; padding: 3px 9px; }
+.tray b.ok { background: var(--good); }
+.dns .box { fill: var(--surface); stroke: var(--line); stroke-width: 2; transition: stroke .3s, fill .3s; }
+.dns .box.on { stroke: var(--accent); fill: var(--accent-soft); }
+.dns text { font-family: var(--font-body); font-size: 12px; fill: var(--ink); }
+.dns .arr { stroke: var(--line); stroke-width: 3; fill: none; transition: stroke .3s; }
+.dns .arr.on { stroke: var(--accent); }
+
+/* Fibre zigzag */
+.zig { stroke-dasharray: 14 10; animation: zig 1.2s linear infinite; }
+@keyframes zig { to { stroke-dashoffset: -48; } }
+
+/* Delay bars */
+.bars { display: grid; gap: 10px; }
+.bar { display: grid; gap: 4px; }
+.bar .track { height: 16px; border-radius: 8px; background: var(--bg); overflow: hidden; }
+.bar .fill { height: 100%; width: 0; border-radius: 8px; background: var(--accent); transition: width .4s; }
+.bar .fill.sat { background: var(--warn); }
+.bar .fill.leo { background: var(--water); }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) {
+  .zig { animation: none; }
+  .bar .fill, .net .link, .dns .box, .dns .arr { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 22 of 365</span>
+    <span class="chip">Week 4: Everyday tech</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How does your WhatsApp reach Delhi in less than a second?</h1>
+  <p class="lead">Today you will chop a photo into postcards, look up an address, cut a cable and watch the message find another road, and build a real undersea internet cable layer by layer.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You are in Bengaluru. Your friend is in Delhi, about 1,750 km away. You type "Reached?" and press send.</p>
+  <p class="say">Two grey ticks appear almost at once. Soon they turn blue.</p>
+  <p class="say"><b>How did your message travel most of that 1,750 km?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Up to a satellite in space, and back down to Delhi</button>
+    <button type="button" data-a="0">As radio waves, jumping from mobile tower to mobile tower</button>
+    <button type="button" data-a="1">As flashes of light inside thin glass threads, buried under the ground</button>
+    <button type="button" data-a="0">Straight from your phone to her phone, like a walkie-talkie</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Your photo becomes a pile of postcards</h2>
+  <p>Imagine you must post a whole book to Delhi. But the post office only takes postcards. What do you do?</p>
+  <p>You tear the book into pages. You write a number on each page. Your friend puts them back in order.</p>
+  <p>The internet does exactly this. Everything you send is cut into small pieces called <b>packets</b>. Each packet carries about <b>1,400 bytes</b> of your data. That is about one page of plain text.</p>
+  <p>Pick what you want to send. See how many postcards it becomes:</p>
+  <div class="row" id="sendBtns">
+    <button type="button" data-b="40" aria-pressed="true">"Reached?"</button>
+    <button type="button" data-b="48000">30 sec voice note</button>
+    <button type="button" data-b="250000">A photo</button>
+    <button type="button" data-b="8000000">1 min video</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Size</div><div class="big" id="sizeOut">40 bytes</div></div>
+    <div class="tile"><div class="small">Packets</div><div class="big" id="pkOut">1</div></div>
+  </div>
+  <div class="env" id="env" aria-hidden="true"></div>
+  <p class="small" id="envNote"></p>
+  <p>Every packet has a small label on top, like the address on a postcard:</p>
+  <div class="label" aria-label="Example packet label">
+    <span>FROM: your phone (address 49.207.x.x)</span>
+    <span>TO: WhatsApp's computer (address 157.240.x.x)</span>
+    <span>PACKET: 7 of 179</span>
+    <span>DATA: 1,400 bytes of your photo</span>
+  </div>
+  <p><b>Why not send the photo as one big piece?</b> Three reasons:</p>
+  <ul class="plain">
+    <li>Small packets let millions of people share the same cable. Everyone's packets take turns, like cars merging on a road.</li>
+    <li>If one packet gets lost, only that one is sent again. Not the whole photo.</li>
+    <li>Packets can take different roads and still arrive. Chapter 3 shows this.</li>
+  </ul>
+  <p class="w" style="color:var(--warn)">Without packets: one person's big video would block the cable for everyone, like a long goods train at a level crossing.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Every device has an address, and a phonebook finds it</h2>
+  <p>A postcard needs an address. On the internet, every device has a number address, called an <b>IP address</b>. It looks like this: <span class="mono">142.250.183.14</span>.</p>
+  <p>But you never type numbers. You type <b>irctc.co.in</b>. So who turns the name into a number?</p>
+  <p>Think of the contacts on your phone. You tap "Amma". The phone dials the number for you. The internet's contact list is called <b>DNS</b>. Press Next to watch a lookup:</p>
+  <div class="fig">
+    <svg class="dns" id="dns" viewBox="0 0 360 250" role="img" aria-labelledby="dnsTitle">
+      <title id="dnsTitle">Your phone asks a helper, which asks three servers in turn to find the address of irctc.co.in</title>
+      <path class="arr" id="a1" d="M70,198 L148,198"/>
+      <path class="arr" id="a2" d="M210,170 L270,62"/>
+      <path class="arr" id="a3" d="M215,180 L270,125"/>
+      <path class="arr" id="a4" d="M218,195 L270,190"/>
+      <rect class="box" id="b0" x="8" y="174" width="62" height="48" rx="10"/>
+      <text x="39" y="196" text-anchor="middle">Your</text><text x="39" y="211" text-anchor="middle">phone</text>
+      <rect class="box" id="b1" x="148" y="168" width="70" height="60" rx="10"/>
+      <text x="183" y="190" text-anchor="middle">Helper</text><text x="183" y="205" text-anchor="middle" font-size="10">(Jio, Airtel</text><text x="183" y="218" text-anchor="middle" font-size="10">or Google)</text>
+      <rect class="box" id="b2" x="270" y="34" width="84" height="48" rx="10"/>
+      <text x="312" y="56" text-anchor="middle">Root</text><text x="312" y="71" text-anchor="middle" font-size="10">knows endings</text>
+      <rect class="box" id="b3" x="270" y="100" width="84" height="48" rx="10"/>
+      <text x="312" y="122" text-anchor="middle">".in" server</text><text x="312" y="137" text-anchor="middle" font-size="10">knows .in names</text>
+      <rect class="box" id="b4" x="270" y="166" width="84" height="48" rx="10"/>
+      <text x="312" y="188" text-anchor="middle">IRCTC's</text><text x="312" y="203" text-anchor="middle" font-size="10">own server</text>
+      <text id="dnsSay" x="8" y="22" font-weight="700" font-size="13">Step 1 of 5</text>
+    </svg>
+  </div>
+  <div class="explain" id="dnsText" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="dnsPrev">Back</button>
+    <button type="button" id="dnsNext" class="primary">Next</button>
+  </div>
+  <p>All this takes a few milliseconds. Then your phone remembers the answer for a while, so the next visit skips the lookup.</p>
+  <p class="w" style="color:var(--warn)">Without DNS: you would have to remember a string of numbers for every website, like remembering every friend's phone number.</p>
+  <details>
+    <summary>Quick check: a website "does not open", but WhatsApp works. What could it be?</summary>
+    <p>Your internet works, because WhatsApp works. So maybe the name lookup failed. The DNS helper could not find the address, or the site's own server is down. The road is fine. The address is missing.</p>
+  </details>
+</section>
+
+<!-- WATCH 1 -->
+<section class="card">
+  <span class="num">WATCH (ABOUT 7 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/5o8CwafCxnU" title="The Internet: IP Addresses and DNS, by Code.org" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=5o8CwafCxnU" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The Internet: IP Addresses and DNS</b><br><span style="color:#C3CAD1;font-size:.9rem">Code.org, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 2. When the speaker starts on DNS, pause and say the 5 steps from the diagram above yourself.</span>
+  </a>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Cut a cable. Does your message stop?</h2>
+  <p>Your packets do not fly straight to Delhi. They are passed from one <b>router</b> to the next, like a postcard going from post office to post office.</p>
+  <p>Each router reads only the "TO" address. It sends the packet one step closer, on whichever road is free now. No single router knows the whole route. Nobody controls the whole internet.</p>
+  <p>Press <b>Send 6 packets</b>. Then cut the Bengaluru to Hyderabad cable and send again.</p>
+  <div class="fig">
+    <svg class="net" id="net" viewBox="0 0 360 320" role="img" aria-labelledby="netTitle">
+      <title id="netTitle">A simple map of cables between Bengaluru, Chennai, Hyderabad, Mumbai, Nagpur and Delhi, with packets moving along them</title>
+      <g id="links"></g>
+      <g id="nodes"></g>
+      <g id="pks"></g>
+    </svg>
+  </div>
+  <div class="row">
+    <button type="button" id="sendPk" class="primary">Send 6 packets</button>
+    <button type="button" id="cutBtn" aria-pressed="false">Cut Bengaluru to Hyderabad</button>
+  </div>
+  <div class="small">Order they arrive in Delhi:</div>
+  <div class="tray" id="tray" aria-live="polite"></div>
+  <p id="netNote" class="note">Packets take different roads, so they can arrive out of order. Your friend's phone puts them back by their numbers.</p>
+  <p>Cables really do get cut, by digging machines on land and ship anchors at sea. The internet does not stop. The routers just choose other roads within a second or so. It was first designed in the US in the 1960s and 70s to keep working even if parts of it broke.</p>
+  <p class="w" style="color:var(--warn)">Without routers: you would need your own wire to every computer in the world.</p>
+</section>
+
+<!-- CHAPTER 4: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Light inside glass, under the sea</h2>
+  <p>On the long roads, your packets turn into <b>flashes of light</b>. Light on means 1. Light off means 0. Billions of flashes every second.</p>
+  <p>The light travels inside a <b>glass fibre</b> about as thick as a hair. Why does the light not leak out of the sides? The glass in the middle bends light more than the glass around it. So the light hits the edge at a slant and bounces back in, again and again. It is like a perfect mirror tube.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 110" role="img" aria-labelledby="zTitle">
+      <title id="zTitle">Light bouncing along the inside of a glass fibre</title>
+      <rect x="10" y="20" width="340" height="70" rx="10" fill="var(--water)" opacity="0.18"/>
+      <rect x="10" y="38" width="340" height="34" rx="6" fill="var(--water)" opacity="0.3"/>
+      <polyline class="zig" points="10,55 50,40 95,70 140,40 185,70 230,40 275,70 320,40 350,52" fill="none" stroke="var(--accent)" stroke-width="3"/>
+      <text x="14" y="15" font-family="var(--font-body)" font-size="11" fill="var(--muted)">outer glass (cladding)</text>
+      <text x="14" y="104" font-family="var(--font-body)" font-size="11" fill="var(--muted)">inner glass (core): the light stays here</text>
+    </svg>
+  </div>
+  <p>India talks to the rest of the world through about <b>18 cables</b> lying on the sea floor. About 95% of India's international data enters through the coast at <b>Mumbai</b>. Let us build one of these cables. Press <b>Next</b> to add a layer. <b>Drag sideways</b> to turn it. Use the <b>cut</b> slider to open it.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="playBtn" aria-pressed="true">Pause light</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Cut it open: <span id="cutVal" class="mono">90</span>&deg;</span>
+    <input id="cut" type="range" min="0" max="180" step="5" value="90">
+  </label>
+  <p class="small">Sizes are real, in millimetres. Only the fibres are drawn a little thicker so you can see them. The deep-sea cable is about 17 mm across, like a garden hose.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>How fast can a message possibly go?</h2>
+  <p>Light in empty space goes 300,000 km every second. Inside glass it is slower, about <b>200,000 km per second</b>.</p>
+  <p>That gives a simple rule: <b>1 millisecond for every 200 km</b> of cable. A millisecond (ms) is one thousandth of a second.</p>
+  <p>Bengaluru to Delhi by cable is roughly 2,200 km (cables follow roads and railways, not a straight line). 2,200 &divide; 200 = <b>11 ms</b>. A blink takes about 100 to 150 ms. So your message crosses India ten times faster than a blink.</p>
+  <p>Now compare with a satellite. Most TV satellites sit 35,786 km above the equator. Up and down is 71,572 km. 71,572 &divide; 300,000 = <b>0.24 seconds</b>. Slide to change the distance:</p>
+  <div class="row" id="places">
+    <button type="button" data-km="2200" aria-pressed="true">Delhi</button>
+    <button type="button" data-km="3400">Singapore</button>
+    <button type="button" data-km="12000">London</button>
+    <button type="button" data-km="17000">California</button>
+  </div>
+  <label for="km" class="ctrl">
+    <span><b>Cable distance from Bengaluru:</b> <span id="kmVal" class="mono">2,200</span> km</span>
+    <input id="km" type="range" min="100" max="20000" step="100" value="2200">
+  </label>
+  <div class="bars">
+    <div class="bar"><span class="small">Glass fibre, one way: <b class="mono" id="fOne">11 ms</b></span><div class="track"><div class="fill" id="fBar"></div></div></div>
+    <div class="bar"><span class="small">Glass fibre, there and back (your "ping"): <b class="mono" id="fTwo">22 ms</b></span><div class="track"><div class="fill" id="fBar2"></div></div></div>
+    <div class="bar"><span class="small">High satellite (36,000 km up), one way: <b class="mono" id="sOne">239 ms</b></span><div class="track"><div class="fill sat" id="sBar"></div></div></div>
+  </div>
+  <div id="kmStatus" class="status ok"></div>
+  <p>This is the speed limit. Real messages are a bit slower, because each router takes a tiny moment, and the last part goes by radio to your phone. Still, most WhatsApp messages arrive in a fraction of a second.</p>
+  <p><b>And the "cloud"?</b> Your message does not go straight to your friend. It goes first to WhatsApp's computers, in big buildings called <b>data centres</b>. They hold it until her phone is online, then pass it on. Two grey ticks mean it reached her phone. Blue ticks mean she opened it. The cloud is not in the sky. It is someone else's computer, in a building, cooled by huge air conditioners.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"The internet between countries mostly goes through satellites."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Undersea cables carry about 99% of data between continents. Satellites help ships, planes and remote villages, but cables carry far more, far faster.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Wi-Fi and the internet are the same thing."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Wi-Fi is only the last few metres, by radio, from your router to your phone. The internet is everything after the router: fibres, routers and data centres. Full Wi-Fi bars can still mean no internet.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Incognito mode hides what you do from your internet company."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Incognito only stops your own phone or laptop from saving history. Your packets still travel through your internet company's routers, with the same addresses on them.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH 2 -->
+<section class="card">
+  <span class="num">WATCH (ABOUT 6 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/AYdF7b3nMto" title="The Internet: Packets, Routing and Reliability, by Code.org" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=AYdF7b3nMto" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The Internet: Packets, Routing and Reliability</b><br><span style="color:#C3CAD1;font-size:.9rem">Code.org, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 3. Pause when they explain what happens to a lost packet. Say first how the receiver knows one is missing.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four ways to see the internet yourself</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Open fast.com or any speed test. Note your "latency" or "ping" in ms. Put a city in the slider above. Which is closer to your number?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Look behind your Wi-Fi router. Find the thin fibre cable that comes in from outside. That glass thread is your door to the internet.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>On a Windows laptop, open Command Prompt and type <span class="mono">tracert google.com</span> (on a Mac, <span class="mono">traceroute google.com</span> in Terminal). Each line is one router your packets passed through. Count them.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>When your Wi-Fi shows full bars but nothing loads, check: does WhatsApp work? If yes, think DNS. If nothing works, the problem is the fibre or the internet company, not your Wi-Fi.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why is a photo cut into many packets instead of sent as one piece?</summary><p>So many people can share the same cables, taking turns. A lost packet can be sent again alone. And packets can take different roads if one is busy or broken.</p></details>
+  <details><summary>2. You type irctc.co.in. What does DNS do?</summary><p>It turns the name into the number address (IP address) that computers use. It is the internet's contact list. Your phone asks a helper, which asks the root, then the ".in" server, then IRCTC's own server.</p></details>
+  <details><summary>3. The cable route from Bengaluru to London is about 12,000 km. What is the fastest a message can get there?</summary><p>12,000 &divide; 200 = 60 ms one way. There and back, at least 120 ms. No technology can beat this with cables, because light in glass cannot go faster.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 21, Nutrition myths):</b></p>
+  <details><summary>4. All your blood holds only about a teaspoon of sugar. What keeps it topped up between meals?</summary><p>The liver. It stores about 100 g of glycogen and breaks it into glucose when glucagon tells it to. Skipping breakfast does not starve your brain.</p></details>
+  <details><summary>5. A biscuit pack label says 20 g sugar. How many teaspoons is that?</summary><p>20 &divide; 4 = 5 teaspoons. That is almost all of the 20 to 25 g a day that ICMR-NIN suggests for added sugar.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 15, Digestion):</b></p>
+  <details><summary>6. Where does your lunch really enter your body?</summary><p>Through the wall of the small intestine, into the blood. Before that, the gut is a tube that is still "outside" you. Only tiny pieces like glucose and amino acids can pass.</p></details>
+  <details><summary>7. What does bile do to the oil in your food?</summary><p>It breaks fat into tiny drops, like soap on an oily plate. Small drops give the fat-cutting enzymes much more surface to work on.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: packets, IP addresses and DNS, routers and broken cables, light in glass under the sea, and why 200 km means 1 ms.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. When I send a photo, it is cut into..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 20, Brain basics:</b> your nerves pass signals from cell to cell, like routers. But a fast nerve signal moves about 100 metres per second. Light in fibre moves 200,000 km per second, about two million times faster.</li>
+    <li><b>Physics (Week 5, Light):</b> the bounce that keeps light inside a fibre is called total internal reflection. It is also part of why a cut diamond sparkles.</li>
+    <li><b>India:</b> India's first public internet service was started by VSNL on 15 August 1995. Today the Mumbai coast is the gateway for about 95% of India's international bandwidth, which makes it a single weak point.</li>
+    <li><b>Tomorrow, mobile networks (4G and 5G):</b> today was the glass road. Tomorrow is the last part: how your phone talks to the tower by radio, and why 5G is faster.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Speed words</caption>
+        <thead><tr><th>Word</th><th>Means</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Bandwidth</td><td>How much per second (pipe width)</td><td class="mono">100 Mbps</td></tr>
+          <tr><td>Latency / ping</td><td>How long one trip takes (pipe length)</td><td class="mono">20 ms</td></tr>
+          <tr><td>Bit / byte</td><td>8 bits = 1 byte</td><td class="mono">100 Mbps = 12.5 MB/s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Packet:</b> a small piece of data, usually up to about 1,500 bytes, with from and to addresses on it.</li>
+      <li><b>IP address:</b> the number address of a device. Old IPv4 has about 4.3 billion addresses (not enough). New IPv6 has 340 trillion trillion trillion.</li>
+      <li><b>DNS:</b> turns names (irctc.co.in) into IP addresses. <b>Router:</b> passes packets one step closer to their address.</li>
+      <li><b>TCP:</b> numbers the packets, checks they all arrived, asks again for lost ones. Used for web pages and files. <b>UDP:</b> no checking, faster. Used for video calls and games.</li>
+      <li><b>HTTPS and the padlock:</b> the packet contents are scrambled (encrypted). Routers can still see the addresses, not what is inside.</li>
+      <li><b>Speed of light:</b> about 300,000 km/s in air, about 200,000 km/s in glass. Rule: 1 ms per 200 km of fibre.</li>
+      <li><b>Undersea cables:</b> around 600 in the world, about 1.5 million km in total. Repeaters every 60 to 100 km boost the light. Most breaks are caused by fishing and ship anchors.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="021-nutrition-myths.html">&larr; Day 21: Nutrition myths</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 23, Mobile networks (4G/5G) (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl22-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Radio only carries it the first few hundred metres, from your phone to the nearest tower. After that, it rides as <b>light in glass fibres</b>, mostly buried beside roads and railway lines. A satellite would be far slower (Chapter 5).';
+    });
+  });
+
+  // Chapter 1: packets
+  var PER = 1400;
+  var sendBtns = document.querySelectorAll('#sendBtns button');
+  function sizeText(b) { return b < 1000 ? b + ' bytes' : (b < 1e6 ? fmt(b / 1000) + ' KB' : (b / 1e6).toFixed(0) + ' MB'); }
+  function showSend(b) {
+    var n = Math.ceil(b / PER);
+    document.getElementById('sizeOut').textContent = sizeText(b);
+    document.getElementById('pkOut').textContent = fmt(n);
+    var env = document.getElementById('env'); env.innerHTML = '';
+    var each = n <= 40 ? 1 : Math.ceil(n / 40), shown = Math.ceil(n / each);
+    for (var i = 0; i < shown; i++) env.appendChild(document.createElement('i'));
+    document.getElementById('envNote').textContent = each === 1
+      ? (n === 1 ? 'One postcard is enough for a short text.' : 'Each envelope is one packet.')
+      : 'Each envelope here stands for ' + fmt(each) + ' packets. ' + fmt(b) + ' ÷ 1,400 = ' + fmt(n) + ' packets.';
+  }
+  sendBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      sendBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'); });
+      showSend(+btn.getAttribute('data-b'));
+    });
+  });
+  showSend(40);
+
+  // Chapter 2: DNS step-through
+  var DNS = [
+    { on: ['b0', 'b1'], a: ['a1'], t: '<b>Your phone asks the helper:</b> "What is the address of irctc.co.in?" The helper is usually run by your internet company (Jio, Airtel, ACT) or by Google.' },
+    { on: ['b1', 'b2'], a: ['a2'], t: '<b>The helper asks a root server:</b> "Who knows names ending in .in?" The root does not know IRCTC. It only knows who handles each ending (.in, .com, .org).' },
+    { on: ['b1', 'b3'], a: ['a3'], t: '<b>The helper asks the ".in" server:</b> "Who knows irctc.co.in?" It replies with the address of IRCTC\'s own name server.' },
+    { on: ['b1', 'b4'], a: ['a4'], t: '<b>The helper asks IRCTC\'s server.</b> This one finally knows. It replies with the number, for example <span class="mono">203.0.113.25</span> (a made-up example).' },
+    { on: ['b0', 'b1'], a: ['a1'], t: '<b>The helper tells your phone the number</b> and remembers it, so the next person who asks gets the answer at once. Now your phone can send packets "TO: 203.0.113.25".' }
+  ];
+  var dnsStep = 0;
+  function showDns() {
+    var s = DNS[dnsStep];
+    ['b0', 'b1', 'b2', 'b3', 'b4'].forEach(function (id) { document.getElementById(id).classList.toggle('on', s.on.indexOf(id) >= 0); });
+    ['a1', 'a2', 'a3', 'a4'].forEach(function (id) { document.getElementById(id).classList.toggle('on', s.a.indexOf(id) >= 0); });
+    document.getElementById('dnsSay').textContent = 'Step ' + (dnsStep + 1) + ' of 5';
+    document.getElementById('dnsText').innerHTML = s.t;
+    document.getElementById('dnsPrev').disabled = dnsStep === 0;
+    document.getElementById('dnsNext').disabled = dnsStep === DNS.length - 1;
+  }
+  document.getElementById('dnsNext').addEventListener('click', function () { if (dnsStep < 4) { dnsStep++; showDns(); } });
+  document.getElementById('dnsPrev').addEventListener('click', function () { if (dnsStep > 0) { dnsStep--; showDns(); } });
+  showDns();
+
+  // Chapter 3: routing network
+  var N = {
+    DEL: [190, 40, 'Delhi'], MUM: [60, 160, 'Mumbai'], NAG: [205, 130, 'Nagpur'],
+    HYD: [215, 205, 'Hyderabad'], BLR: [150, 280, 'Bengaluru'], CHN: [285, 270, 'Chennai']
+  };
+  var L = [['BLR', 'HYD'], ['BLR', 'MUM'], ['BLR', 'CHN'], ['CHN', 'HYD'], ['HYD', 'NAG'], ['MUM', 'NAG'], ['NAG', 'DEL'], ['MUM', 'DEL']];
+  var ROUTES = [['BLR', 'HYD', 'NAG', 'DEL'], ['BLR', 'MUM', 'DEL'], ['BLR', 'CHN', 'HYD', 'NAG', 'DEL'], ['BLR', 'MUM', 'NAG', 'DEL']];
+  var linksG = document.getElementById('links'), nodesG = document.getElementById('nodes'), pksG = document.getElementById('pks');
+  var linkEls = {};
+  L.forEach(function (l) {
+    var a = N[l[0]], b = N[l[1]], ln = document.createElementNS(SVGNS, 'line');
+    ln.setAttribute('x1', a[0]); ln.setAttribute('y1', a[1]); ln.setAttribute('x2', b[0]); ln.setAttribute('y2', b[1]);
+    ln.setAttribute('class', 'link'); linksG.appendChild(ln); linkEls[l[0] + l[1]] = ln;
+  });
+  Object.keys(N).forEach(function (k) {
+    var n = N[k], c = document.createElementNS(SVGNS, 'circle');
+    c.setAttribute('cx', n[0]); c.setAttribute('cy', n[1]); c.setAttribute('r', 9);
+    c.setAttribute('class', 'node' + (k === 'BLR' || k === 'DEL' ? ' end' : '')); nodesG.appendChild(c);
+    var t = document.createElementNS(SVGNS, 'text');
+    var dx = { DEL: 14, MUM: -10, NAG: 14, HYD: 14, BLR: -14, CHN: -6 }[k], anchor = { MUM: 'end', BLR: 'end', CHN: 'middle' }[k] || 'start';
+    var dy = k === 'CHN' ? 26 : 4;
+    t.setAttribute('x', n[0] + dx); t.setAttribute('y', n[1] + dy); t.setAttribute('text-anchor', anchor);
+    t.textContent = n[2] + (k === 'BLR' ? ' (you)' : k === 'DEL' ? ' (friend)' : ''); nodesG.appendChild(t);
+  });
+  var cutOn = false;
+  function routeOk(r) { for (var i = 0; i < r.length - 1; i++) { if (cutOn && ((r[i] === 'BLR' && r[i + 1] === 'HYD'))) return false; } return true; }
+  function routePts(r) { return r.map(function (k) { return [N[k][0], N[k][1]]; }); }
+  function routeLen(pts) { var s = 0; for (var i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; }
+  function at(pts, d) {
+    for (var i = 1; i < pts.length; i++) {
+      var seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (d <= seg) { var k = d / seg; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k]; }
+      d -= seg;
+    }
+    return pts[pts.length - 1];
+  }
+  var tray = document.getElementById('tray'), running = false;
+  document.getElementById('cutBtn').addEventListener('click', function () {
+    cutOn = !cutOn; this.setAttribute('aria-pressed', cutOn ? 'true' : 'false');
+    this.textContent = cutOn ? 'Repair the cable' : 'Cut Bengaluru to Hyderabad';
+    linkEls['BLRHYD'].classList.toggle('cut', cutOn);
+    document.getElementById('netNote').textContent = cutOn
+      ? 'The cable is cut. Press Send again. The routers in Bengaluru now send packets via Mumbai and Chennai. Everything still arrives.'
+      : 'Packets take different roads, so they can arrive out of order. Your friend\'s phone puts them back by their numbers.';
+  });
+  document.getElementById('sendPk').addEventListener('click', function () {
+    if (running) return; running = true;
+    pksG.innerHTML = ''; tray.innerHTML = '';
+    var ok = ROUTES.filter(routeOk), arrived = [], pk = [];
+    for (var i = 0; i < 6; i++) {
+      var r = ok[(i * 3 + (cutOn ? 1 : 0)) % ok.length], pts = routePts(r), len = routeLen(pts);
+      var speed = 0.11 + ((i * 37) % 5) * 0.012;
+      var g = document.createElementNS(SVGNS, 'g');
+      var c = document.createElementNS(SVGNS, 'circle'); c.setAttribute('r', 8); c.setAttribute('class', 'pk');
+      var t = document.createElementNS(SVGNS, 'text'); t.setAttribute('class', 'pkt'); t.setAttribute('text-anchor', 'middle'); t.setAttribute('dy', '3.5'); t.textContent = i + 1;
+      g.appendChild(c); g.appendChild(t); pksG.appendChild(g);
+      pk.push({ n: i + 1, pts: pts, len: len, start: i * 220, speed: speed, g: g, done: false, end: i * 220 + len / speed });
+    }
+    function place(p, d) { var xy = at(p.pts, d); p.g.setAttribute('transform', 'translate(' + xy[0].toFixed(1) + ',' + xy[1].toFixed(1) + ')'); }
+    function finish() {
+      arrived.forEach(function (n) { var b = document.createElement('b'); b.textContent = n; tray.appendChild(b); });
+      setTimeout(function () {
+        var span = document.createElement('span'); span.className = 'small'; span.textContent = ' put back in order: '; tray.appendChild(span);
+        [1, 2, 3, 4, 5, 6].forEach(function (n) { var b = document.createElement('b'); b.className = 'ok'; b.textContent = n; tray.appendChild(b); });
+        running = false;
+      }, reduced ? 0 : 500);
+    }
+    if (reduced) {
+      pk.slice().sort(function (a, b) { return a.end - b.end; }).forEach(function (p) { arrived.push(p.n); place(p, p.len); });
+      finish(); return;
+    }
+    var t0 = performance.now();
+    (function frame(now) {
+      var t = now - t0, all = true;
+      pk.forEach(function (p) {
+        if (p.done) return;
+        var d = Math.max(0, (t - p.start) * p.speed);
+        if (d >= p.len) { p.done = true; arrived.push(p.n); place(p, p.len); var b = document.createElement('b'); b.textContent = p.n; tray.appendChild(b); return; }
+        all = false; place(p, d);
+      });
+      if (!all) requestAnimationFrame(frame);
+      else { tray.innerHTML = ''; finish(); }
+    })(t0);
+  });
+
+  // Chapter 5: delay
+  var km = document.getElementById('km'), places = document.querySelectorAll('#places button');
+  var C_GLASS = 200000, C_AIR = 300000, GEO = 35786;
+  function updateKm() {
+    var d = +km.value;
+    var one = d / C_GLASS * 1000, two = one * 2, sat = (2 * GEO) / C_AIR * 1000;
+    document.getElementById('kmVal').textContent = fmt(d);
+    document.getElementById('fOne').textContent = one.toFixed(one < 10 ? 1 : 0) + ' ms';
+    document.getElementById('fTwo').textContent = two.toFixed(two < 10 ? 1 : 0) + ' ms';
+    document.getElementById('sOne').textContent = Math.round(sat) + ' ms';
+    var MAX = 260;
+    document.getElementById('fBar').style.width = Math.min(100, one / MAX * 100) + '%';
+    document.getElementById('fBar2').style.width = Math.min(100, two / MAX * 100) + '%';
+    document.getElementById('sBar').style.width = Math.min(100, sat / MAX * 100) + '%';
+    var st = document.getElementById('kmStatus');
+    if (two < 60) { st.className = 'status ok'; st.textContent = d.toLocaleString('en-IN') + ' ÷ 200 = ' + one.toFixed(1) + ' ms. Fast enough for video calls and online games to feel instant.'; }
+    else if (two < 150) { st.className = 'status ok'; st.textContent = d.toLocaleString('en-IN') + ' ÷ 200 = ' + one.toFixed(0) + ' ms. Fine for calls. Gamers start to notice a small delay.'; }
+    else { st.className = 'status bad'; st.textContent = d.toLocaleString('en-IN') + ' ÷ 200 = ' + one.toFixed(0) + ' ms. Round trip over 150 ms: on a call you may start talking over each other. Big companies keep copies of videos in Indian data centres to avoid this.'; }
+    places.forEach(function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-km') === d ? 'true' : 'false'); });
+  }
+  km.addEventListener('input', updateKm);
+  places.forEach(function (b) { b.addEventListener('click', function () { km.value = b.getAttribute('data-km'); updateKm(); }); });
+  updateKm();
+
+  // ---------- 3D undersea cable ----------
+  var STEPS = [
+    { key: 'fibre', t: 'Glass fibres: carry the light', d: 'Thin threads of very pure glass. Each one carries flashes of light, billions per second. A real cable has between a few and a few dozen pairs. Watch the light pulses run along them.', w: 'Without them: nothing to carry your message.' },
+    { key: 'jelly', t: 'Jelly in a tube: the cushion', d: 'The fibres sit loose in a thick jelly inside a small tube. When the cable bends or stretches, the glass can slide and does not crack.', w: 'Without it: sea water would creep in, and the glass would break when the cable bends.' },
+    { key: 'wires', t: 'Steel wires: the strength', d: 'Strong steel wires wrap around the tube. When a ship lowers the cable, kilometres of it hang from the ship. Its own weight pulls hard.', w: 'Without them: the cable would snap under its own weight on the way to the sea floor.' },
+    { key: 'copper', t: 'Copper tube: carries electricity', d: 'Light gets weaker as it travels. Every 60 to 100 km, a box called a repeater boosts it. The copper tube carries electricity from the shore to power these boxes, at thousands of volts.', w: 'Without it: the light would fade out within about a hundred km.' },
+    { key: 'poly', t: 'Plastic jacket: keeps water and electricity apart', d: 'A thick layer of polyethylene plastic. It keeps the high voltage in the copper away from the salty sea. The finished deep-sea cable is about 17 mm across, like a garden hose.', w: 'Without it: the electricity would leak into the sea, and the repeaters would die.' },
+    { key: 'armour', t: 'Armour: only near the shore', d: 'In shallow water, ships drop anchors and fishing boats drag nets. So near the coast the cable gets extra steel wires and a tough outer wrap. In the deep sea, 4 km down, there is nothing to hit it, so no armour is needed.', w: 'Without it: most cable breaks are caused by fishing and anchors. Near Mumbai there would be many more.' }
+  ];
+  var INFO = {
+    fibre: 'Glass fibres: carry your data as flashes of light.',
+    jelly: 'Jelly in a tube: lets the glass slide and keeps water out.',
+    wires: 'Steel wires: give strength so the cable does not snap.',
+    copper: 'Copper tube: carries power to the repeaters.',
+    poly: 'Plastic jacket: insulates and waterproofs.',
+    armour: 'Armour: extra steel near the shore, against anchors and nets.'
+  };
+  var NSTEP = STEPS.length;
+  var step = location.hash === '#full' ? NSTEP : 1;
+  var stepbar = document.getElementById('stepbar');
+  for (var si = 0; si < NSTEP; si++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  var selected = null;
+
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Drag to turn it, open the cut wider, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= NSTEP;
+  }
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(36, 1, 0.05, 400);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(5, 8, 7); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-6, -2, 5); scene.add(fill);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var mover = new THREE.Group(); pivot.add(mover);
+    var cable = new THREE.Group(); cable.rotation.z = -Math.PI / 2; mover.add(cable); // local +Y becomes world +X
+    var baseY = -0.35; pivot.rotation.y = baseY;
+
+    // 1 unit = 1 mm. Layers are stripped back in steps so you can see each one.
+    var Y0 = -34;
+    function rect(r0, r1, y0, y1) { return [[r0, y0], [r1, y0], [r1, y1], [r0, y1]]; }
+    var FIB_COLS = [0x2f6fd6, 0xe67e22, 0x2e9e4f, 0x8b5a2b, 0x7f8c8d, 0xf4f4f4, 0xd63031, 0x222222];
+    var LAYERS = [
+      { key: 'fibre', step: 1, end: 16, rods: { n: 8, ring: 0.62, r: 0.22 }, col: 0x39c6f0, metal: 0.1, rough: 0.3 },
+      { key: 'jelly', step: 2, end: 12.5, polys: [rect(0.001, 1.15, Y0, 12.5)], tube: rect(1.15, 1.45, Y0, 12.5), col: 0xf3c94a, real: 0xe9e2c8, metal: 0, rough: 0.4, alpha: 0.38 },
+      { key: 'wires', step: 3, end: 9, rods: [{ n: 12, ring: 1.95, r: 0.48 }, { n: 15, ring: 3.25, r: 0.68 }], col: 0xc9d1d9, real: 0x8e98a2, metal: 0.3, rough: 0.45 },
+      { key: 'copper', step: 4, end: 5.5, polys: [rect(3.95, 4.6, Y0, 5.5)], col: 0xe0823a, real: 0xb87333, metal: 0.35, rough: 0.45 },
+      { key: 'poly', step: 5, end: 2, polys: [rect(4.6, 8.5, Y0, 2)], col: 0xe9eef2, real: 0x1d1f22, metal: 0, rough: 0.7 },
+      { key: 'armour', step: 6, end: -2, rods: [{ n: 24, ring: 9.6, r: 1.05 }], polys: [rect(10.65, 11.6, Y0, -4)], col: 0x6f7f8e, real: 0x3a3c3e, metal: 0.2, rough: 0.6 }
+    ];
+    var VIEW = [ // per step: radius to frame, and centre along the cable
+      { R: 1.6, x: 9 }, { R: 2.2, x: 8 }, { R: 4.6, x: 6 }, { R: 5.5, x: 5 }, { R: 10.5, x: 3 }, { R: 14, x: 2 }
+    ];
+    var PHI_C = -0.45, cut = 90 * Math.PI / 180, real = false;
+    var jellyTubeMat = new THREE.MeshStandardMaterial({ color: 0xaab4be, metalness: 0.3, roughness: 0.45, side: THREE.DoubleSide });
+
+    LAYERS.forEach(function (l) {
+      l.mat = new THREE.MeshStandardMaterial({ color: l.col, metalness: l.metal, roughness: l.rough, side: THREE.DoubleSide, transparent: !!l.alpha, opacity: l.alpha || 1, depthWrite: !l.alpha });
+      l.group = new THREE.Group(); cable.add(l.group);
+      if (l.key === 'fibre') {
+        l.fmats = FIB_COLS.map(function (c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }); });
+      }
+    });
+    function inCut(a) {
+      if (cut < 0.001) return false;
+      var d = Math.atan2(Math.sin(a - PHI_C), Math.cos(a - PHI_C));
+      return Math.abs(d) < cut / 2;
+    }
+    function latheInto(group, poly, mat, k) {
+      var start = PHI_C + cut / 2, len = Math.PI * 2 - cut;
+      var pts = poly.map(function (p) { return new THREE.Vector2(p[0], p[1]); }); pts.push(pts[0].clone());
+      var m = new THREE.Mesh(new THREE.LatheGeometry(pts, 96, cut > 0.001 ? start : 0, cut > 0.001 ? len : Math.PI * 2), mat);
+      m.userData.key = k; group.add(m);
+      if (cut > 0.001) {
+        [start, start + len].forEach(function (phi) {
+          var shape = new THREE.Shape(poly.map(function (p) { return new THREE.Vector2(p[0], p[1]); }));
+          var capMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+          capMesh.rotation.y = phi - Math.PI / 2; capMesh.userData.key = k; group.add(capMesh);
+        });
+      }
+    }
+    var rodGeoCache = {};
+    function rebuild(l) {
+      while (l.group.children.length) { var c = l.group.children.pop(); if (c.geometry && !c.userData.shared) c.geometry.dispose(); }
+      if (l.polys) l.polys.forEach(function (poly) { latheInto(l.group, poly, l.mat, l.key); });
+      if (l.tube) latheInto(l.group, l.tube, jellyTubeMat, l.key);
+      if (l.rods) {
+        (Array.isArray(l.rods) ? l.rods : [l.rods]).forEach(function (rd) {
+          var top = l.key === 'armour' ? -2 : l.end, h = top - Y0;
+          var gk = rd.r + '_' + h;
+          if (!rodGeoCache[gk]) rodGeoCache[gk] = new THREE.CylinderGeometry(rd.r, rd.r, h, 14);
+          for (var i = 0; i < rd.n; i++) {
+            var a = i / rd.n * Math.PI * 2 + (rd.ring > 1 ? 0.13 : 0);
+            if (l.key !== 'fibre' && inCut(a)) continue;
+            var mat = (l.key === 'fibre' && real) ? l.fmats[i % 8] : l.mat;
+            var m = new THREE.Mesh(rodGeoCache[gk], mat);
+            m.position.set(rd.ring * Math.sin(a), Y0 + h / 2, rd.ring * Math.cos(a));
+            m.userData.key = l.key; m.userData.shared = true; l.group.add(m);
+          }
+        });
+      }
+    }
+    function rebuildAll() { LAYERS.forEach(rebuild); }
+    rebuildAll();
+
+    // Light pulses running along the fibres
+    var pulseMat = new THREE.MeshBasicMaterial({ color: 0xfff4b0 });
+    var pulseGeo = new THREE.SphereGeometry(0.2, 10, 8);
+    var pulses = [];
+    var fl = LAYERS[0].rods;
+    for (var pi = 0; pi < fl.n; pi++) {
+      for (var q = 0; q < 3; q++) {
+        var a = pi / fl.n * Math.PI * 2, s = new THREE.Mesh(pulseGeo, pulseMat);
+        s.scale.set(1.25, 2.6, 1.25);
+        s.position.set(fl.ring * Math.sin(a), 0, fl.ring * Math.cos(a));
+        s.userData.off = q / 3 + pi * 0.11; s.userData.key = 'fibre';
+        cable.add(s); pulses.push(s);
+      }
+    }
+    var playing = !reduced;
+    var playBtn = document.getElementById('playBtn');
+    function setPlayBtn() { playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false'); playBtn.textContent = playing ? 'Pause light' : 'Play light'; }
+    setPlayBtn();
+    playBtn.addEventListener('click', function () { playing = !playing; setPlayBtn(); });
+
+    var fadeLayer = null, fadeStart = 0;
+    var camDist = 0, camX = 0, wantDist = 0, wantX = 0;
+    var DIR = new THREE.Vector3(0.38, 0.45, 1).normalize();
+    function viewFor(st) {
+      var v = VIEW[st - 1], aspect = camera.aspect || 1;
+      var k = aspect < 1.1 ? 3.3 : 2.8;
+      wantDist = v.R * k + 22; wantX = v.x;
+    }
+    function applyStep(animate) {
+      LAYERS.forEach(function (l) { l.group.visible = l.step <= step; l.mat.emissive.setHex(0x000000); });
+      fadeLayer = null;
+      if (animate && !reduced) {
+        fadeLayer = LAYERS[step - 1]; fadeStart = performance.now();
+        fadeLayer.mat.transparent = true; fadeLayer.mat.opacity = 0;
+      }
+      viewFor(step);
+      if (!animate || reduced) { camDist = wantDist; camX = wantX; }
+      selected = null; showCaption();
+    }
+    function setColours() {
+      LAYERS.forEach(function (l) { l.mat.color.setHex(real && l.real ? l.real : l.col); });
+      rebuild(LAYERS[0]);
+    }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(280, w * 0.85)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = w / h < 1.1 ? 40 : 36; camera.updateProjectionMatrix();
+      viewFor(step);
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(cable.children, true).filter(function (h) { return h.object.parent.visible && h.object.visible; });
+      var solid = hits.filter(function (h) { return h.object.userData.key !== 'jelly' || h.object.material === jellyTubeMat; });
+      var hit = solid[0] || hits[0];
+      LAYERS.forEach(function (l) { l.mat.emissive.setHex(0x000000); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      LAYERS.forEach(function (l) { if (l.key === selected) l.mat.emissive.setHex(0x6a4500); });
+      showCaption();
+    }
+
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var cutIn = document.getElementById('cut'), pending = false;
+    cutIn.addEventListener('input', function () {
+      document.getElementById('cutVal').textContent = cutIn.value;
+      cut = (+cutIn.value) * Math.PI / 180;
+      if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; rebuildAll(); }); }
+    });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    var pulseT = 0, lastT = 0;
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = lastT ? Math.min(50, t - lastT) : 16; lastT = t;
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.25;
+      camDist += (wantDist - camDist) * 0.08; camX += (wantX - camX) * 0.08;
+      mover.position.x = -camX;
+      camera.position.copy(DIR).multiplyScalar(camDist); camera.lookAt(0, 0, 0);
+      if (playing) pulseT += dt / 2600;
+      var fEnd = LAYERS[0].end, span = fEnd - Y0;
+      pulses.forEach(function (p) {
+        var f = (pulseT + p.userData.off) % 1;
+        p.position.y = Y0 + f * span;
+        p.visible = step >= 1;
+      });
+      if (fadeLayer) {
+        var k = Math.min(1, (t - fadeStart) / 700);
+        fadeLayer.mat.opacity = k * (fadeLayer.alpha || 1);
+        var glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeLayer.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0);
+        if (t - fadeStart > 1400) {
+          fadeLayer.mat.opacity = fadeLayer.alpha || 1;
+          fadeLayer.mat.transparent = !!fadeLayer.alpha;
+          fadeLayer.mat.emissive.setHex(0x000000);
+          fadeLayer = null;
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D cable could not load on this device. Use the steps below: each one describes the next layer.</div>';
+    ['cut', 'realBtn', 'playBtn'].forEach(function (id) { document.getElementById(id).disabled = true; });
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
