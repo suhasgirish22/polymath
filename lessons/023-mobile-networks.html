@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 23: Mobile networks (4G/5G)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.w { color: var(--warn); }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Waves */
+.wave { animation: slide 1.6s linear infinite; }
+@keyframes slide { to { transform: translateX(var(--wl, 60px)); } }
+.figtext { font-family: var(--font-body); font-size: 12px; fill: var(--ink); }
+.figmuted { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+
+/* Cells and handover */
+.cells .hex { fill: var(--accent-soft); stroke: var(--line); stroke-width: 2; transition: fill .3s, stroke .3s; }
+.cells .hex.on { stroke: var(--accent); }
+.cells .tw { fill: var(--ink); }
+.cells .link { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 5; }
+.sig { display: grid; gap: 6px; }
+.sig .r { display: grid; grid-template-columns: 70px 1fr 82px; gap: 8px; align-items: center; font-size: 0.95rem; }
+.sig .track { height: 14px; border-radius: 7px; background: var(--bg); overflow: hidden; }
+.sig .fill { height: 100%; width: 0; background: var(--steel); border-radius: 7px; transition: width .2s; }
+.sig .r.on .fill { background: var(--accent); }
+.sig .r.on b { color: var(--accent); }
+
+/* Sharing pipe */
+.pipe { height: 26px; border-radius: 13px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; position: relative; }
+.pipe .mine { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); min-width: 3px; transition: width .3s; }
+.crowd { display: flex; flex-wrap: wrap; gap: 3px; min-height: 20px; }
+.crowd i { width: 9px; height: 14px; border-radius: 2px; background: var(--steel); opacity: .6; }
+.crowd i.me { background: var(--accent); opacity: 1; }
+
+/* Timeline */
+.tl .dot { fill: var(--surface); stroke: var(--line); stroke-width: 3; cursor: pointer; transition: fill .3s, stroke .3s; }
+.tl .dot.on { fill: var(--accent); stroke: var(--accent); }
+.tl .lbl { font-family: var(--font-display); font-weight: 800; font-size: 15px; fill: var(--ink); text-anchor: middle; }
+.tl .yr { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); text-anchor: middle; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) {
+  .wave { animation: none; }
+  .sig .fill, .pipe .mine, .cells .hex, .tl .dot { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 23 of 365</span>
+    <span class="chip">Week 4: Everyday tech</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why do full 5G bars at a cricket match still mean nothing loads?</h1>
+  <p class="lead">Today you will tune a radio wave, build a real mobile tower part by part, drive past three towers, and share one tower with a whole stadium.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You are at an IPL match in Chinnaswamy Stadium. About 35,000 people are around you. Your phone shows <b>5G</b> and <b>full bars</b>.</p>
+  <p class="say">You try to send one photo on WhatsApp. It shows the small clock for two minutes.</p>
+  <p class="say"><b>Full signal. No internet. What is going on?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The tower is too far away</button>
+    <button type="button" data-a="0">The stadium lights block the radio waves</button>
+    <button type="button" data-a="1">Thousands of phones are sharing the same tower at the same moment</button>
+    <button type="button" data-a="0">5G does not work in open air</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Your phone is a tiny radio station</h2>
+  <p>Yesterday your WhatsApp message rode as light inside glass. But no glass reaches your pocket. So how does it get from your phone to the network?</p>
+  <p>By <b>radio waves</b>. Your phone is a small radio station. It sends and receives, at the same time, all day.</p>
+  <p>Think of ripples in a pond. Each ripple is a wave. How many ripples pass you every second is called the <b>frequency</b>. 1 MHz means one million waves every second.</p>
+  <p>The gap between two ripples is the <b>wavelength</b>. There is a simple rule: wavelength in metres = 300 &divide; frequency in MHz. Pick a band that phones in India use:</p>
+  <div class="row" id="bandBtns">
+    <button type="button" data-f="700" aria-pressed="true">700 MHz</button>
+    <button type="button" data-f="1800">1800 MHz</button>
+    <button type="button" data-f="3500">3500 MHz</button>
+    <button type="button" data-f="26000">26 GHz</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 130" role="img" aria-labelledby="wTitle">
+      <title id="wTitle">A radio wave whose ripples get closer together as the frequency goes up</title>
+      <defs><clipPath id="wClip"><rect x="20" y="10" width="320" height="80"/></clipPath></defs>
+      <line x1="20" y1="50" x2="340" y2="50" stroke="var(--line)" stroke-width="1"/>
+      <g clip-path="url(#wClip)"><path id="wavePath" class="wave" fill="none" stroke="var(--accent)" stroke-width="3"/></g>
+      <g id="wlMark"><line id="wlLine" x1="20" y1="100" x2="80" y2="100" stroke="var(--ink)" stroke-width="2"/>
+        <line id="wlL" x1="20" y1="94" x2="20" y2="106" stroke="var(--ink)" stroke-width="2"/><line id="wlR" x1="80" y1="94" x2="80" y2="106" stroke="var(--ink)" stroke-width="2"/></g>
+      <text id="wlText" x="20" y="122" class="figtext">one wavelength</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Wavelength</div><div class="big" id="wlOut">43 cm</div></div>
+    <div class="tile"><div class="small">Reach, open ground</div><div class="big" id="rangeOut">10 km</div></div>
+    <div class="tile"><div class="small">Width of radio "road"</div><div class="big" id="bwOut">10 MHz</div></div>
+  </div>
+  <p id="bandNote" class="note"></p>
+  <p>See the trade? <b>Low frequencies</b> travel far and pass through walls, like the deep boom of a wedding DJ that you hear three houses away. <b>High frequencies</b> fade fast and get blocked, like a whistle. But high bands have much wider "roads" free, so they carry far more data.</p>
+  <p class="small">How "reach" is worked out: with the same power and open ground, signal loss grows with distance &times; frequency. So 3500 MHz reaches 700 &divide; 3500 = one fifth as far. If 700 MHz reaches 10 km, 3500 MHz reaches about 2 km. Walls and trees make high bands even worse.</p>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Build a mobile tower, part by part</h2>
+  <p>You have seen these towers on rooftops and empty plots. Most people think the whole tower is "the antenna". It is not. The real antennas are just a few boxes at the top.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn the tower. Use the <b>cover</b> slider to look inside an antenna.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="playBtn" aria-pressed="true">Pause waves</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cover" class="ctrl">
+    <span class="small">Open the antenna covers: <span id="coverVal" class="mono">0</span>%</span>
+    <input id="cover" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small">Sizes are real, in metres. The tower is 30 m tall, like a 10-storey building. Each antenna box is about 1.4 m tall. The colours are only for learning. Press "Real colours" at the end.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Drive past three towers. Who catches your call?</h2>
+  <p>One tower cannot cover a whole city. So the city is cut into small areas called <b>cells</b>. Each tower serves the cells around it. That is why it is called a "cell phone".</p>
+  <p>Now you are in an auto, talking on the phone. You move away from one tower and towards the next. Your phone keeps measuring every tower it can hear. When a new tower is clearly stronger, the network moves your call to it. This is called a <b>handover</b>. It takes a fraction of a second. You do not notice.</p>
+  <p>Drag the slider to move the auto, or press <b>Drive</b>:</p>
+  <div class="fig">
+    <svg class="cells" id="cells" viewBox="0 0 360 190" role="img" aria-labelledby="cTitle">
+      <title id="cTitle">Three towers, each in its own hexagon cell, beside a road. A phone moves along the road and a dashed line shows which tower it is using.</title>
+      <g id="hexes"></g>
+      <line x1="10" y1="160" x2="350" y2="160" stroke="var(--muted)" stroke-width="10" opacity="0.35" stroke-linecap="round"/>
+      <line x1="10" y1="160" x2="350" y2="160" stroke="var(--surface)" stroke-width="1.5" stroke-dasharray="10 10"/>
+      <line id="linkLine" class="link" x1="0" y1="0" x2="0" y2="0"/>
+      <g id="towers"></g>
+      <g id="phone"><rect x="-7" y="-12" width="14" height="24" rx="3" fill="var(--water)" stroke="var(--surface)" stroke-width="1.5"/><rect x="-4" y="-8" width="8" height="13" rx="1" fill="var(--surface)" opacity="0.8"/></g>
+      <text x="10" y="186" class="figmuted">0 km</text><text x="350" y="186" class="figmuted" text-anchor="end">6 km</text>
+    </svg>
+  </div>
+  <label for="pos" class="ctrl">
+    <span><b>Auto's position:</b> <span id="posVal" class="mono">0.4</span> km</span>
+    <input id="pos" type="range" min="0" max="6" step="0.05" value="0.4">
+  </label>
+  <div class="row"><button type="button" id="driveBtn" class="primary">Drive</button><span class="small">Signal your phone hears from each tower:</span></div>
+  <div class="sig" id="sig"></div>
+  <div id="hoStatus" class="status ok"></div>
+  <p>Signal is measured in <b>dBm</b>. The numbers are negative. Closer to zero is stronger. About -80 is very good. About -110 is very weak. Every 10 lower means the signal is 10 times weaker.</p>
+  <p>Notice: the phone does not switch the moment the next tower is a tiny bit stronger. It waits until the new one is at least <b>3 dB</b> stronger. Without this wait, a phone standing in the middle would jump back and forth all the time, and calls would break.</p>
+  <p class="w">Without cells: one giant tower would have to serve the whole city on the same radio road. Everyone would get a tiny share, and your phone would need lots of power to shout that far.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Signal bars are not speed</h2>
+  <p>Here is the puzzle answer. Your bars only show how <b>loud</b> the tower sounds to your phone. They do not show how many other people are using that same tower.</p>
+  <p>Think of a road. The bars tell you that the road is smooth. They do not tell you about the traffic jam.</p>
+  <p>How much data one slice of a tower can carry has a real limit. An engineer called Claude Shannon found it in 1948:</p>
+  <p class="note mono" style="text-align:center">speed limit = road width &times; log<sub>2</sub>(1 + signal &divide; noise)</p>
+  <p>A wider road (more MHz) or a cleaner signal gives more speed. Then that speed is <b>shared</b> by everyone using the slice. Try it:</p>
+  <div class="row" id="genBtns">
+    <button type="button" data-g="4" >4G (20 MHz road, 2 antenna streams)</button>
+    <button type="button" data-g="5" aria-pressed="true">5G (100 MHz road, 4 streams)</button>
+  </div>
+  <label for="snr" class="ctrl">
+    <span><b>Signal quality:</b> <span id="snrVal" class="mono">20</span> dB <span class="small">(signal is <span id="snrX">100</span> times louder than the noise)</span></span>
+    <input id="snr" type="range" min="0" max="25" step="1" value="20">
+  </label>
+  <label for="users" class="ctrl">
+    <span><b>People using your slice of the tower right now:</b> <span id="usersVal" class="mono">3</span></span>
+    <input id="users" type="range" min="0" max="100" step="1" value="14">
+  </label>
+  <div class="row">
+    <button type="button" id="preHome">3 am at home</button>
+    <button type="button" id="preMall">Busy mall</button>
+    <button type="button" id="preIpl">IPL match</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Whole slice can carry</div><div class="big"><span id="capOut">0</span> Mbps</div></div>
+    <div class="tile"><div class="small">Your share</div><div class="big"><span id="shareOut">0</span> Mbps</div></div>
+  </div>
+  <div class="pipe" aria-hidden="true"><div class="mine" id="mine"></div></div>
+  <div class="crowd" id="crowd" aria-hidden="true"></div>
+  <p class="small" id="crowdNote"></p>
+  <div id="shareStatus" class="status ok"></div>
+  <p class="small">How the numbers are worked out: Shannon's limit &times; number of streams &times; 0.5, because about half is lost to control messages and error checks in real networks. Then divided by the people using it.</p>
+  <p>This is why telecom companies park <b>cells on wheels</b> (a tower on a truck) outside big matches, rallies and the Kumbh Mela. More towers means more slices, so fewer people share each one.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>From 1G to 5G: what changed each time?</h2>
+  <p>The "G" means <b>generation</b>. Roughly every ten years, phones and towers learned a new way to talk. Tap a generation, or press Next:</p>
+  <div class="fig">
+    <svg class="tl" id="tl" viewBox="0 0 360 90" role="img" aria-labelledby="tlTitle">
+      <title id="tlTitle">A timeline of five mobile generations, from 1G in the 1980s to 5G in the 2020s</title>
+      <line x1="30" y1="40" x2="330" y2="40" stroke="var(--line)" stroke-width="4"/>
+      <g id="tlDots"></g>
+    </svg>
+  </div>
+  <div class="explain" id="tlText" aria-live="polite"></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Typical real speed</div><div class="big" id="tlSpeed">0</div></div>
+    <div class="tile"><div class="small">One 4 MB photo takes</div><div class="big" id="tlPhoto">0</div></div>
+  </div>
+  <div class="row">
+    <button type="button" id="tlPrev">Back</button>
+    <button type="button" id="tlNext" class="primary">Next</button>
+  </div>
+  <p>So what is really new in 5G? Three things:</p>
+  <ul class="plain">
+    <li><b>Wider roads.</b> 100 MHz in the 3500 MHz band, against 10 to 20 MHz for most 4G. Five times the width means about five times the speed.</li>
+    <li><b>Many small antennas that aim.</b> The grid you saw inside the cover in Chapter 2 can point a narrow beam at your phone, like a torch instead of a tube light. Less signal is wasted, and different beams can serve different people at once.</li>
+    <li><b>Shorter delay.</b> A 4G round trip to the network is often 30 to 50 ms. 5G can bring it down to about 10 to 20 ms. That matters for video calls and games.</li>
+  </ul>
+  <p>India switched on 5G on 1 October 2022. By late 2025, more than 5 lakh 5G base stations were running across the country.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"More signal bars means faster internet."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Bars only show signal strength. Speed also depends on how many people share the tower and how wide its radio road is. Full bars in a crowd can be slower than two bars in an empty field.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"You need a new SIM card to use 5G."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Your 4G SIM works for 5G in India. You need a 5G phone, a 5G plan and a 5G tower nearby. The SIM only proves who you are.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Radiation from mobile towers is like X-rays and damages DNA."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Radio waves carry far too little energy per wave to break DNA. X-rays carry billions of times more. The WHO has found no proven health harm from mobile networks at the levels allowed. India's limit is also stricter: one tenth of the international guideline.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (ABOUT 15 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/g-gGeAe-PJA" title="The Truth About 5G, by Real Engineering" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=g-gGeAe-PJA" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The Truth About 5G</b><br><span style="color:#C3CAD1;font-size:.9rem">Real Engineering, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 5. It is from 2020 and made for the US, so the high "millimetre wave" band gets a lot of time. In India, most 5G uses 3500 MHz. Pause when he talks about wavelength and range. Say the Chapter 1 rule first.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four ways to see the network yourself</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Find your real signal number. On most Android phones: Settings &gt; About phone &gt; SIM status (the path changes by brand). Look for a number like -95 dBm. Check it in your room and near a window. How much does one wall cost?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Find the nearest tower to your home. Count the antenna boxes at the top. In which three directions do they face? Which one faces your house?</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Run a speed test on mobile data at about 11 am and again at about 9 pm. Same place, same bars. If the evening is slower, that is sharing (Chapter 4).</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>If calls drop inside your home, turn on Wi-Fi calling in your phone's call settings. Your calls then go over your home fibre (Day 22) instead of the weak radio link.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why does 700 MHz reach your basement better than 3500 MHz?</summary><p>Lower frequency, longer waves. They lose less strength over distance and pass through walls better. In open ground, 3500 MHz reaches only about one fifth as far for the same power.</p></details>
+  <details><summary>2. Why does a mobile tower usually have three groups of antennas, facing different ways?</summary><p>Each group covers one 120&deg; slice (a sector). Three slices means three times the people can be served, and the power goes only where people are.</p></details>
+  <details><summary>3. Full bars, but slow. Give the most likely reason.</summary><p>Too many people are sharing the same slice of the tower. Bars show signal strength, not traffic. The slice's speed is split among everyone using it.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 22, How the internet works):</b></p>
+  <details><summary>4. What does DNS do when you type irctc.co.in?</summary><p>It turns the name into the number address (IP address) that computers use. It is the internet's contact list.</p></details>
+  <details><summary>5. Roughly how long does light take to cross 2,200 km of glass fibre?</summary><p>About 11 ms. Light in glass travels about 200 km every millisecond: 2,200 &divide; 200 = 11.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 16, Sleep):</b></p>
+  <details><summary>6. What are the two forces that make you sleepy?</summary><p>Sleep pressure (adenosine that builds up while you are awake) and the body clock (a 24-hour rhythm that pushes you to stay awake, strongest in the evening, weakest near 4 am).</p></details>
+  <details><summary>7. You cut your sleep from 8 hours to 6 by waking earlier. Which kind of sleep do you lose most?</summary><p>REM sleep. Deep sleep comes early in the night. REM is longest in the last cycles, near morning.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: radio waves and frequency, what is on a tower, cells and handover, why bars are not speed, and what 5G changed.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. My phone talks to the tower using..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 22, the internet:</b> radio is only the last few hundred metres. At the tower, your packets join a fibre (or a microwave dish link) and ride as light from there.</li>
+    <li><b>Week 2, money:</b> radio bands are owned by the government and sold in auctions. The 2022 5G auction raised about &#8377;1.5 lakh crore. That cost is part of your monthly recharge.</li>
+    <li><b>Physics (Week 5, light):</b> radio waves, light and X-rays are the same family of waves. Only the wavelength is different. Your microwave oven uses 2,450 MHz, close to Wi-Fi.</li>
+    <li><b>Tomorrow, GPS:</b> your phone also hears radio from satellites about 20,000 km up. It never talks back to them. So how does it know where you are?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Main mobile bands in India</caption>
+        <thead><tr><th>Band</th><th>Wavelength</th><th>Mostly used for</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">700 MHz</td><td class="mono">43 cm</td><td>Jio 5G low band. Long reach, indoors</td></tr>
+          <tr><td class="mono">850 / 900 MHz</td><td class="mono">33 to 35 cm</td><td>4G and 2G coverage, villages</td></tr>
+          <tr><td class="mono">1800 MHz</td><td class="mono">17 cm</td><td>Main 4G band in cities</td></tr>
+          <tr><td class="mono">2300 MHz</td><td class="mono">13 cm</td><td>Extra 4G capacity in cities</td></tr>
+          <tr><td class="mono">3300 to 3670 MHz</td><td class="mono">about 9 cm</td><td>Main 5G band (called n78)</td></tr>
+          <tr><td class="mono">26 GHz</td><td class="mono">about 1 cm</td><td>5G "millimetre wave". Very fast, very short reach</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Cell / sector:</b> the area one antenna group serves. Most towers have 3 sectors of 120&deg;.</li>
+      <li><b>Handover:</b> moving your call or data from one cell to the next while you move.</li>
+      <li><b>dBm:</b> signal strength. -80 very good, -95 fine, -110 very weak. 10 dB less = 10 times weaker.</li>
+      <li><b>MIMO and beamforming:</b> many antennas working together to send several streams or aim a beam.</li>
+      <li><b>VoLTE:</b> voice calls sent as data packets over 4G, instead of the old 2G or 3G call system.</li>
+      <li><b>5G NSA vs SA:</b> non-standalone 5G borrows a 4G "brain" for control. Standalone 5G has its own. In India, Jio built standalone 5G, Airtel started with non-standalone.</li>
+      <li><b>Backhaul:</b> the link from the tower to the rest of the network, by fibre or microwave dish.</li>
+      <li><b>India dates:</b> first mobile call 31 July 1995 (Kolkata). 4G from 2012. Jio launched in September 2016 and data prices crashed. 5G from 1 October 2022.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="022-how-the-internet-works.html">&larr; Day 22: How the internet works</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 24, GPS (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl23-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function svgEl(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'The signal is fine. The problem is <b>sharing</b>. One slice of a tower has a fixed amount of speed, and thousands of phones are splitting it at the same moment. Bars show how loud the tower is, not how crowded. Chapter 4 lets you try it.';
+    });
+  });
+
+  // Chapter 1: bands
+  var BANDS = {
+    700: { bw: 10, note: '700 MHz: waves as long as your forearm. They travel far and go deep into buildings. Jio uses it for 5G so you get signal indoors and in villages. But the road is narrow, so it is not very fast.' },
+    1800: { bw: 20, note: '1800 MHz: the main 4G band in Indian cities. A good middle: decent reach and a medium-width road.' },
+    3500: { bw: 100, note: '3500 MHz: the main 5G band in India. The road is 100 MHz wide, so it is very fast. But each tower covers a much smaller area, so you need many more towers.' },
+    26000: { bw: 400, note: '26 GHz ("millimetre wave"): waves about 1 cm long. Huge speed, but even a hand, a leaf or a window can block it. Useful only in small busy spots like stadiums and offices.' }
+  };
+  var bandBtns = document.querySelectorAll('#bandBtns button');
+  function showBand(f) {
+    var wl = 300 / f; // metres
+    document.getElementById('wlOut').textContent = wl >= 0.1 ? Math.round(wl * 100) + ' cm' : (wl * 100).toFixed(1) + ' cm';
+    var r = 10 * 700 / f;
+    document.getElementById('rangeOut').textContent = r >= 1 ? (r >= 9.95 ? '10' : r.toFixed(1)) + ' km' : Math.round(r * 1000) + ' m';
+    document.getElementById('bwOut').textContent = BANDS[f].bw + ' MHz';
+    document.getElementById('bandNote').textContent = BANDS[f].note;
+    // Draw the wave: screen wavelength on a log scale so every band is visible
+    var px = { 700: 120, 1800: 66, 3500: 38, 26000: 14 }[f];
+    var d = 'M' + (20 - px * 2) + ',50';
+    for (var x = 20 - px * 2; x <= 340 + px; x += 2) d += ' L' + x.toFixed(1) + ',' + (50 - 26 * Math.sin((x - 20) / px * Math.PI * 2)).toFixed(1);
+    var wp = document.getElementById('wavePath');
+    wp.setAttribute('d', d);
+    wp.style.setProperty('--wl', px + 'px');
+    wp.style.animationDuration = (1.6 * px / 60) + 's';
+    document.getElementById('wlLine').setAttribute('x2', 20 + px);
+    document.getElementById('wlR').setAttribute('x1', 20 + px); document.getElementById('wlR').setAttribute('x2', 20 + px);
+    document.getElementById('wlText').textContent = 'one wavelength (not to scale between bands)';
+  }
+  bandBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      bandBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      showBand(+b.getAttribute('data-f'));
+    });
+  });
+  showBand(700);
+
+  // ---------- 3D tower ----------
+  var STEPS = [
+    { key: 'base', t: 'Concrete foundation', d: 'We start at the ground. A heavy block of concrete, with steel bolts, holds the tower down.', w: 'Without it: a monsoon storm would push a 30 m tower over.' },
+    { key: 'mast', t: 'The steel mast', d: 'A steel frame about 30 m tall, like a 10-storey building. Its only job is to lift the antennas high.', w: 'Without it: buildings and trees would block the signal. High up, the tower can "see" over the rooftops.' },
+    { key: 'panel', t: 'Antenna panels: three slices', d: 'The grey-blue boxes are the real antennas. There are three. Each faces a different way and covers one 120 degree slice, called a sector. The moving rings show their radio waves.', w: 'Without three slices: one tower would serve everyone on one shared road. With three, it serves about three times as many people.' },
+    { key: 'elem', t: 'Inside: a grid of tiny antennas', d: 'Open the cover. Inside are rows of small crossed metal pieces, each a tiny antenna. A 5G panel can have 64 or more. Working together, they can aim a beam at your phone.', w: 'Without the grid: the signal would spread everywhere, like a tube light. The grid works more like a torch.' },
+    { key: 'rru', t: 'Radio units', d: 'Behind each antenna is a box called the radio unit. It turns data into radio waves to send, and radio waves back into data.', w: 'Without it: the antenna would have nothing to send. Data from the fibre cannot leave as light; it must become radio.' },
+    { key: 'cable', t: 'Cables down the mast', d: 'A thin fibre cable carries data up and down. A thick cable carries electricity up to the radio units.', w: 'Without them: the radios at the top would have no power and no connection to the brain at the bottom.' },
+    { key: 'cab', t: 'Cabinet: the brain and the batteries', d: 'At the bottom sits a cabinet. Its computer decides which phone talks when, and handles handovers. Batteries keep it running during power cuts.', w: 'Without it: thousands of phones would talk over each other, and the tower would die in every power cut.' },
+    { key: 'link', t: 'Backhaul: the road to the internet', d: 'Finally, the tower must reach the rest of the network. Here it uses a microwave dish to talk to the next tower, and a fibre in the ground. This is where Day 22 begins.', w: 'Without it: the tower could hear your phone, but could not send your message anywhere.' }
+  ];
+  var INFO = {
+    base: 'Foundation: concrete that holds the tower down.',
+    mast: 'Mast: steel frame that lifts the antennas above rooftops.',
+    panel: 'Antenna panel (cover): one of three, each covering a 120 degree slice.',
+    elem: 'Antenna grid: many tiny antennas that work together and aim the signal.',
+    rru: 'Radio unit: turns data into radio waves and back.',
+    cable: 'Cables: fibre for data, thick cable for power.',
+    cab: 'Cabinet: the brain that schedules phones, plus backup batteries.',
+    link: 'Backhaul: microwave dish and fibre linking the tower to the network.'
+  };
+  var N = STEPS.length;
+  var step = location.hash === '#full' ? N : 1;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  var selected = null;
+
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Now drag to turn it, open the covers, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= N;
+  }
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 300);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(20, 40, 30); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-20, 10, 10); scene.add(fill);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var baseY = -0.1; pivot.rotation.y = baseY;
+
+    // Ground (context, not a step)
+    var ground = new THREE.Mesh(new THREE.CircleGeometry(16, 48), new THREE.MeshStandardMaterial({ color: 0x8f978a, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.userData.key = 'ground'; pivot.add(ground);
+
+    // Parts: 1 unit = 1 metre
+    var PARTS = {
+      base:  { step: 1, col: 0xb89a74, real: 0xa3a39b, metal: 0, rough: 0.95 },
+      mast:  { step: 2, col: 0xe0772e, real: 0xb0b8be, metal: 0.6, rough: 0.45 },
+      panel: { step: 3, col: 0x5a9fd6, real: 0xe9eae6, metal: 0, rough: 0.6 },
+      elem:  { step: 4, col: 0xf2b233, real: 0xc08a3e, metal: 0.7, rough: 0.35 },
+      rru:   { step: 5, col: 0x7b6bd6, real: 0x7d8288, metal: 0.3, rough: 0.6 },
+      cable: { step: 6, col: 0xf0d23a, real: 0xe0c040, metal: 0, rough: 0.7 },
+      cab:   { step: 7, col: 0x3fa66b, real: 0xd9d9d1, metal: 0.2, rough: 0.6 },
+      link:  { step: 8, col: 0xe05a8a, real: 0xeeeeea, metal: 0.1, rough: 0.5 }
+    };
+    Object.keys(PARTS).forEach(function (k) {
+      var p = PARTS[k];
+      p.mat = new THREE.MeshStandardMaterial({ color: p.col, metalness: p.metal, roughness: p.rough, side: THREE.DoubleSide });
+      p.group = new THREE.Group(); pivot.add(p.group);
+    });
+    var powerMat = new THREE.MeshStandardMaterial({ color: 0x222326, roughness: 0.8 });
+    var backMat = new THREE.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.5, roughness: 0.5 });
+
+    function add(k, geo, x, y, z, mat) {
+      var m = new THREE.Mesh(geo, mat || PARTS[k].mat); m.position.set(x, y, z); m.userData.key = k; PARTS[k].group.add(m); return m;
+    }
+    var UP = new THREE.Vector3(0, 1, 0);
+    function rod(k, a, b, r, mat, group) {
+      var A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]);
+      var len = A.distanceTo(B);
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat || PARTS[k].mat);
+      m.position.copy(A).add(B).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(UP, B.clone().sub(A).normalize());
+      m.userData.key = k; (group || PARTS[k].group).add(m); return m;
+    }
+
+    // 1. Foundation
+    add('base', new THREE.BoxGeometry(4.2, 0.8, 4.2), 0, 0.4, 0);
+    [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]].forEach(function (c) { add('base', new THREE.CylinderGeometry(0.18, 0.18, 0.25, 10), c[0], 0.92, c[1]); });
+
+    // 2. Lattice mast: 4 legs tapering from 3 m wide to 1 m wide over 30 m
+    var H0 = 0.8, H1 = 30, W0 = 1.5, W1 = 0.5;
+    function half(y) { return W0 + (W1 - W0) * (y - H0) / (H1 - H0); }
+    var corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+    corners.forEach(function (c) { rod('mast', [c[0] * W0, H0, c[1] * W0], [c[0] * W1, H1, c[1] * W1], 0.11); });
+    var SEGS = 10;
+    for (var s = 0; s < SEGS; s++) {
+      var y0 = H0 + (H1 - H0) * s / SEGS, y1 = H0 + (H1 - H0) * (s + 1) / SEGS, h0 = half(y0), h1 = half(y1);
+      for (var f = 0; f < 4; f++) {
+        var c0 = corners[f], c1 = corners[(f + 1) % 4];
+        rod('mast', [c0[0] * h0, y0, c0[1] * h0], [c1[0] * h1, y1, c1[1] * h1], 0.045);
+        rod('mast', [c1[0] * h0, y0, c1[1] * h0], [c0[0] * h1, y1, c0[1] * h1], 0.045);
+        rod('mast', [c0[0] * h1, y1, c0[1] * h1], [c1[0] * h1, y1, c1[1] * h1], 0.05);
+      }
+    }
+    // Platform ring and three mounting pipes at the top
+    var ring = add('mast', new THREE.TorusGeometry(1.35, 0.06, 6, 40), 0, 27.0, 0); ring.rotation.x = Math.PI / 2;
+    var ring2 = add('mast', new THREE.TorusGeometry(1.35, 0.06, 6, 40), 0, 29.0, 0); ring2.rotation.x = Math.PI / 2;
+
+    // 3-5. Three sectors
+    var SECT = [Math.PI * 0.17, Math.PI * 0.17 + 2 * Math.PI / 3, Math.PI * 0.17 + 4 * Math.PI / 3];
+    var covers = [], rrus = [], PANEL_R = 1.6, PANEL_Y = 28.0;
+    SECT.forEach(function (az) {
+      var g = new THREE.Group(); g.rotation.y = az; PARTS.mast.group.add(g);
+      // mounting pipe (mast part)
+      rod('mast', [0, 26.6, PANEL_R - 0.25], [0, 29.4, PANEL_R - 0.25], 0.04, null, g).userData.key = 'mast';
+      // Back plate and element grid (elem step)
+      var back = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.32, 0.04), backMat); back.position.set(0, PANEL_Y, PANEL_R - 0.06); back.userData.key = 'elem';
+      var eg = new THREE.Group(); eg.add(back);
+      for (var cx = 0; cx < 4; cx++) for (var cy = 0; cy < 8; cy++) {
+        for (var d = 0; d < 2; d++) {
+          var e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.018, 0.02), PARTS.elem.mat);
+          e.position.set(-0.165 + cx * 0.11, PANEL_Y - 0.56 + cy * 0.16, PANEL_R - 0.02);
+          e.rotation.z = d ? Math.PI / 4 : -Math.PI / 4; e.userData.key = 'elem'; eg.add(e);
+        }
+      }
+      PARTS.elem.group.add(eg); eg.rotation.y = az;
+      // Cover (panel step): a shell open at the back
+      var cv = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.2), PARTS.panel.mat.clone());
+      cv.position.set(0, PANEL_Y, PANEL_R); cv.userData.key = 'panel';
+      var cg = new THREE.Group(); cg.rotation.y = az; cg.add(cv); PARTS.panel.group.add(cg);
+      covers.push(cv);
+      // Radio unit behind (closer to mast)
+      var rg = new THREE.Group(); rg.rotation.y = az; PARTS.rru.group.add(rg);
+      var rr = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.16), PARTS.rru.mat); rr.position.set(0.0, PANEL_Y - 0.25, PANEL_R - 0.42); rr.userData.key = 'rru'; rg.add(rr); rrus.push(rr);
+      for (var fn = 0; fn < 5; fn++) { var fin = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.05), PARTS.rru.mat); fin.position.set(0, PANEL_Y - 0.45 + fn * 0.1, PANEL_R - 0.53); fin.userData.key = 'rru'; rg.add(fin); }
+      // short jumper cable from radio to antenna
+      var cgp = new THREE.Group(); cgp.rotation.y = az; PARTS.cable.group.add(cgp);
+      rod('cable', [0.1, PANEL_Y - 0.5, PANEL_R - 0.42], [0.1, PANEL_Y - 0.62, PANEL_R - 0.1], 0.02, null, cgp);
+      rod('cable', [0.0, PANEL_Y - 0.5, PANEL_R - 0.42], [0.0, 26.9, 0.6], 0.025, null, cgp);
+    });
+    // Main cables down one leg, then along the ground to the cabinet
+    var legTop = [W1 + 0.15, 26.9, 0.15], legBot = [W0 + 0.15, 1.0, 0.15];
+    rod('cable', [0.6, 26.9, 0.15], legTop, 0.05);
+    rod('cable', legTop, legBot, 0.05);
+    rod('cable', legBot, [4.0, 1.0, 0.15], 0.05);
+    rod('cable', [W1 + 0.15, 26.9, -0.1], [W0 + 0.15, 1.0, -0.1], 0.08, powerMat).userData.key = 'cable';
+    rod('cable', [W0 + 0.15, 1.0, -0.1], [4.0, 1.0, -0.1], 0.08, powerMat).userData.key = 'cable';
+
+    // 7. Cabinet and battery box
+    add('cab', new THREE.BoxGeometry(0.9, 0.3, 1.8), 4.6, 0.15, 0.3, backMat).userData.key = 'cab';
+    add('cab', new THREE.BoxGeometry(0.8, 1.9, 1.2), 4.6, 1.25, 0.6);
+    add('cab', new THREE.BoxGeometry(0.8, 1.1, 0.6), 4.6, 0.85, -0.55);
+    add('cab', new THREE.BoxGeometry(0.02, 1.4, 0.9), 4.19, 1.3, 0.6, backMat).userData.key = 'cab';
+
+    // 8. Backhaul: microwave dish on the mast, fibre into the ground
+    var dishG = new THREE.Group(); dishG.position.set(-0.75, 24.5, 0.75); dishG.rotation.y = -Math.PI * 0.75; PARTS.link.group.add(dishG);
+    var dish = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.35, 24), PARTS.link.mat); dish.rotation.x = Math.PI / 2; dish.position.z = 0.25; dish.userData.key = 'link'; dishG.add(dish);
+    var rad = new THREE.Mesh(new THREE.CircleGeometry(0.4, 24), PARTS.link.mat); rad.position.z = 0.43; rad.userData.key = 'link'; dishG.add(rad);
+    rod('link', [5.0, 0.03, 0.9], [15.5, 0.03, 0.9], 0.07);
+    add('link', new THREE.BoxGeometry(0.5, 0.25, 0.5), 5.0, 0.12, 0.9);
+
+    // Radio waves: expanding arcs from each sector
+    var waveMat = new THREE.MeshBasicMaterial({ color: 0x4aa3df, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+    var waves = [];
+    SECT.forEach(function (az) {
+      for (var w = 0; w < 3; w++) {
+        var m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40, 1, -Math.PI / 3, 2 * Math.PI / 3), waveMat.clone());
+        m.rotation.x = -Math.PI / 2; m.userData.key = 'wave';
+        var holder = new THREE.Group(); holder.position.y = PANEL_Y; holder.rotation.y = az - Math.PI / 2; holder.add(m);
+        pivot.add(holder); waves.push({ m: m, h: holder, ph: w / 3 });
+      }
+    });
+    var playing = !reduced;
+
+    var real = false, coverK = 0;
+    function setColours() { Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.color.setHex(real ? PARTS[k].real : PARTS[k].col); }); covers.forEach(function (c) { c.material.color.setHex(real ? PARTS.panel.real : PARTS.panel.col); }); }
+    function setCover() {
+      covers.forEach(function (c) {
+        c.position.y = PANEL_Y + coverK * 1.7;
+        c.material.transparent = coverK > 0; c.material.opacity = 1 - coverK * 0.75; c.material.depthWrite = coverK < 0.3;
+      });
+    }
+
+    // Camera framing per step: [target y, distance, target x]
+    var VIEWS = [[1.2, 13, 0.5], [15, 50, 0], [27.8, 8, 0], [28, 3.4, 0, 'panel'], [27.8, 5, 0, 'rru'], [14, 50, 1.5], [1.6, 12, 3], [15, 52, 1.5]];
+    var DIR = new THREE.Vector3(0.42, 0.3, 0.86).normalize();
+    var camDir = DIR.clone(), SIDE = new THREE.Vector3();
+    function dirFor() {
+      if (VIEWS[step - 1][3] !== 'rru') return DIR;
+      var a = SECT[0] + 1.5 + pivot.rotation.y;
+      return SIDE.set(Math.sin(a), 0.45, Math.cos(a)).normalize();
+    }
+    var camT = new THREE.Vector3(), camD = 10, wantT = new THREE.Vector3(), wantD = 10;
+    var tmpV = new THREE.Vector3();
+    function focusTarget() {
+      var v = VIEWS[step - 1];
+      if (v[3] === 'panel') { covers[0].getWorldPosition(tmpV); wantT.set(tmpV.x * 0.75, PANEL_Y, tmpV.z * 0.75); }
+      else if (v[3] === 'rru') { rrus[0].getWorldPosition(wantT); }
+      else wantT.set(v[2], v[0], 0);
+    }
+    function setView(instant) {
+      var v = VIEWS[step - 1]; focusTarget(); wantD = v[1];
+      if (instant || reduced) camDir.copy(dirFor());
+      if (instant || reduced) { camT.copy(wantT); camD = wantD; }
+    }
+    function placeCam() { camera.position.copy(camT).addScaledVector(camDir, camD); camera.lookAt(camT); }
+
+    function applyStep(animate) {
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].group.visible = PARTS[k].step <= step; PARTS[k].mat.emissive.setHex(0); });
+      covers.forEach(function (c) { c.material.emissive.setHex(0); });
+      if (step === 4 && coverK === 0) { coverIn.value = 70; coverIn.dispatchEvent(new Event('input')); }
+      selected = null; setView(!animate); showCaption();
+    }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(480, Math.max(300, w * 0.95)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = w / h < 1.1 ? 42 : 36; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    // Drag to turn
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function visibleChain(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(pivot.children, true).filter(function (h) {
+        var k = h.object.userData.key; return k && k !== 'wave' && k !== 'ground' && visibleChain(h.object) && !(k === 'panel' && coverK > 0.5);
+      });
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.emissive.setHex(0); });
+      covers.forEach(function (c) { c.material.emissive.setHex(0); });
+      if (!hits.length) { selected = null; showCaption(); return; }
+      selected = hits[0].object.userData.key;
+      if (selected === 'panel') covers.forEach(function (c) { c.material.emissive.setHex(0x6a4500); });
+      else PARTS[selected].mat.emissive.setHex(0x6a4500);
+      showCaption();
+    }
+
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(true); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var playBtn = document.getElementById('playBtn');
+    function setPlayBtn() { playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false'); playBtn.textContent = playing ? 'Pause waves' : 'Play waves'; }
+    setPlayBtn();
+    playBtn.addEventListener('click', function () { playing = !playing; setPlayBtn(); });
+    var coverIn = document.getElementById('cover');
+    coverIn.addEventListener('input', function () {
+      document.getElementById('coverVal').textContent = coverIn.value;
+      coverK = +coverIn.value / 100; setCover();
+    });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    var waveT = 0, last = 0;
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.25;
+      focusTarget(); camT.lerp(wantT, 0.08); camDir.lerp(dirFor(), 0.08).normalize(); camD += (wantD - camD) * 0.08; placeCam();
+      if (playing) waveT += dt;
+      var show = step >= 3;
+      waves.forEach(function (w) {
+        w.h.visible = show;
+        var k = ((waveT / 2.4) + w.ph) % 1, r = 1.8 + k * 13;
+        w.m.scale.set(r, r, 1);
+        w.m.material.opacity = 0.55 * (1 - k);
+      });
+      renderer.render(scene, camera);
+    }
+    setColours(); setCover(); applyStep(false); placeCam();
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D tower could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['cover', 'realBtn', 'playBtn'].forEach(function (id) { document.getElementById(id).disabled = true; });
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 3: cells and handover ----------
+  var TW = [1, 3, 5], NAMES = ['Tower A', 'Tower B', 'Tower C'], OFF = 0.3;
+  function kx(km) { return 10 + km * (340 / 6); }
+  var hexes = document.getElementById('hexes'), towersG = document.getElementById('towers');
+  var hexEls = TW.map(function (km) {
+    var cx = kx(km), cy = 100, R = 65, pts = [];
+    for (var a = 0; a < 6; a++) { var ang = Math.PI / 6 + a * Math.PI / 3; pts.push((cx + R * Math.cos(ang)).toFixed(1) + ',' + (cy + R * Math.sin(ang)).toFixed(1)); }
+    return svgEl('polygon', { points: pts.join(' '), class: 'hex' }, hexes);
+  });
+  TW.forEach(function (km, i) {
+    var x = kx(km);
+    svgEl('path', { d: 'M' + (x - 7) + ',112 L' + x + ',74 L' + (x + 7) + ',112 Z M' + (x - 4) + ',98 L' + (x + 4) + ',98', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2 }, towersG);
+    svgEl('circle', { cx: x, cy: 72, r: 4, class: 'tw' }, towersG);
+    var tx = svgEl('text', { x: x, y: 58, 'text-anchor': 'middle', class: 'figtext' }, towersG); tx.textContent = NAMES[i].replace('Tower ', '');
+  });
+  var sig = document.getElementById('sig'), rows = [];
+  TW.forEach(function (km, i) {
+    var r = document.createElement('div'); r.className = 'r';
+    r.innerHTML = '<span>' + NAMES[i] + '</span><div class="track"><div class="fill"></div></div><b class="mono"></b>';
+    sig.appendChild(r); rows.push(r);
+  });
+  var pos = document.getElementById('pos'), cur = 0;
+  function rsrp(d) { return -70 - 35 * Math.log10(Math.max(d, 0.05) / 0.2); } // log-distance path loss, exponent 3.5
+  function bars(dbm) { return dbm > -85 ? 4 : dbm > -95 ? 3 : dbm > -105 ? 2 : dbm > -115 ? 1 : 0; }
+  var lastHo = '';
+  function updateCells() {
+    var p = +pos.value;
+    document.getElementById('posVal').textContent = p.toFixed(1);
+    var vals = TW.map(function (km) { return rsrp(Math.hypot(p - km, OFF)); });
+    var best = vals.indexOf(Math.max.apply(null, vals));
+    var switched = false;
+    if (best !== cur && vals[best] >= vals[cur] + 3) { cur = best; switched = true; }
+    vals.forEach(function (v, i) {
+      rows[i].classList.toggle('on', i === cur);
+      rows[i].querySelector('.fill').style.width = Math.max(2, Math.min(100, (v + 125) / 60 * 100)) + '%';
+      rows[i].querySelector('b').textContent = Math.round(v) + ' dBm';
+      hexEls[i].classList.toggle('on', i === cur);
+    });
+    var px = kx(p);
+    document.getElementById('phone').setAttribute('transform', 'translate(' + px.toFixed(1) + ',160)');
+    var ln = document.getElementById('linkLine');
+    ln.setAttribute('x1', px.toFixed(1)); ln.setAttribute('y1', 148); ln.setAttribute('x2', kx(TW[cur])); ln.setAttribute('y2', 76);
+    var st = document.getElementById('hoStatus');
+    var b = bars(vals[cur]);
+    if (switched) lastHo = 'Handover! Your call just moved to ' + NAMES[cur] + '. ';
+    else if (Math.abs(p - TW[cur]) < 0.7) lastHo = '';
+    var waiting = best !== cur ? ' ' + NAMES[best] + ' is a little stronger, but not 3 dB stronger yet, so the phone waits.' : '';
+    st.className = 'status ' + (b >= 2 ? 'ok' : 'bad');
+    st.textContent = lastHo + 'Connected to ' + NAMES[cur] + ' at ' + Math.round(vals[cur]) + ' dBm. That shows as ' + b + ' of 4 bars.' + waiting;
+  }
+  pos.addEventListener('input', updateCells); updateCells();
+  var driveBtn = document.getElementById('driveBtn'), driving = null, dir = 1;
+  driveBtn.addEventListener('click', function () {
+    if (driving) { clearInterval(driving); driving = null; driveBtn.textContent = 'Drive'; return; }
+    driveBtn.textContent = 'Stop';
+    driving = setInterval(function () {
+      var v = +pos.value + dir * 0.05;
+      if (v >= 6) { v = 6; dir = -1; } if (v <= 0) { v = 0; dir = 1; }
+      pos.value = v.toFixed(2); updateCells();
+    }, reduced ? 200 : 80);
+  });
+
+  // ---------- Chapter 4: sharing ----------
+  var GEN = { 4: { bw: 20, layers: 2 }, 5: { bw: 100, layers: 4 } }, gen = 5;
+  var snr = document.getElementById('snr'), users = document.getElementById('users');
+  function usersFrom(v) { return Math.max(1, Math.round(Math.pow(10, v / 100 * Math.log10(3000)))); }
+  function sliderFor(n) { return Math.round(Math.log10(n) / Math.log10(3000) * 100); }
+  function updateShare() {
+    var sdb = +snr.value, lin = Math.pow(10, sdb / 10), n = usersFrom(+users.value), g = GEN[gen];
+    var capMbps = g.bw * Math.log2(1 + lin) * g.layers * 0.5;
+    var share = capMbps / n;
+    document.getElementById('snrVal').textContent = sdb;
+    document.getElementById('snrX').textContent = lin < 10 ? lin.toFixed(1) : fmt(lin);
+    document.getElementById('usersVal').textContent = fmt(n);
+    document.getElementById('capOut').textContent = fmt(capMbps);
+    document.getElementById('shareOut').textContent = share >= 10 ? fmt(share) : share >= 1 ? share.toFixed(1) : share.toFixed(2);
+    document.getElementById('mine').style.width = Math.max(0.6, 100 / n) + '%';
+    var crowd = document.getElementById('crowd'); crowd.innerHTML = '';
+    var each = n <= 60 ? 1 : Math.ceil(n / 60), shown = Math.ceil(n / each);
+    for (var i = 0; i < shown; i++) { var d = document.createElement('i'); if (i === 0) d.className = 'me'; crowd.appendChild(d); }
+    document.getElementById('crowdNote').textContent = each === 1 ? 'Each block is one phone. The orange one is you.' : 'Each grey block stands for ' + fmt(each) + ' phones. The orange one is you.';
+    var st = document.getElementById('shareStatus'), msg, ok = true;
+    if (share >= 25) msg = 'Plenty. 4K video, big downloads, anything.';
+    else if (share >= 5) msg = 'Good. HD video and video calls work.';
+    else if (share >= 1) msg = 'Okay for photos and music. Video may buffer.';
+    else if (share >= 0.2) { msg = 'Slow. Text messages go, photos crawl. One 4 MB photo needs about ' + Math.round(32 / share) + ' seconds.'; ok = false; }
+    else { msg = 'Stuck. WhatsApp shows the clock. One 4 MB photo needs about ' + Math.round(32 / share / 60) + ' minutes. Your bars have not changed at all.'; ok = false; }
+    st.className = 'status ' + (ok ? 'ok' : 'bad'); st.textContent = msg;
+  }
+  var genBtns = document.querySelectorAll('#genBtns button');
+  genBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      genBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      gen = +b.getAttribute('data-g'); updateShare();
+    });
+  });
+  snr.addEventListener('input', updateShare); users.addEventListener('input', updateShare);
+  function preset(n, s) { users.value = sliderFor(n); snr.value = s; updateShare(); }
+  document.getElementById('preHome').addEventListener('click', function () { preset(3, 20); });
+  document.getElementById('preMall').addEventListener('click', function () { preset(150, 15); });
+  document.getElementById('preIpl').addEventListener('click', function () { preset(3000, 12); });
+  updateShare();
+
+  // ---------- Chapter 5: timeline ----------
+  var GENS = [
+    { g: '1G', yr: '1980s', mbps: 0, t: '<b>1G: voice only, like a walkie-talkie.</b> Your voice was sent as a smooth radio wave, the way FM radio works. Anyone with the right radio could listen in. No data at all. India mostly skipped 1G.' },
+    { g: '2G', yr: '1990s', mbps: 0.1, t: '<b>2G: voice becomes numbers, and SMS is born.</b> Voice was turned into 1s and 0s, so calls became clearer and harder to listen in to. India\'s first mobile call was made in Kolkata on 31 July 1995. Calls cost several rupees a minute, even to receive. Internet ("GPRS", "EDGE") was painfully slow.' },
+    { g: '3G', yr: '2000s', mbps: 3, t: '<b>3G: the first real mobile internet.</b> Enough speed for email, maps and small videos. 3G came to India in 2008 and 2010. Data was still costly, so most people used it carefully.' },
+    { g: '4G', yr: '2010s', mbps: 30, t: '<b>4G: everything becomes data.</b> Even voice calls are now sent as data packets (VoLTE). India got 4G in 2012. Jio launched in September 2016 with free data. Prices fell from about &#8377;250 per GB to under &#8377;10 in a few years. YouTube, UPI and reels followed.' },
+    { g: '5G', yr: '2020s', mbps: 250, t: '<b>5G: wider roads and aiming antennas.</b> India launched it on 1 October 2022. It uses 100 MHz roads, antenna grids that aim beams, and shorter delays. Your 4G SIM still works.' }
+  ];
+  var tlG = document.getElementById('tlDots'), tl = 0, dots = [];
+  GENS.forEach(function (gn, i) {
+    var x = 30 + i * 75;
+    var c = svgEl('circle', { cx: x, cy: 40, r: 11, class: 'dot', tabindex: 0, role: 'button', 'aria-label': gn.g }, tlG);
+    var l = svgEl('text', { x: x, y: 20, class: 'lbl' }, tlG); l.textContent = gn.g;
+    var y = svgEl('text', { x: x, y: 70, class: 'yr' }, tlG); y.textContent = gn.yr;
+    c.addEventListener('click', function () { tl = i; showTl(); });
+    c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tl = i; showTl(); } });
+    dots.push(c);
+  });
+  function showTl() {
+    var gn = GENS[tl];
+    dots.forEach(function (d, i) { d.classList.toggle('on', i <= tl); });
+    document.getElementById('tlText').innerHTML = gn.t;
+    document.getElementById('tlSpeed').textContent = gn.mbps === 0 ? 'No data' : (gn.mbps < 1 ? gn.mbps + ' Mbps' : gn.mbps + ' Mbps');
+    var secs = gn.mbps ? 32 / gn.mbps : 0;
+    document.getElementById('tlPhoto').textContent = !gn.mbps ? 'Impossible' : secs >= 60 ? Math.round(secs / 60) + ' min' : secs >= 1 ? Math.round(secs) + ' s' : (secs).toFixed(2) + ' s';
+    document.getElementById('tlPrev').disabled = tl === 0;
+    document.getElementById('tlNext').disabled = tl === GENS.length - 1;
+  }
+  document.getElementById('tlNext').addEventListener('click', function () { if (tl < 4) { tl++; showTl(); } });
+  document.getElementById('tlPrev').addEventListener('click', function () { if (tl > 0) { tl--; showTl(); } });
+  showTl();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
