@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 24: GPS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.w { color: var(--warn); }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* GPS figures */
+.figtext { font-family: var(--font-body); font-size: 12px; fill: var(--ink); }
+.figmuted { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.cityname { font-family: var(--font-display); font-weight: 600; font-size: 13px; fill: var(--ink); }
+.sky .sat { transition: opacity .25s; }
+.keyrow { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9rem; color: var(--muted); }
+.keyrow i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) {
+  .sky .sat { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 24 of 365</span>
+    <span class="chip">Week 4: Everyday tech</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How does your phone find you on a mountain with no signal?</h1>
+  <p class="lead">Today you will time a signal from space, open up a satellite, find a lost friend with circles, and fix a clock the way your phone does.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You are trekking in the Western Ghats. There is <b>no mobile signal</b>. You even put the phone in airplane mode to save battery.</p>
+  <p class="say">You open a map you saved earlier. The blue dot is still there. It sits on the exact trail you are walking.</p>
+  <p class="say"><b>Your phone cannot call anyone. So who told it where you are?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The phone asks a satellite, and the satellite replies with the location</button>
+    <button type="button" data-a="0">A satellite camera can see you and sends your position</button>
+    <button type="button" data-a="0">The phone secretly uses a far away mobile tower</button>
+    <button type="button" data-a="1">Nobody. The phone only listens to clocks in space and works it out alone</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>How can a clock measure distance?</h2>
+  <p>You already know this trick. You see lightning. You count the seconds until the thunder. Three seconds means about 1 km away. You turned <b>time into distance</b>.</p>
+  <p>GPS does the same with radio. Each GPS satellite is like a talking clock. All day it repeats: "I am satellite 7. I am at this spot. My time is exactly 10:00:00."</p>
+  <p>Your phone hears this a tiny bit late. The delay tells it how far the signal travelled. Radio moves at the speed of light, about <b>300 km every millisecond</b> (ms, one thousandth of a second).</p>
+  <p>Move the satellite across the sky and watch the delay change:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 232" role="img" aria-labelledby="dTitle">
+      <title id="dTitle">True scale side view of the Earth, a phone on top of it and a GPS satellite on its orbit. A pulse travels from the satellite to the phone.</title>
+      <circle cx="130" cy="200" r="170" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 5"/>
+      <circle cx="130" cy="200" r="40.8" fill="var(--water)"/>
+      <text x="130" y="204" text-anchor="middle" style="font-family:var(--font-display);font-weight:800;font-size:13px;fill:var(--surface)">EARTH</text>
+      <line id="dLine" x1="130" y1="159" x2="130" y2="30" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4"/>
+      <circle cx="130" cy="159" r="5" fill="var(--warn)" stroke="var(--surface)" stroke-width="1.5"/>
+      <text x="120" y="154" class="figtext" text-anchor="end">you</text>
+      <g id="dSat"><rect x="-16" y="-3" width="32" height="6" fill="var(--water)"/><rect x="-5" y="-6" width="10" height="12" rx="1.5" fill="var(--accent)"/></g>
+      <circle id="dPulse" r="5" fill="var(--accent)" stroke="var(--ink)" stroke-width="1"/>
+      <text x="8" y="16" class="figmuted">Earth and orbit are to scale</text>
+    </svg>
+  </div>
+  <label for="elev" class="ctrl">
+    <span><b>Satellite's height in your sky:</b> <span id="elevVal" class="mono">90</span>&deg; <span class="small" id="elevWord"></span></span>
+    <input id="elev" type="range" min="5" max="90" step="1" value="90">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Signal arrives late by</div><div class="big"><span id="delayOut">67.4</span> ms</div></div>
+    <div class="tile"><div class="small">So the distance is</div><div class="big"><span id="distOut">20,200</span> km</div></div>
+  </div>
+  <p id="dSum" class="note mono" style="text-align:center"></p>
+  <p>Now see the danger. If your timing is wrong by just 1 ms, the distance is wrong by 300 km. You would be in Chennai instead of Bengaluru. To get within 3 metres, timing must be right to about <b>10 nanoseconds</b>. That is 10 billionths of a second.</p>
+  <p class="small">The dot moves about 20 times slower than real life. A real signal crosses in less time than one blink.</p>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Build the system, piece by piece</h2>
+  <p>People say "the GPS satellite", as if there is one. In fact it is a full team: many satellites, ground stations, and the phone in your pocket. Let us build it.</p>
+  <p>Press <b>Next</b> to add one part. <b>Drag sideways</b> to turn it. Use the <b>open</b> slider to see inside the satellite.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="playBtn" aria-pressed="true">Pause orbits</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cover" class="ctrl">
+    <span class="small">Open the satellite: <span id="coverVal" class="mono">0</span>%</span>
+    <input id="cover" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small">The Earth and the orbits are to scale. The satellites are drawn about 200,000 times too big, or you would not see them. A real one is about the size of a small van, with wings. When the orbits play, 1 second is 18 real minutes. The Earth's own spin is left out to keep it simple.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Where is Ravi? Find him with circles</h2>
+  <p>Your friend Ravi is lost. He can only tell you distances. Let us use three cities in place of satellites. Press <b>Next clue</b>:</p>
+  <div class="fig">
+    <svg id="triMap" viewBox="0 0 360 400" role="img" aria-labelledby="mTitle">
+      <title id="mTitle">Map with Bengaluru, Chennai and Hyderabad. A circle around each city shows how far away Ravi is. The circles should meet at one point.</title>
+      <defs><clipPath id="mClip"><rect x="0" y="0" width="360" height="400" rx="10"/></clipPath></defs>
+      <rect x="0" y="0" width="360" height="400" rx="10" fill="var(--bg)"/>
+      <g clip-path="url(#mClip)"><g id="triRings"></g></g>
+      <g id="triCities"></g>
+      <g id="triDot"></g>
+    </svg>
+  </div>
+  <div class="explain" id="triText" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="triPrev">Back</button>
+    <button type="button" id="triNext" class="primary">Next clue</button>
+  </div>
+  <div id="clockBox" hidden style="display:grid;gap:14px">
+    <label for="fix" class="ctrl">
+      <span><b>Correct Ravi's clock by:</b> <span id="fixVal" class="mono">0.00</span> ms</span>
+      <input id="fix" type="range" min="-0.2" max="0.2" step="0.01" value="0">
+    </label>
+    <div class="readouts">
+      <div class="tile"><div class="small">Every circle changes by</div><div class="big"><span id="fixKm">0</span> km</div></div>
+      <div class="tile"><div class="small">Circles miss each other by</div><div class="big"><span id="missKm">0</span> km</div></div>
+    </div>
+    <div id="triStatus" class="status bad"></div>
+  </div>
+  <p><b>This is the clever heart of GPS.</b> Your phone has a cheap clock, like the one in a &#8377;200 watch. It is never right to a nanosecond. So the phone does what you just did. It shifts its own clock until all the distances agree.</p>
+  <p>On this flat map you needed <b>three</b> circles: two unknowns for the place, and one for the clock. Real space has height too. So there are four unknowns: left-right, front-back, height and clock. That is why your phone needs at least <b>four satellites</b>.</p>
+  <p class="w">Without the fourth satellite: your phone would need its own atomic clock. A lab one costs lakhs of rupees and will not fit in a pocket.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Why does your map app need Einstein?</h2>
+  <p>Here is something strange but true. A clock in a GPS satellite does not tick at the same speed as a clock on the ground. Two effects fight each other:</p>
+  <ul class="plain">
+    <li><b>Weaker gravity makes it faster.</b> Higher up, the Earth pulls less, and time runs a little quicker.</li>
+    <li><b>Speed makes it slower.</b> The satellite moves at about 3.9 km every second. Moving clocks run a little slow.</li>
+  </ul>
+  <p>Einstein worked out both, more than 60 years before the first GPS satellite flew. Change the height of the orbit and see who wins:</p>
+  <label for="alt" class="ctrl">
+    <span><b>Height of the satellite:</b> <span id="altVal" class="mono">20,200</span> km</span>
+    <input id="alt" type="range" min="400" max="36000" step="100" value="20200">
+  </label>
+  <div class="row">
+    <button type="button" data-alt="400">Space station (400 km)</button>
+    <button type="button" data-alt="3200">Tie point (3,200 km)</button>
+    <button type="button" data-alt="20200">GPS (20,200 km)</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 132" role="img" aria-labelledby="eTitle">
+      <title id="eTitle">Bars showing how many microseconds a day the satellite clock gains from weak gravity and loses from speed</title>
+      <line x1="150" y1="8" x2="150" y2="124" stroke="var(--muted)" stroke-width="1.5"/>
+      <rect id="bG" x="150" y="14" height="24" width="100" fill="var(--good)" rx="3"/><text x="4" y="31" class="figtext">gravity</text><text id="tG" y="31" class="figtext"></text>
+      <rect id="bV" x="130" y="52" height="24" width="20" fill="var(--warn)" rx="3"/><text x="4" y="69" class="figtext">speed</text><text id="tV" y="69" class="figtext"></text>
+      <rect id="bN" x="150" y="90" height="28" width="90" fill="var(--accent)" rx="3"/><text x="4" y="109" class="figtext" style="font-weight:700">total</text><text id="tN" y="109" class="figtext" style="font-weight:700"></text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Space clock, after 1 day</div><div class="big" id="netOut">+38</div></div>
+    <div class="tile"><div class="small">Distance error it would cause</div><div class="big"><span id="driftOut">11.5</span> km a day</div></div>
+  </div>
+  <p id="altNote" class="note"></p>
+  <p>For GPS, the total is about <b>38 microseconds a day</b>. Light covers 0.3 km in one microsecond. 38 &times; 0.3 = about <b>11 km of error every day</b> in each measured distance.</p>
+  <p>So engineers cheat. Before launch, they set the satellite clocks to tick slightly slow. In orbit, they tick just right.</p>
+  <p class="small">A fair note: an error shared by all satellites would partly cancel, because your phone corrects its own clock anyway (Chapter 3). But the satellites also use time to tell you where they are. The system would still go wrong, so the correction is built in.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why does the blue dot go mad between tall buildings?</h2>
+  <p>On an open ground, a phone is usually right within about <b>5 metres</b>. Then you enter a narrow city street. Suddenly the dot jumps to the next road. Your cab driver calls: "Sir, location?"</p>
+  <p>GPS signals are very weak. A satellite sends with about the power of a bulb, from 20,000 km away. Concrete stops it. So tall buildings hide part of your sky. Make them grow:</p>
+  <div class="fig">
+    <svg class="sky" id="sky" viewBox="0 0 360 230" role="img" aria-labelledby="sTitle">
+      <title id="sTitle">A street between two buildings, seen from the front. Satellites hidden by the buildings turn grey.</title>
+      <g id="skyRays"></g>
+      <rect id="bL" x="40" y="120" width="110" height="90" fill="var(--steel)"/><rect id="bR" x="210" y="120" width="110" height="90" fill="var(--steel)"/>
+      <rect x="0" y="210" width="360" height="20" fill="var(--muted)" opacity="0.35"/>
+      <g id="skySats"></g>
+      <circle cx="180" cy="205" r="5" fill="var(--warn)" stroke="var(--surface)" stroke-width="1.5"/>
+      <text x="180" y="225" text-anchor="middle" class="figtext">you, in a 20 m wide street</text>
+    </svg>
+  </div>
+  <label for="bh" class="ctrl">
+    <span><b>Height of the buildings:</b> <span id="bhVal" class="mono">0</span> m <span class="small" id="bhFl"></span></span>
+    <input id="bh" type="range" min="0" max="90" step="1" value="0">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Satellites in view</div><div class="big"><span id="seenOut">10</span> of 10</div></div>
+    <div class="tile"><div class="small">Likely error</div><div class="big" id="errOut">5 m</div></div>
+  </div>
+  <div id="skyStatus" class="status ok"></div>
+  <p>Look at which satellites are left. They are all in one narrow strip of sky. Their circles then cross at a very flat angle, so a tiny timing error becomes a big position error.</p>
+  <p>There is a second problem. Signals <b>bounce</b> off glass and walls. A bounced signal takes a longer path. Your phone thinks that satellite is farther away. This is called <b>multipath</b>, and it makes real streets even worse than the number above.</p>
+  <p>So your phone gets help. It also uses nearby Wi-Fi names, mobile towers (Day 23) and its motion sensors. That is why maps ask you to turn Wi-Fi on.</p>
+  <details>
+    <summary>Quick check: why does GPS take so long to start on a trek?</summary>
+    <p>Each satellite also sends its exact orbit, but very slowly: 50 bits every second. Hearing it all takes about 30 seconds in clear sky. In the city, your phone downloads the same data from the internet in a moment. On a mountain with no signal, it must wait and listen.</p>
+  </details>
+  <h3>India has its own: NavIC</h3>
+  <p>GPS belongs to the United States. India wanted a system that no other country can switch off. So ISRO built <b>NavIC</b>, which covers India and about 1,500 km around it.</p>
+  <p>It has had a hard time. Several of its atomic clocks failed. In March 2026, another clock stopped and NavIC fell below four working satellites. You now know why that number matters. With three, there is no position.</p>
+  <p>ISRO launched a new satellite, <b>NVS-03</b>, on 30 October 2026. It went into service on 3 December 2026, just 12 days before this lesson. NavIC is back to four, the bare minimum.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"GPS uses up your mobile data."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Listening to satellites is free and needs no internet. The <b>map pictures</b> and traffic use data. Save the map offline and you can navigate with no data at all.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"GPS satellites are tracking me."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The satellites only talk. Your phone only listens. They do not know you exist. But <b>apps</b> on your phone can read your position and send it over the internet. That is the real tracking.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Maps shows red traffic because satellites can see the jam."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Thousands of phones on that road share their position and speed through the internet. If many phones crawl, the road turns red. You are not stuck in the data. You are the data.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/qJ7ZAUjsycY" title="How GPS Works, And How It Got Better Than The Designers Ever Imagined, by Scott Manley" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=qJ7ZAUjsycY" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>How GPS Works, And How It Got Better Than The Designers Ever Imagined</b><br><span style="color:#C3CAD1;font-size:.9rem">Scott Manley, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 5. It goes deeper than this lesson, so do not worry if you miss some parts. Pause when he talks about "Selective Availability". Guess first: why would the owner of GPS make it worse on purpose?</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four tests with your own phone</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Save an offline map of your city in your map app. Do it on Wi-Fi.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Go outside and turn on airplane mode. Keep location on. Open the saved map and walk 100 steps. Does the dot follow you?</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>On Android, install a free app that lists satellites, such as GPSTest. Count the satellites in the open, then near a tall building, then inside a room. Can you spot NavIC (also called IRNSS)? Not every phone supports it.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Open your phone's location permissions. Find three apps that do not need your exact position. Change them to "While using" or turn off "Precise".</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. A signal arrives 70 ms late. How far away is the satellite?</summary><p>70 &times; 300 = about 21,000 km. Delay times the speed of light gives the distance.</p></details>
+  <details><summary>2. Why four satellites, and not three?</summary><p>There are four unknowns: three for your place (including height) and one for your phone's clock error. The fourth distance lets the phone fix its cheap clock.</p></details>
+  <details><summary>3. Does a GPS satellite's clock run fast or slow compared with yours? Why?</summary><p>Fast, by about 38 microseconds a day. Weaker gravity speeds it up by about 45. Its speed slows it by about 7. Engineers set the clocks slightly slow before launch to fix this.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 23, Mobile networks):</b></p>
+  <details><summary>4. Full bars, but nothing loads in a stadium. Why?</summary><p>Bars show how strong the tower's signal is, not how many people share it. Thousands of phones split one slice of the tower.</p></details>
+  <details><summary>5. Which reaches farther, 700 MHz or 3500 MHz? Which carries more data?</summary><p>700 MHz reaches farther and goes through walls better. 3500 MHz has a much wider road, so it carries more data.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 17, Muscles and exercise):</b></p>
+  <details><summary>6. You trek on Saturday. Why are your legs worst on Monday?</summary><p>Walking down makes small damage in the muscle fibres. The repair brings swelling and sensitive nerves. That builds up over 1 to 3 days. It is not lactic acid, which is gone within about an hour.</p></details>
+  <details><summary>7. What is progressive overload?</summary><p>Asking the muscle to do a little more each week than it is used to. Without that, it has no reason to grow.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what a satellite sends, how delay becomes distance, why four satellites, why the space clocks are set slow, and why the dot jumps near tall buildings.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Each GPS satellite keeps saying..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 23, mobile networks:</b> many towers take their exact time from GPS. If the towers disagree on time, they talk over each other. So GPS is also the world's free clock.</li>
+    <li><b>Day 22, the internet:</b> your message needs a reply and a route. GPS needs neither. It is a one-way radio, like FM.</li>
+    <li><b>Physics (Week 5, rockets and satellites):</b> why does a satellite at 20,200 km take 12 hours for one round, but the space station only 90 minutes? You will find out then.</li>
+    <li><b>Tomorrow, how a CPU works:</b> your phone solves the circle puzzle again and again, every second. Tomorrow you meet the tiny switches that do this maths.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Satellite navigation systems (together called GNSS)</caption>
+        <thead><tr><th>System</th><th>Owner</th><th>Covers</th><th>Main orbit height</th></tr></thead>
+        <tbody>
+          <tr><td>GPS</td><td>USA</td><td>World</td><td class="mono">20,200 km</td></tr>
+          <tr><td>GLONASS</td><td>Russia</td><td>World</td><td class="mono">19,100 km</td></tr>
+          <tr><td>Galileo</td><td>European Union</td><td>World</td><td class="mono">23,200 km</td></tr>
+          <tr><td>BeiDou</td><td>China</td><td>World</td><td class="mono">21,500 km</td></tr>
+          <tr><td>NavIC</td><td>India</td><td>India and 1,500 km around</td><td class="mono">36,000 km</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>GPS satellites:</b> 24 needed at least, in 6 orbits. 31 were working in April 2026. Each goes around twice a day.</li>
+      <li><b>Distance rule:</b> distance = delay &times; 300,000 km per second. 1 microsecond = 300 m. 1 nanosecond = 30 cm.</li>
+      <li><b>Accuracy:</b> a phone is typically within 4.9 m under open sky (GPS.gov). Worse near buildings, bridges and trees.</li>
+      <li><b>Trilateration:</b> finding a place from distances. Triangulation uses angles. GPS uses distances.</li>
+      <li><b>A-GPS:</b> assisted GPS. The phone downloads satellite orbits from the internet to start faster.</li>
+      <li><b>Dual band (L1 + L5):</b> phones that hear two signals from each satellite are better at rejecting bounces and air errors.</li>
+      <li><b>RTK:</b> a nearby fixed station sends live corrections. Surveyors and drones get to about 2 cm.</li>
+      <li><b>History:</b> first GPS satellite in 1978. The US stopped making the public signal worse on purpose in May 2000.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="023-mobile-networks.html">&larr; Day 23: Mobile networks (4G/5G)</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 25, How a CPU works (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl24-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function svgEl(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessOut = document.getElementById('guessOut');
+  document.querySelectorAll('#guess button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#guess button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Your phone <b>only listens</b>. Satellites keep shouting the exact time. The phone checks how late each shout arrives, turns that into distance, and works out your place by itself. No signal goes up. Chapter 1 shows how.';
+    });
+  });
+
+  // ---------- Chapter 1: delay to distance ----------
+  var RE = 6371, HO = 20200, C = 299.792; // km, km, km per ms
+  var elev = document.getElementById('elev'), dP = { x: 130, y: 30 }, dMs = 67;
+  function updateDelay() {
+    var e = +elev.value, s = Math.sin(e * Math.PI / 180);
+    var d = Math.sqrt(RE * RE * s * s + 2 * RE * HO + HO * HO) - RE * s;
+    dMs = d / C;
+    var k = 170 / (RE + HO);
+    dP.x = 130 + d * Math.cos(e * Math.PI / 180) * k; dP.y = 200 - RE * k - d * s * k;
+    document.getElementById('dSat').setAttribute('transform', 'translate(' + dP.x.toFixed(1) + ',' + dP.y.toFixed(1) + ') rotate(' + (90 - e) + ')');
+    var l = document.getElementById('dLine'); l.setAttribute('x2', dP.x.toFixed(1)); l.setAttribute('y2', dP.y.toFixed(1));
+    document.getElementById('elevVal').textContent = e;
+    document.getElementById('elevWord').textContent = e > 80 ? '(straight above you)' : e > 45 ? '(high in the sky)' : e > 15 ? '(low in the sky)' : '(near the horizon)';
+    document.getElementById('delayOut').textContent = dMs.toFixed(1);
+    var r = Math.round(d / 100) * 100;
+    document.getElementById('distOut').textContent = fmt(r);
+    document.getElementById('dSum').textContent = dMs.toFixed(1) + ' ms × 300 km = about ' + fmt(r) + ' km';
+  }
+  elev.addEventListener('input', updateDelay); updateDelay();
+  var pulse = document.getElementById('dPulse');
+  function movePulse(t) {
+    var k = reduced ? 0.5 : Math.min(1, (t % (dMs * 20 + 400)) / (dMs * 20));
+    pulse.setAttribute('cx', (dP.x + (130 - dP.x) * k).toFixed(1)); pulse.setAttribute('cy', (dP.y + (159.2 - dP.y) * k).toFixed(1));
+    if (!reduced) requestAnimationFrame(movePulse);
+  }
+  movePulse(0);
+  if (reduced) elev.addEventListener('input', function () { movePulse(0); });
+
+  // ---------- 3D system ----------
+  var STEPS = [
+    { key: 'earth', t: 'Earth, and you', d: 'We start with the Earth. The red pin is you, in Bengaluru. Your phone is the only part of GPS that you own.', w: 'Without a phone or receiver: the satellites keep talking, but nobody does the maths.' },
+    { key: 'body', t: 'One satellite, very far away', d: 'It flies 20,200 km up. Flying from Delhi to New York and back is about 23,500 km. Think of nearly that whole trip, but straight up. It is about 50 times higher than the space station.', w: 'Without this height: each satellite would see only a small part of the Earth, and you would need hundreds of them.' },
+    { key: 'wing', t: 'Solar wings', d: 'Two wings of solar panels turn to face the sun. They power the radio and the clocks, and charge a battery for the hours in the Earth\'s shadow.', w: 'Without them: the satellite would go silent within hours.' },
+    { key: 'clock', t: 'Inside: atomic clocks', d: 'The gold cylinders are atomic clocks. They count the steady "ticks" of atoms. They drift by only a few billionths of a second in a day. There are three or more, as spares.', w: 'Without them: an ordinary watch drifts about half a second a day. That is a distance error of 150,000 km.' },
+    { key: 'ant', t: 'Antennas that face the Earth', d: 'This side always points at the Earth. A group of small spiral antennas sends one message again and again: who I am, where I am, what time it is.', w: 'Without them: perfect clocks, but nobody could hear the time.' },
+    { key: 'orbit', t: 'Six orbits, 24 satellites', d: 'One satellite is not enough, and it moves away. So there are six tilted orbits with at least four satellites in each. Every satellite goes around twice a day. Press play and watch.', w: 'Without all six: at some hours, some places would see fewer than four satellites, and GPS would stop there.' },
+    { key: 'view', t: 'The ones you can hear now', d: 'Yellow lines join you to every satellite above your horizon. The rest are hidden behind the Earth. The group keeps changing, but there are always enough.', w: 'Without at least four lines: no position. Chapter 3 shows why.' },
+    { key: 'ground', t: 'Ground stations', d: 'Green dots are stations that watch the satellites all day. The main control room is in Colorado, USA. They measure each orbit and clock, and send up corrections.', w: 'Without them: small errors would grow. After some weeks, your dot would be far off the road.' },
+    { key: 'navic', t: 'NavIC: India\'s own satellites', d: 'The pink satellites are Indian. They sit much higher, at 36,000 km, and stay above the Indian Ocean region all day. Four are working today, the minimum.', w: 'Without NavIC: India would depend fully on systems owned by other countries.' }
+  ];
+  var INFO = {
+    earth: 'Earth: 12,742 km wide. The orbits around it are to scale.',
+    you: 'You: a receiver. It only listens, and does all the maths.',
+    body: 'Satellite body: holds the clocks, computer, battery and radio.',
+    wing: 'Solar wings: make the electricity.',
+    clock: 'Atomic clocks: the heart of GPS. Accurate to billionths of a second.',
+    ant: 'Antennas: always face the Earth and broadcast the time.',
+    orbit: 'GPS orbit: 20,200 km up, tilted 55 degrees, one round in about 12 hours.',
+    view: 'Signal: one-way, from the satellite to you.',
+    ground: 'Ground station: checks the satellites and sends corrections.',
+    navic: 'NavIC satellite: Indian, 36,000 km up, stays over our region.'
+  };
+  var N = STEPS.length;
+  var step = location.hash === '#full' ? N : 1;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  var selected = null, liveSeen = '';
+
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (step === 7) html += '<b>You can hear <span id="seen3d">' + liveSeen + '</span> satellites right now.</b>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Now drag to turn it, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= N;
+  }
+
+  // Coastlines: lon,lat pairs, simplified from Natural Earth (public domain)
+  var LAND = '-60,-80,-60,-81,-66,-81,-66,-80,-60,-80|-159,-79,-161,-80,-164,-79,-163,-78,-159,-79|-45,-78,-43,-80,-54,-81,-49,-78,-45,-78|-68,-71,-71,-73,-75,-72,-74,-71,-72,-71,-71,-69,-68,-71|-180,-85,-179,-84,-149,-86,-143,-85,-154,-84,-153,-82,-157,-81,-147,-81,-146,-80,-158,-78,-158,-77,-148,-77,-146,-75,-144,-76,-135,-74,-100,-75,-104,-73,-98,-73,-98,-74,-68,-73,-67,-72,-69,-70,-67,-68,-68,-67,-59,-64,-59,-63,-57,-64,-61,-64,-63,-65,-62,-66,-66,-68,-62,-70,-61,-74,-71,-77,-77,-77,-74,-78,-78,-78,-77,-80,-59,-83,-30,-81,-29,-80,-30,-79,-36,-79,-36,-78,-19,-75,-10,-71,0,-72,6,-70,11,-71,12,-70,24,-71,33,-69,40,-70,40,-69,52,-66,57,-66,61,-68,64,-67,69,-68,70,-70,68,-70,69,-71,68,-72,72,-72,73,-70,77,-70,79,-68,88,-66,89,-67,101,-67,102,-66,130,-67,135,-66,135,-65,137,-67,146,-67,146,-68,158,-69,162,-71,171,-71,169,-74,164,-75,163,-77,167,-79,162,-79,160,-81,169,-83,169,-84,178,-84,-180,-85|-68,-54,-65,-55,-68,-56,-72,-54,-75,-53,-72,-54,-68,-53,-68,-54|145,-41,148,-41,148,-43,146,-44,145,-41|173,-41,174,-41,173,-44,171,-44,171,-46,168,-47,167,-45,173,-41|175,-36,176,-38,179,-38,177,-39,177,-41,175,-42,175,-41,174,-40,175,-37,173,-35,175,-36|50,-14,48,-24,45,-26,43,-23,44,-16,48,-15,49,-12,50,-14|144,-14,144,-15,145,-14,146,-19,149,-20,150,-23,151,-22,154,-28,149,-38,143,-39,140,-36,138,-36,138,-34,137,-35,138,-33,136,-35,135,-33,131,-31,126,-32,124,-34,119,-35,119,-34,119,-35,116,-34,115,-34,116,-33,115,-29,113,-27,113,-26,114,-27,113,-24,115,-21,121,-20,122,-17,123,-16,124,-17,126,-14,130,-15,129,-14,133,-12,132,-11,137,-12,135,-15,140,-18,142,-15,142,-11,144,-14|109,-7,111,-6,113,-8,116,-8,115,-9,112,-8,108,-8,105,-7,106,-6,109,-7|134,-1,134,-3,140,-2,145,-4,148,-6,147,-7,149,-10,151,-10,150,-11,146,-8,143,-8,143,-9,138,-8,139,-7,138,-5,132,-3,134,-2,131,-1,132,0,134,-1|125,1,120,0,120,-1,123,-1,122,-2,123,-6,122,-5,123,-4,122,-5,121,-4,120,-3,120,-6,119,-5,120,1,125,2,125,1|106,-6,101,-3,99,2,95,5,97,5,102,2,104,0,103,-1,106,-2,106,-6|118,2,119,1,117,0,118,-1,116,-4,110,-3,109,1,117,7,119,5,117,3,118,2|126,8,127,7,126,6,126,7,124,6,124,8,123,7,122,8,123,9,124,8,125,10,126,8|81,6,80,6,80,10,82,8,81,6|121,19,123,17,122,16,123,14,123,13,120,15,121,19|-73,20,-68,19,-71,18,-74,18,-72,19,-73,20|-80,23,-75,21,-74,20,-78,20,-77,21,-79,22,-82,22,-82,23,-85,22,-80,23|9,41,10,39,8,39,9,41|141,37,140,35,137,35,136,33,135,35,131,34,132,33,131,31,129,33,139,38,140,41,142,40,141,37|144,44,146,43,140,42,142,46,144,44|-56,51,-57,50,-55,49,-54,50,-53,49,-54,49,-53,47,-54,48,-55,47,-59,48,-56,51|144,51,145,49,143,49,144,46,143,47,142,46,142,49,143,54,142,54,144,51|-7,52,-10,52,-9,53,-10,54,-8,55,-6,55,-7,52|-3,59,-4,58,-2,58,-3,56,2,52,-5,50,-3,51,-5,52,-3,54,-5,56,-6,55,-6,58,-3,59|-85,66,-85,65,-80,64,-81,63,-83,64,-86,63,-87,64,-85,66|-15,66,-14,65,-15,64,-19,63,-24,65,-22,65,-24,66,-16,67,-15,66|-180,69,-174,66,-175,67,-170,66,-174,64,-177,66,-178,65,-180,66,-179,65,-180,65,180,65,177,65,179,62,177,63,171,60,169,61,164,60,162,58,163,56,157,51,155,55,156,57,164,61,164,63,154,60,155,59,151,59,151,60,142,59,135,55,141,53,140,48,135,43,131,43,127,39,129,37,129,35,127,34,126,34,127,36,126,37,127,37,125,38,125,40,121,39,122,39,121,41,118,39,119,37,121,38,123,37,119,35,122,32,121,31,122,28,116,23,110,20,108,22,106,20,106,18,109,15,109,12,107,10,105,9,102,13,100,13,99,9,100,7,103,6,104,1,101,3,100,7,98,8,99,10,98,16,97,17,97,16,94,16,95,17,94,20,91,23,90,23,91,22,88,22,82,16,80,16,80,10,78,8,75,12,73,21,70,21,67,25,60,25,57,27,55,26,50,30,48,30,49,27,51,25,52,26,51,25,52,24,56,26,60,22,57,18,47,13,43,13,43,17,37,24,35,30,34,28,32,30,37,22,37,19,43,13,43,11,45,10,51,12,51,9,49,5,39,-5,41,-15,35,-20,36,-22,35,-24,36,-24,33,-25,32,-29,26,-34,20,-35,18,-34,18,-31,15,-27,12,-18,12,-14,14,-11,12,-5,9,-2,10,2,8,4,9,5,7,4,5,6,-7,5,-8,4,-11,6,-17,12,-18,15,-16,16,-17,22,-15,26,-10,29,-9,33,-6,36,-2,35,1,37,11,37,10,34,11,33,14,33,19,30,21,33,27,31,31,32,34,31,36,37,30,36,26,39,32,42,37,41,42,42,37,45,39,47,36,47,35,46,37,45,34,44,32,45,34,46,31,47,28,43,29,41,26,40,24,41,23,40,24,38,22,36,21,39,19,40,20,42,18,42,13,46,12,45,18,41,16,40,17,39,16,38,15,41,11,42,10,44,7,44,7,43,3,43,-1,37,-5,36,-9,37,-10,39,-9,39,-8,44,-4,43,-1,44,-1,46,-5,49,-2,49,-2,50,-1,49,6,54,7,53,9,54,8,57,11,58,10,57,11,54,16,55,20,54,21,57,23,58,24,57,23,59,29,60,28,61,22,60,21,63,25,65,25,66,22,66,21,64,18,63,17,61,19,60,17,59,16,56,13,55,11,59,7,58,5,62,11,64,16,69,25,71,37,69,41,67,40,66,33,67,35,66,35,64,37,64,37,65,44,66,45,67,43,69,47,68,46,67,54,69,53,68,59,69,60,68,61,69,60,70,69,68,67,69,67,71,69,73,73,73,72,71,74,68,72,66,75,68,73,71,75,73,76,71,76,72,81,72,81,74,87,74,90,76,101,76,104,78,107,76,108,77,114,76,114,75,109,74,114,73,114,74,119,74,119,73,127,74,130,71,132,72,140,71,139,72,140,73,159,71,161,69,162,70,179,69,-180,69|-91,69,-91,68,-88,69,-87,67,-86,70,-83,70,-81,69,-82,68,-81,67,-83,66,-86,67,-88,64,-91,64,-95,59,-93,59,-92,57,-82,55,-80,51,-79,52,-80,55,-77,56,-77,58,-79,59,-77,60,-78,61,-77,63,-70,61,-68,58,-65,60,-61,57,-62,56,-57,55,-56,52,-60,50,-67,50,-71,47,-64,49,-65,48,-64,46,-61,47,-60,46,-64,44,-66,44,-64,45,-70,44,-71,43,-70,42,-74,41,-72,41,-74,41,-76,37,-77,39,-76,35,-81,32,-80,25,-83,27,-84,30,-90,30,-89,29,-94,30,-97,28,-98,25,-97,20,-94,18,-87,22,-88,20,-87,19,-89,16,-84,16,-83,15,-84,11,-82,9,-80,10,-76,9,-73,12,-71,12,-72,9,-70,12,-66,10,-62,11,-63,10,-60,9,-58,6,-52,5,-50,2,-51,0,-44,-2,-45,-3,-43,-2,-35,-5,-35,-9,-39,-13,-39,-18,-41,-22,-48,-25,-49,-29,-53,-34,-55,-35,-58,-34,-57,-37,-59,-39,-62,-39,-62,-41,-65,-41,-63,-43,-65,-43,-66,-45,-68,-46,-66,-47,-69,-50,-68,-52,-71,-54,-73,-54,-76,-49,-74,-47,-76,-47,-73,-44,-74,-37,-71,-32,-72,-31,-70,-24,-70,-18,-76,-15,-79,-8,-81,-7,-80,-3,-81,-1,-77,4,-78,6,-77,7,-79,9,-80,7,-84,8,-87,13,-92,14,-93,16,-98,16,-105,19,-106,23,-112,28,-114,32,-115,30,-112,28,-111,24,-109,23,-112,24,-112,26,-115,28,-114,29,-116,30,-117,33,-120,34,-124,39,-125,43,-124,48,-125,48,-122,47,-123,49,-126,50,-129,54,-131,54,-134,58,-147,61,-152,59,-150,61,-152,61,-154,58,-165,54,-165,55,-158,57,-157,59,-159,58,-162,60,-165,60,-166,62,-162,64,-162,63,-161,65,-165,64,-168,66,-164,67,-162,66,-164,68,-167,68,-159,71,-139,69,-121,70,-109,67,-108,69,-104,68,-98,68,-99,68,-98,69,-96,67,-94,69,-96,71,-94,72,-91,69|-114,73,-111,72,-105,73,-103,70,-101,70,-109,69,-116,69,-117,70,-112,70,-119,72,-114,73|-76,73,-81,73,-81,74,-76,73|-87,73,-82,74,-81,72,-78,73,-74,71,-72,72,-69,71,-67,69,-69,69,-62,67,-64,65,-68,66,-65,64,-65,63,-69,64,-66,62,-69,62,-75,65,-75,64,-78,64,-79,65,-74,65,-73,68,-77,70,-89,70,-90,71,-88,71,-90,72,-88,74,-86,74,-87,73|-100,74,-97,74,-98,71,-102,73,-100,74|-93,73,-95,72,-96,73,-95,74,-91,74,-93,73|-120,71,-126,72,-125,74,-120,74,-116,73,-119,73,-120,71|145,76,137,75,145,76|-98,77,-98,75,-101,75,-101,76,-98,77|-108,76,-106,75,-112,74,-114,74,-112,75,-118,75,-116,76,-109,75,-110,77,-108,76|58,71,52,71,51,72,52,73,58,76,65,76,66,77,69,77,68,76,58,74,55,72,58,71|-95,77,-86,75,-81,76,-80,75,-82,74,-83,75,-86,74,-93,75,-93,76,-96,76,-97,77,-95,77|-116,78,-118,76,-121,76,-123,76,-119,78,-118,77,-116,78|-100,78,-105,78,-104,79,-100,78|105,78,99,78,102,79,105,79,105,78|18,80,22,79,19,79,17,77,13,78,10,80,18,80|25,80,23,79,18,80,20,81,25,80|100,79,91,80,98,81,100,79|-87,80,-86,79,-89,78,-93,78,-97,80,-96,81,-87,80|-68,83,-62,83,-62,82,-68,82,-65,82,-77,79,-75,79,-76,78,-81,76,-89,76,-90,77,-88,78,-85,78,-88,78,-85,79,-87,80,-82,80,-92,82,-68,83|-27,84,-21,83,-23,82,-32,82,-22,82,-23,81,-13,82,-12,81,-20,80,-18,80,-20,79,-18,77,-22,77,-19,74,-24,73,-22,73,-22,72,-24,73,-25,72,-22,71,-24,70,-26,71,-25,71,-26,70,-22,70,-41,65,-43,61,-43,60,-49,61,-54,66,-51,70,-53,69,-55,70,-51,71,-54,72,-55,71,-57,75,-70,76,-71,77,-67,77,-73,78,-66,79,-65,80,-68,80,-62,81,-63,82,-45,82,-47,83,-39,84,-27,84';
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(38, 1, 0.02, 200);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x777777, 0.7));
+    var key = new THREE.DirectionalLight(0xffffff, 0.45); key.position.set(6, 8, 10); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.2); fill.position.set(-8, 2, -6); scene.add(fill);
+
+    var rad = Math.PI / 180;
+    // Units: 1 = one Earth radius (6371 km)
+    var RG = (RE + HO) / RE, RN = (RE + 35786) / RE;
+    function P(lat, lon, r) { return new THREE.Vector3(Math.cos(lat * rad) * Math.cos(lon * rad) * r, Math.sin(lat * rad) * r, -Math.cos(lat * rad) * Math.sin(lon * rad) * r); }
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var baseY = -(90 + 77.6) * rad; pivot.rotation.y = baseY; // India faces +z
+
+    var PARTS = {
+      earth:  { step: 1, col: 0xffffff, real: 0xffffff },
+      you:    { step: 1, col: 0xe0452f, real: 0xe0452f },
+      body:   { step: 2, col: 0xe08a2e, real: 0xc9a14a },
+      wing:   { step: 3, col: 0x3f7fd0, real: 0x1f2f55 },
+      clock:  { step: 4, col: 0xf6c945, real: 0xb9bfc6 },
+      ant:    { step: 5, col: 0x9a6bd6, real: 0xe6e6e0 },
+      orbit:  { step: 6, col: 0x8a98a6, real: 0x8a98a6 },
+      view:   { step: 7, col: 0xf0b23a, real: 0xf0b23a },
+      ground: { step: 8, col: 0x35b06a, real: 0xe8e8e2 },
+      navic:  { step: 9, col: 0xe0508a, real: 0xc9a14a }
+    };
+    Object.keys(PARTS).forEach(function (k) {
+      var p = PARTS[k];
+      p.mat = new THREE.MeshStandardMaterial({ color: p.col, roughness: 0.55, metalness: (k === 'clock' ? 0.35 : 0.05), side: THREE.DoubleSide });
+      p.group = new THREE.Group(); pivot.add(p.group);
+    });
+    function mesh(k, geo, x, y, z, parent, mat) {
+      var m = new THREE.Mesh(geo, mat || PARTS[k].mat); m.position.set(x, y, z); m.userData.key = k; (parent || PARTS[k].group).add(m); return m;
+    }
+
+    // 1. Earth with painted land
+    var cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
+    var g = cv.getContext('2d');
+    function paint(sea, land, ice) {
+      g.fillStyle = sea; g.fillRect(0, 0, 1024, 512); g.fillStyle = land;
+      LAND.split('|').forEach(function (s) {
+        var v = s.split(','); g.beginPath();
+        for (var q = 0; q < v.length; q += 2) g.lineTo((+v[q] + 180) / 360 * 1024, (90 - v[q + 1]) / 180 * 512);
+        g.closePath(); g.fill();
+      });
+      g.fillStyle = ice; g.fillRect(0, 490, 1024, 22);
+      tex.needsUpdate = true;
+    }
+    var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    PARTS.earth.mat.map = tex; PARTS.earth.mat.side = THREE.FrontSide; PARTS.earth.mat.roughness = 0.95;
+    mesh('earth', new THREE.SphereGeometry(1, 64, 40), 0, 0, 0);
+    var YOU = P(13, 77.6, 1), UPY = new THREE.Vector3(0, 1, 0);
+    function pin(k, lat, lon, r) { var v = P(lat, lon, 1.0); return mesh(k, new THREE.SphereGeometry(r, 16, 12), v.x, v.y, v.z); }
+    var yn = YOU.clone().normalize();
+    var stem = mesh('you', new THREE.CylinderGeometry(0.01, 0.01, 0.12, 8), yn.x * 1.06, yn.y * 1.06, yn.z * 1.06); stem.quaternion.setFromUnitVectors(UPY, yn);
+    mesh('you', new THREE.SphereGeometry(0.045, 18, 14), yn.x * 1.14, yn.y * 1.14, yn.z * 1.14);
+
+    // Orbits: tilt 55 degrees, six planes 60 degrees apart
+    var INC = 55 * rad;
+    function orbitPos(raan, u, r, out) {
+      var X = Math.cos(raan) * Math.cos(u) - Math.sin(raan) * Math.sin(u) * Math.cos(INC);
+      var Y = Math.sin(raan) * Math.cos(u) + Math.cos(raan) * Math.sin(u) * Math.cos(INC);
+      return out.set(X * r, Math.sin(u) * Math.sin(INC) * r, -Y * r);
+    }
+    var RA0 = 76 * rad, U0 = 31 * rad, sats = [];
+    for (var pl = 0; pl < 6; pl++) for (var sl = 0; sl < 4; sl++) sats.push({ ra: RA0 + pl * 60 * rad, u: U0 + sl * 90 * rad + pl * 15 * rad });
+
+    // Local +z of every satellite points to the Earth's centre
+    var ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), mm = new THREE.Matrix4();
+    function faceEarth(o) {
+      az.copy(o.position).normalize().negate(); ax.crossVectors(UPY, az).normalize(); ay.crossVectors(az, ax);
+      mm.makeBasis(ax, ay, az); o.quaternion.setFromRotationMatrix(mm);
+    }
+
+    // 2-5. The hero satellite, built from parts. Each part lives in its own step group, all share one transform.
+    var SC = 0.5, hero = {};
+    ['body', 'wing', 'clock', 'ant'].forEach(function (k) { var h = new THREE.Group(); h.scale.setScalar(SC); PARTS[k].group.add(h); hero[k] = h; });
+    var shellMat = PARTS.body.mat.clone();
+    var shell = mesh('body', new THREE.BoxGeometry(0.24, 0.24, 0.3), 0, 0, 0, hero.body, shellMat);
+    var floor = mesh('body', new THREE.BoxGeometry(0.22, 0.012, 0.28), 0, -0.112, 0, hero.body);
+    var nozzle = mesh('body', new THREE.CylinderGeometry(0.03, 0.055, 0.07, 18, 1, true), 0, 0, -0.18, hero.body, new THREE.MeshStandardMaterial({ color: 0x7c838b, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide })); nozzle.rotation.x = Math.PI / 2;
+    var wings = [];
+    var frameMat = new THREE.MeshStandardMaterial({ color: 0xb9c0c7, roughness: 0.5 });
+    [-1, 1].forEach(function (sd) {
+      var w = new THREE.Group(); hero.wing.add(w); wings.push({ g: w, sd: sd });
+      var arm = mesh('wing', new THREE.CylinderGeometry(0.01, 0.01, 0.12, 8), sd * 0.17, 0, 0, w, frameMat); arm.rotation.z = Math.PI / 2;
+      for (var pn = 0; pn < 3; pn++) {
+        var cx = sd * (0.31 + pn * 0.175);
+        var b1 = mesh('wing', new THREE.BoxGeometry(0.168, 0.008, 0.25), cx, 0, 0, w, frameMat); b1.position.y = -0.005;
+        for (var a1 = 0; a1 < 3; a1++) for (var a2 = 0; a2 < 4; a2++) mesh('wing', new THREE.BoxGeometry(0.048, 0.006, 0.055), cx - 0.053 + a1 * 0.053, 0.003, -0.09 + a2 * 0.06, w);
+        w.rotation.x = 0.5;
+      }
+    });
+    [[-0.06, -0.06], [0.06, -0.06], [-0.06, 0.07]].forEach(function (c) {
+      mesh('clock', new THREE.CylinderGeometry(0.038, 0.038, 0.12, 24), c[0], -0.04, c[1], hero.clock);
+      mesh('clock', new THREE.CylinderGeometry(0.044, 0.044, 0.014, 24), c[0], 0.025, c[1], hero.clock, frameMat);
+    });
+    mesh('body', new THREE.BoxGeometry(0.07, 0.08, 0.09), 0.06, -0.06, 0.07, hero.clock, new THREE.MeshStandardMaterial({ color: 0x3fa66b, roughness: 0.7 })); // computer
+    var antG = new THREE.Group(); hero.ant.add(antG);
+    mesh('ant', new THREE.BoxGeometry(0.26, 0.26, 0.012), 0, 0, 0.162, antG, frameMat);
+    function helix(x, y) {
+      var pts = []; for (var t = 0; t <= 40; t++) pts.push(new THREE.Vector3(Math.cos(t * 0.8) * 0.016, Math.sin(t * 0.8) * 0.016, t / 40 * 0.1));
+      mesh('ant', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, 0.004, 5), x, y, 0.17, antG);
+    }
+    for (var h1 = 0; h1 < 4; h1++) helix(Math.cos(h1 * Math.PI / 2 + 0.78) * 0.045, Math.sin(h1 * Math.PI / 2 + 0.78) * 0.045);
+    for (var h2 = 0; h2 < 8; h2++) helix(Math.cos(h2 * Math.PI / 4) * 0.1, Math.sin(h2 * Math.PI / 4) * 0.1);
+
+    function simpleSat(k, parent, wingMat) {
+      var s = new THREE.Group(); parent.add(s); s.scale.setScalar(SC);
+      mesh(k, new THREE.BoxGeometry(0.24, 0.24, 0.3), 0, 0, 0, s, k === 'orbit' ? PARTS.body.mat : null).userData.key = k === 'orbit' ? 'body' : k;
+      [-1, 1].forEach(function (sd) { var w = mesh(k, new THREE.BoxGeometry(0.5, 0.014, 0.25), sd * 0.42, 0, 0, s, wingMat); w.rotation.x = 0.5; w.userData.key = k === 'orbit' ? 'wing' : k; });
+      return s;
+    }
+    sats.forEach(function (s, idx) { s.pos = new THREE.Vector3(); if (idx > 0) s.o = simpleSat('orbit', PARTS.orbit.group, PARTS.wing.mat); });
+
+    // 6. Orbit rings
+    for (var r6 = 0; r6 < 6; r6++) {
+      var rp = []; for (var q6 = 0; q6 < 72; q6++) rp.push(orbitPos(RA0 + r6 * 60 * rad, q6 * 5 * rad, RG, new THREE.Vector3()));
+      mesh('orbit', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rp, true), 144, 0.013, 5, true), 0, 0, 0);
+    }
+
+    // 7. Lines of sight
+    var beams = sats.map(function () { return mesh('view', new THREE.CylinderGeometry(0.016, 0.016, 1, 6), 0, 0, 0); });
+    PARTS.view.mat.emissiveIntensity = 1;
+    var tv = new THREE.Vector3(), tip = yn.clone().multiplyScalar(1.14);
+    function beam(m, A, B) {
+      tv.copy(B).sub(A); var L = tv.length(); m.position.copy(A).addScaledVector(tv, 0.5); m.scale.set(1, L, 1);
+      m.quaternion.setFromUnitVectors(UPY, tv.normalize());
+    }
+    function elevation(pos) { tv.copy(pos).sub(YOU).normalize(); return Math.asin(tv.dot(yn)) / rad; }
+
+    // 8. Ground stations
+    [[38.8, -104.5], [21.5, -158], [28.5, -80.6], [-8, -14.4], [-7.3, 72.4], [8.7, 167.7], [-34.7, 138.6], [51.5, -1], [26, 50.6], [-0.2, -78.5], [-25.7, 28.2], [37, 127]].forEach(function (s, idx) { pin('ground', s[0], s[1], idx === 0 ? 0.06 : 0.04); });
+    var upBeam = mesh('ground', new THREE.CylinderGeometry(0.014, 0.014, 1, 6), 0, 0, 0), DG = P(-7.3, 72.4, 1);
+
+    // 9. NavIC (schematic places)
+    [[20, 55], [-20, 55], [10, 111.75], [0, 129.5]].forEach(function (s) {
+      var o = simpleSat('navic', PARTS.navic.group); o.position.copy(P(s[0], s[1], RN)); o.scale.setScalar(SC * 1.25); faceEarth(o);
+    });
+
+    // Move everything to time T (seconds of play; 40 s = one 12 hour orbit)
+    var T = 0, seenN = 0;
+    function place() {
+      sats.forEach(function (s, idx) {
+        orbitPos(s.ra, s.u + T / 40 * Math.PI * 2, RG, s.pos);
+        if (idx === 0) ['body', 'wing', 'clock', 'ant'].forEach(function (k) { hero[k].position.copy(s.pos); faceEarth(hero[k]); });
+        else { s.o.position.copy(s.pos); faceEarth(s.o); }
+      });
+      var n = 0;
+      sats.forEach(function (s, idx) {
+        var up = elevation(s.pos) > 10; beams[idx].visible = up; if (up) { n++; beam(beams[idx], tip, s.pos); }
+      });
+      beam(upBeam, DG, s0());
+      if (n !== seenN) { seenN = n; liveSeen = String(n); var e = document.getElementById('seen3d'); if (e) e.textContent = n; }
+    }
+    function s0() { return sats[0].pos; }
+    place();
+    var HERO0 = sats[0].pos.clone();
+
+    var real = false, openK = 0;
+    function setColours() {
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.color.setHex(real ? PARTS[k].real : PARTS[k].col); });
+      shellMat.color.setHex(real ? PARTS.body.real : PARTS.body.col);
+      if (real) paint('#163a63', '#5f7a4a', '#eef2f4'); else paint('#6ba6cc', '#d9c58f', '#eef2f4');
+    }
+    function setOpen() {
+      shellMat.transparent = openK > 0; shellMat.opacity = 1 - openK * 0.86; shellMat.depthWrite = openK < 0.3; shellMat.needsUpdate = true;
+      wings.forEach(function (w) { w.g.position.x = w.sd * openK * 0.16; });
+      antG.position.z = openK * 0.16;
+    }
+
+    // Views: target (0 = Earth, 1 = satellite), distance, camera direction
+    function dir(x, y, z) { return new THREE.Vector3(x, y, z).normalize(); }
+    var sunk = new THREE.Object3D(); sunk.position.copy(HERO0); faceEarth(sunk);
+    function local(x, y, z) { return dir(x, y, z).applyQuaternion(sunk.quaternion).applyAxisAngle(UPY, baseY); }
+    var VIEWS = [
+      { m: 0, d: 4.1, v: dir(0.15, 0.3, 1) },
+      { m: 0.5, d: 7.6, v: dir(-0.95, 0.35, 0.55) },
+      { m: 1, d: 1.25, v: local(0.25, 0.8, -0.75) },
+      { m: 1, d: 0.95, v: local(0.2, 1, -0.4) },
+      { m: 1, d: 1.2, v: local(0.5, 0.6, 0.8) },
+      { m: 0, d: 14.8, v: dir(-0.5, 0.4, 1) },
+      { m: 0, d: 14.8, v: dir(-0.9, 0.45, 0.8) },
+      { m: 0, d: 14.8, v: dir(-0.5, 0.3, 1) },
+      { m: 0, d: 23, v: dir(-0.35, 0.6, 1) }
+    ];
+    var camT = new THREE.Vector3(), wantT = new THREE.Vector3(), camDir = new THREE.Vector3(), camD = 4;
+    function target() { wantT.copy(sats[0].pos).applyAxisAngle(UPY, pivot.rotation.y).multiplyScalar(VIEWS[step - 1].m); }
+    function placeCam() { camera.position.copy(camT).addScaledVector(camDir, camD); camera.lookAt(camT); }
+    function snap() { target(); camT.copy(wantT); camDir.copy(VIEWS[step - 1].v); camD = VIEWS[step - 1].d * fitK; placeCam(); }
+    var fitK = 1;
+
+    var playing = !reduced;
+    function clearGlow() { Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.emissive.setHex(k === 'view' ? 0x6a4a00 : 0); }); shellMat.emissive.setHex(0); }
+    var coverIn = document.getElementById('cover');
+    function setSlider(v) { coverIn.value = v; document.getElementById('coverVal').textContent = v; openK = v / 100; setOpen(); }
+    function applyStep(animate) {
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].group.visible = PARTS[k].step <= step; });
+      if (step < 6) { T = 0; place(); }
+      if (step === 4) setSlider(100); else setSlider(0);
+      clearGlow(); selected = null; showCaption();
+      if (!animate || reduced) snap();
+      document.getElementById('playBtn').disabled = step < 6;
+    }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(480, Math.max(300, w * 0.95)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = 40; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function visibleChain(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(pivot.children, true).filter(function (h) {
+        return h.object.userData.key && visibleChain(h.object) && !(h.object === shell && openK > 0.5);
+      });
+      clearGlow();
+      if (!hits.length) { selected = null; showCaption(); return; }
+      selected = hits[0].object.userData.key;
+      if (selected !== 'earth') PARTS[selected].mat.emissive.setHex(0x6a4500);
+      if (selected === 'body') shellMat.emissive.setHex(0x6a4500);
+      showCaption();
+    }
+
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(true); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var playBtn = document.getElementById('playBtn');
+    function setPlayBtn() { playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false'); playBtn.textContent = playing ? 'Pause orbits' : 'Play orbits'; }
+    setPlayBtn();
+    playBtn.addEventListener('click', function () { playing = !playing; setPlayBtn(); });
+    coverIn.addEventListener('input', function () { setSlider(+coverIn.value); });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    var last = 0;
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.16;
+      if (playing && step >= 6) { T += dt; place(); }
+      target(); camT.lerp(wantT, 0.09); camDir.lerp(VIEWS[step - 1].v, 0.09).normalize(); camD += (VIEWS[step - 1].d * fitK - camD) * 0.09; placeCam();
+      renderer.render(scene, camera);
+    }
+    setColours(); setOpen(); applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D model could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['cover', 'realBtn', 'playBtn'].forEach(function (id) { document.getElementById(id).disabled = true; });
+    STEPS[6].t = 'The ones you can hear'; liveSeen = 'about 8';
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 3: circles and the clock ----------
+  // Flat map in km around Ravi (near Tirupati)
+  var KX = 111.32 * Math.cos(14 * Math.PI / 180), KY = 110.6, RAVI = [79.42, 13.63];
+  var CITY = [
+    { n: 'Bengaluru', lon: 77.59, lat: 12.97, c: 'var(--accent)', dx: 8, dy: 18 },
+    { n: 'Chennai', lon: 80.27, lat: 13.08, c: 'var(--water)', dx: -8, dy: 20 },
+    { n: 'Hyderabad', lon: 78.49, lat: 17.39, c: 'var(--good)', dx: 10, dy: -8 }
+  ];
+  CITY.forEach(function (c) { c.x = (c.lon - RAVI[0]) * KX; c.y = (c.lat - RAVI[1]) * KY; c.r = Math.hypot(c.x, c.y); });
+  var MS = 0.52, OX = 205, OY = 285, CLOCK_ERR = 0.12; // ms that Ravi's clock is fast
+  function mx(x) { return OX + x * MS; } function my(y) { return OY - y * MS; }
+  var ringG = document.getElementById('triRings'), rings = CITY.map(function (c) {
+    return svgEl('circle', { cx: mx(c.x).toFixed(1), cy: my(c.y).toFixed(1), r: 10, fill: 'none', stroke: c.c, 'stroke-width': 3 }, ringG);
+  });
+  CITY.forEach(function (c) {
+    var G = document.getElementById('triCities');
+    svgEl('circle', { cx: mx(c.x).toFixed(1), cy: my(c.y).toFixed(1), r: 5, fill: 'var(--ink)' }, G);
+    var t = svgEl('text', { x: (mx(c.x) + c.dx).toFixed(1), y: (my(c.y) + c.dy).toFixed(1), class: 'cityname', 'text-anchor': c.n === 'Hyderabad' ? 'start' : 'middle' }, G); t.textContent = c.n;
+  });
+  var raviDots = [0, 1].map(function () { return svgEl('circle', { r: 8, fill: 'var(--warn)', stroke: 'var(--surface)', 'stroke-width': 2 }, document.getElementById('triDot')); });
+  var tri = 0, fix = document.getElementById('fix');
+  var TRI = [
+    '<b>Clue 1.</b> Ravi is ' + Math.round(CITY[0].r) + ' km from Bengaluru. He can be anywhere on this circle. One distance is not a place.',
+    '<b>Clue 2.</b> He is also ' + Math.round(CITY[1].r) + ' km from Chennai. Two circles cross at only <b>two points</b>. He is at one of the red dots. Which one?',
+    '<b>Clue 3.</b> He is ' + Math.round(CITY[2].r) + ' km from Hyderabad. Only one red dot fits. <b>Found: near Tirupati.</b>',
+    '<b>Now the real problem.</b> Ravi measured these distances by timing a radio signal. But his clock is a tiny bit fast. Every delay looks too long, so <b>every circle is too big</b>. They do not meet any more. Move the slider until they do.'
+  ];
+  function solve(rs) { // least squares point for three circles
+    var x = 0, y = 0;
+    for (var it = 0; it < 30; it++) {
+      var a = 0, b = 0, d = 0, p = 0, q = 0;
+      CITY.forEach(function (c, i) {
+        var dx = x - c.x, dy = y - c.y, D = Math.hypot(dx, dy) || 1, f = D - rs[i], ux = dx / D, uy = dy / D;
+        a += ux * ux; b += ux * uy; d += uy * uy; p += ux * f; q += uy * f;
+      });
+      var det = a * d - b * b; x -= (d * p - b * q) / det; y -= (a * q - b * p) / det;
+    }
+    var miss = Math.max.apply(null, CITY.map(function (c, i) { return Math.abs(Math.hypot(x - c.x, y - c.y) - rs[i]); }));
+    return { x: x, y: y, miss: miss };
+  }
+  function crossings(r0, r1) {
+    var A = CITY[0], B = CITY[1], dx = B.x - A.x, dy = B.y - A.y, D = Math.hypot(dx, dy), a = (r0 * r0 - r1 * r1 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, r0 * r0 - a * a));
+    return [1, -1].map(function (s) { return [A.x + a * dx / D - s * h * dy / D, A.y + a * dy / D + s * h * dx / D]; });
+  }
+  function dotAt(i, x, y, on) { raviDots[i].setAttribute('cx', mx(x).toFixed(1)); raviDots[i].setAttribute('cy', my(y).toFixed(1)); raviDots[i].style.display = on ? '' : 'none'; }
+  function showTri() {
+    document.getElementById('triText').innerHTML = TRI[tri];
+    document.getElementById('triPrev').disabled = tri === 0; document.getElementById('triNext').disabled = tri === 3;
+    document.getElementById('triNext').textContent = tri === 2 ? 'Make it real' : 'Next clue';
+    document.getElementById('clockBox').style.display = tri === 3 ? 'grid' : 'none';
+    document.getElementById('clockBox').hidden = tri !== 3;
+    var f = +fix.value, extra = tri === 3 ? (CLOCK_ERR + f) * C : 0;
+    var rs = CITY.map(function (c) { return c.r + extra; });
+    rings.forEach(function (r, i) { r.style.display = i <= tri ? '' : 'none'; r.setAttribute('r', (rs[i] * MS).toFixed(1)); });
+    var cr = crossings(rs[0], rs[1]);
+    dotAt(0, cr[0][0], cr[0][1], tri === 1); dotAt(1, cr[1][0], cr[1][1], tri === 1);
+    if (tri === 2) dotAt(0, 0, 0, true);
+    if (tri === 3) {
+      var s = solve(rs), ok = Math.abs(CLOCK_ERR + f) < 0.005;
+      dotAt(0, 0, 0, ok);
+      document.getElementById('fixVal').textContent = (f > 0 ? '+' : '') + f.toFixed(2);
+      var km = Math.round(f * C);
+      document.getElementById('fixKm').textContent = (km > 0 ? '+' : '') + km;
+      document.getElementById('missKm').textContent = ok ? 0 : Math.max(1, Math.round(s.miss));
+      var st = document.getElementById('triStatus');
+      st.className = 'status ' + (ok ? 'ok' : 'bad');
+      st.textContent = ok ? 'They meet. You found Ravi, and you also learned that his clock was 0.12 ms fast. One sum, two answers.' : (extra > 0 ? 'Circles are too big. They overlap but share no single point.' : 'Circles are too small now. There is a gap between them.');
+    }
+  }
+  document.getElementById('triNext').addEventListener('click', function () { if (tri < 3) { tri++; showTri(); } });
+  document.getElementById('triPrev').addEventListener('click', function () { if (tri > 0) { tri--; showTri(); } });
+  fix.addEventListener('input', showTri); showTri();
+
+  // ---------- Chapter 4: relativity ----------
+  var GM = 3.986004e14, CL = 299792458, DAY = 86400, alt = document.getElementById('alt');
+  function updateAlt() {
+    var h = +alt.value, R = 6371000, r = R + h * 1000;
+    var grav = GM / (CL * CL) * (1 / R - 1 / r) * DAY * 1e6, sp = GM / r / (2 * CL * CL) * DAY * 1e6, net = grav - sp;
+    function set(id, tid, v) {
+      var w = Math.abs(v) * 2.5, b = document.getElementById(id), t = document.getElementById(tid);
+      b.setAttribute('width', Math.max(1, w).toFixed(1)); b.setAttribute('x', (v >= 0 ? 150 : 150 - w).toFixed(1));
+      t.setAttribute('x', (v >= 0 ? 156 + w : 156).toFixed(1)); t.textContent = (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(1) + ' µs';
+    }
+    set('bG', 'tG', grav); set('bV', 'tV', -sp); set('bN', 'tN', net);
+    document.getElementById('altVal').textContent = fmt(h);
+    document.getElementById('netOut').textContent = Math.abs(net).toFixed(1) + ' µs ' + (Math.abs(net) < 0.3 ? '(a tie)' : net > 0 ? 'ahead' : 'behind');
+    document.getElementById('driftOut').textContent = (Math.abs(net) * 0.299792).toFixed(1);
+    document.getElementById('altNote').textContent = Math.abs(net) < 0.6 ? 'A tie. At about 3,200 km up, the two effects cancel. A clock here agrees with yours.'
+      : net < 0 ? 'Low orbit: the satellite must fly very fast, so speed wins. Astronauts on the space station age a tiny bit slower than you.'
+      : h > 34000 ? 'This is the height of NavIC. Gravity is even weaker, so the clock runs even further ahead.'
+      : 'High orbit: gravity is much weaker, so gravity wins. The space clock runs ahead of yours.';
+  }
+  alt.addEventListener('input', updateAlt);
+  document.querySelectorAll('[data-alt]').forEach(function (b) { b.addEventListener('click', function () { alt.value = b.getAttribute('data-alt'); updateAlt(); }); });
+  updateAlt();
+
+  // ---------- Chapter 5: street canyon, real HDOP maths ----------
+  // [azimuth, elevation] in degrees. The street runs north to south.
+  var SKY = [[95, 24], [60, 40], [120, 58], [15, 33], [172, 47], [200, 72], [262, 28], [300, 50], [235, 38], [338, 66]];
+  var W2 = 10, skyS = document.getElementById('skySats'), skyR = document.getElementById('skyRays');
+  SKY.forEach(function (s) {
+    s.a = s[0] * Math.PI / 180; s.e = s[1] * Math.PI / 180;
+    // angle of the satellite as seen across the street
+    s.x = Math.cos(s.e) * Math.sin(s.a); s.z = Math.sin(s.e);
+    var th = Math.atan2(s.z, s.x), X = 180 + 165 * Math.cos(th), Y = 205 - 180 * Math.sin(th);
+    s.ray = svgEl('line', { x1: X.toFixed(1), y1: Y.toFixed(1), x2: 180, y2: 205, stroke: 'var(--accent)', 'stroke-width': 1.5, opacity: 0.6 }, skyR);
+    s.g = svgEl('g', { transform: 'translate(' + X.toFixed(1) + ',' + Y.toFixed(1) + ')', class: 'sat' }, skyS);
+    svgEl('rect', { x: -11, y: -2, width: 22, height: 4, fill: 'var(--water)' }, s.g);
+    s.b = svgEl('rect', { x: -4, y: -5, width: 8, height: 10, rx: 1.5, fill: 'var(--accent)' }, s.g);
+  });
+  function inv(m) { // Gauss-Jordan, 4x4
+    var n = 4, a = m.map(function (r, i) { return r.concat([0, 1, 2, 3].map(function (j) { return i === j ? 1 : 0; })); });
+    for (var i = 0; i < n; i++) {
+      var p = i; for (var k = i + 1; k < n; k++) if (Math.abs(a[k][i]) > Math.abs(a[p][i])) p = k;
+      if (Math.abs(a[p][i]) < 1e-9) return null;
+      var t = a[i]; a[i] = a[p]; a[p] = t; var d = a[i][i];
+      for (var j = 0; j < 2 * n; j++) a[i][j] /= d;
+      for (k = 0; k < n; k++) if (k !== i) { var f = a[k][i]; for (j = 0; j < 2 * n; j++) a[k][j] -= f * a[i][j]; }
+    }
+    return a.map(function (r) { return r.slice(n); });
+  }
+  function hdop(list) {
+    if (list.length < 4) return null;
+    var G = [0, 1, 2, 3].map(function () { return [0, 0, 0, 0]; });
+    list.forEach(function (s) { var u = [Math.cos(s.e) * Math.sin(s.a), Math.cos(s.e) * Math.cos(s.a), Math.sin(s.e), 1]; for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) G[i][j] += u[i] * u[j]; });
+    var Q = inv(G); return Q ? Math.sqrt(Q[0][0] + Q[1][1]) : null;
+  }
+  var H0D = hdop(SKY), bh = document.getElementById('bh');
+  function updateSky() {
+    var h = +bh.value, seen = [];
+    var px = h * 3; // 3 px per metre, same scale as the 60 px wide street
+    var drawn = Math.min(px, 205);
+    ['bL', 'bR'].forEach(function (id) { var b = document.getElementById(id); b.setAttribute('height', drawn); b.setAttribute('y', 210 - drawn); });
+    SKY.forEach(function (s) {
+      var ok = h === 0 || s.z / Math.abs(s.x) > h / W2;
+      if (ok) seen.push(s);
+      s.g.style.opacity = ok ? 1 : 0.3; s.b.setAttribute('fill', ok ? 'var(--accent)' : 'var(--steel)'); s.ray.style.display = ok ? '' : 'none';
+    });
+    document.getElementById('bhVal').textContent = h;
+    document.getElementById('bhFl').textContent = h < 3 ? '(open ground)' : '(about ' + Math.round(h / 3) + ' floors)';
+    document.getElementById('seenOut').textContent = seen.length;
+    var d = hdop(seen), st = document.getElementById('skyStatus'), err = d ? 4.9 * d / H0D : null;
+    document.getElementById('errOut').textContent = err === null ? 'No fix' : err > 500 ? 'Useless' : Math.round(err) + ' m';
+    if (err === null) { st.className = 'status bad'; st.textContent = 'Fewer than 4 satellites. GPS alone cannot find you. Your phone must use Wi-Fi, towers and other satellite systems.'; }
+    else if (err > 15) { st.className = 'status bad'; st.textContent = 'Bad. The dot can land on the wrong road.'; }
+    else if (err > 8) { st.className = 'status bad'; st.textContent = 'Weak. Maybe the wrong side of the road.'; }
+    else { st.className = 'status ok'; st.textContent = 'Good. The dot is on your road.'; }
+  }
+  bh.addEventListener('input', updateSky); updateSky();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
