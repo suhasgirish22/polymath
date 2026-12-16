@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 25: How a CPU works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.w { color: var(--warn); }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* CPU figures */
+.figtext { font-family: var(--font-body); font-size: 13px; fill: var(--ink); }
+.figmuted { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+.figlab { font-family: var(--font-display); font-weight: 600; font-size: 12px; fill: var(--muted); }
+.figmono { font-family: var(--font-mono); font-size: 12px; fill: var(--ink); }
+.bulbs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.bulbs button { padding: 10px 0 8px; display: grid; justify-items: center; gap: 4px; font-family: var(--font-mono); font-size: .82rem; background: var(--bg); color: var(--muted); font-weight: 600; min-width: 0; }
+.bulbs button i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--steel); background: transparent; }
+.bulbs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.bulbs button[aria-pressed="true"] i { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
+#cpuHi { transition: y .25s; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) {
+  #cpuHi { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 25 of 365</span>
+    <span class="chip">Week 4: Everyday tech</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How does a pinch of sand add up your grocery bill?</h1>
+  <p class="lead">Today you will count with bulbs, build one of the tiny switches inside your phone, make switches do maths, and run a small CPU by hand.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">The shopkeeper types 60 + 45 on his phone. It shows 105 before his finger lifts.</p>
+  <p class="say">Open the phone and look. The main chip is mostly <b>silicon</b>, which we get from quartz, the main mineral in sand. Nothing in there knows what "60" means. Nothing in there went to school.</p>
+  <p class="say"><b>So who did the sum?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">All the answers are stored inside, and the chip looks them up</button>
+    <button type="button" data-a="0">The app does the maths. The chip only shows it</button>
+    <button type="button" data-a="1">Tiny switches that turn other tiny switches on and off</button>
+    <button type="button" data-a="0">A bigger number sends a stronger current, and the chip measures it</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>How do you write a number with bulbs?</h2>
+  <p>A switch can only be ON or OFF. That sounds useless for maths. But put a few in a row and give each one a <b>value</b>.</p>
+  <p>Each bulb is worth double the bulb on its right. Add up the bulbs that are ON. Tap them and try to make <b>your age</b>:</p>
+  <div class="bulbs" id="bulbs" role="group" aria-label="Eight bulbs worth 128, 64, 32, 16, 8, 4, 2 and 1"></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Your number</div><div class="big" id="binOut">0</div></div>
+    <div class="tile"><div class="small">How the phone holds it</div><div class="big mono" id="binBits">00000000</div></div>
+  </div>
+  <p id="binSum" class="note mono" style="text-align:center"></p>
+  <div class="row">
+    <span class="small">Can you make:</span>
+    <button type="button" data-goal="60">60</button>
+    <button type="button" data-goal="105">105</button>
+    <button type="button" data-goal="255">255</button>
+  </div>
+  <p id="binGoal" class="small" aria-live="polite">Pick a goal, then tap the bulbs to reach it.</p>
+  <p>This is <b>binary</b>. One bulb is one <b>bit</b>. Eight bulbs make 256 patterns, from 0 to 255. Letters work the same way: the letter A is stored as 65. Photos and songs are also long lists of numbers.</p>
+  <p>Why only two states, and not ten? Because ON and OFF are hard to confuse. A slightly weak ON is still clearly ON. With ten levels, a little electrical noise could turn a 7 into an 8.</p>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Who presses billions of switches?</h2>
+  <p>Your wall switch needs a finger. A chip has no fingers. It needs a switch that <b>electricity itself</b> can press. That switch is the <b>transistor</b>.</p>
+  <p>Think of a garden hose. Stand on it and the water stops. Lift your foot and it flows. A transistor is a hose for electricity, and the "foot" is another wire.</p>
+  <p>Press <b>Next</b> to build one. <b>Drag sideways</b> to turn it. Use the <b>lift</b> slider to see under the gate.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="gateBtn" aria-pressed="false" disabled>Gate: OFF</button>
+    <button type="button" id="playBtn" aria-pressed="false" disabled>Pause</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="lift" class="ctrl">
+    <span class="small">Lift the gate: <span id="liftVal" class="mono">0</span>%</span>
+    <input id="lift" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small">This type is called a FinFET. Many phone chips use it. The fin is drawn about twice as thick as real, so you can see it. The newest chips go further and wrap the gate under the channel too.</p>
+  <h3>How small is it?</h3>
+  <p>Apple's A17 Pro, a phone chip from 2023, has <b>19 billion</b> transistors. The chip is about 104 mm&sup2;, smaller than your thumbnail.</p>
+  <p>19 billion &divide; 104 = about <b>18 crore in every square millimetre</b>. Cut one hair and look at the end. About 9 lakh of these switches would fit on that tiny circle.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>How can switches make a decision?</h2>
+  <p>You may have this at home: one staircase light with two switches, one upstairs and one downstairs. The <b>way they are wired</b> decides when the light is on. Try three wirings:</p>
+  <div class="row" id="gateTypes">
+    <button type="button" data-g="and" aria-pressed="true">One after the other</button>
+    <button type="button" data-g="or">Side by side</button>
+    <button type="button" data-g="xor">Staircase</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 190" role="img" aria-labelledby="gTitle">
+      <title id="gTitle">A circuit with a power source, switches A and B, and a lamp. Wires turn yellow where power reaches.</title>
+      <g id="gateFig"></g>
+    </svg>
+  </div>
+  <div class="row">
+    <button type="button" id="swA" aria-pressed="false">Switch A: 0</button>
+    <button type="button" id="swB" aria-pressed="false">Switch B: 0</button>
+  </div>
+  <div id="gateStatus" class="status bad" aria-live="polite"></div>
+  <p id="gateInfo" class="note"></p>
+  <p>Inside a chip, the lamp is not a lamp. It is the gate of the next transistor. So one decision presses the next switch, which presses the next. These small groups are called <b>logic gates</b>.</p>
+
+  <h3>Now the trick: decisions become addition</h3>
+  <p>Add two single bits. 0 + 1 = 1. But 1 + 1 = 2, and binary has no digit 2. So you write 0 and <b>carry 1</b>, just like in school.</p>
+  <ul class="plain">
+    <li>The digit you write is 1 when <b>only one</b> input is 1. That is the staircase wiring (XOR).</li>
+    <li>The carry is 1 when <b>both</b> are 1. That is the one-after-the-other wiring (AND).</li>
+  </ul>
+  <p>Nobody "knows" maths here. The wiring simply gives the right answer. Move the sliders and watch the carries travel left:</p>
+  <div class="fig">
+    <svg id="addFig" viewBox="0 0 360 214" role="img" aria-labelledby="adTitle">
+      <title id="adTitle">Binary addition in columns worth 16, 8, 4, 2 and 1, showing the carry row, both numbers and the answer</title>
+      <g id="addG"></g>
+    </svg>
+  </div>
+  <label for="numA" class="ctrl"><span><b>First number:</b> <span id="numAVal" class="mono">7</span></span><input id="numA" type="range" min="0" max="15" value="7"></label>
+  <label for="numB" class="ctrl"><span><b>Second number:</b> <span id="numBVal" class="mono">5</span></span><input id="numB" type="range" min="0" max="15" value="5"></label>
+  <p id="addText" class="note" aria-live="polite"></p>
+  <p>One column needs about <b>28 transistors</b> in the classic design. Phones work with 64 columns at once. 64 &times; 28 = about <b>1,800 transistors</b>. Out of 19 billion, that is nothing. So a chip can have many adders, all working together.</p>
+  <details>
+    <summary>Quick check: what about minus, multiply and divide?</summary>
+    <p>Subtracting is adding a negative number, so almost the same circuit does it. Multiplying is many shifted additions. Comparing is subtracting and looking at the sign. Adding is the parent of nearly all of it.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Who tells the adder what to add?</h2>
+  <p>Think of a cook who follows a recipe, one line at a time. He reads a line. He understands it. He does it. Then he moves to the next line. He never gets bored, and he never asks why.</p>
+  <p>A <b>CPU</b> is that cook. The app is the recipe. The loop has three parts: <b>fetch</b> (read), <b>decode</b> (understand), <b>execute</b> (do).</p>
+  <p>Here is a recipe for your dhaba bill. Each roti is &#8377;12. Our CPU has no multiply, only add. Press <b>Next tick</b>:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 318" role="img" aria-labelledby="cTitle">
+      <title id="cTitle">A small CPU. The recipe is in memory at the top. Below, the CPU shows the current line, and two small boxes called TOTAL and LEFT.</title>
+      <text x="10" y="16" class="figlab">MEMORY: THE RECIPE</text>
+      <rect x="10" y="24" width="340" height="146" rx="8" fill="var(--bg)" stroke="var(--line)"/>
+      <rect id="cpuHi" x="14" y="28" width="332" height="22" rx="5" fill="var(--accent)" opacity=".45"/>
+      <g id="cpuProg"></g>
+      <text x="10" y="194" class="figlab">CPU: THE COOK</text>
+      <rect x="10" y="202" width="340" height="108" rx="8" fill="var(--bg)" stroke="var(--line)"/>
+      <g id="cpuStages"></g>
+      <g id="cpuRegs"></g>
+    </svg>
+  </div>
+  <div class="explain" id="cpuText" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="cpuNext" class="primary">Next tick</button>
+    <button type="button" id="cpuRun">Run</button>
+    <button type="button" id="cpuReset">Start again</button>
+  </div>
+  <label for="rotis" class="ctrl"><span><b>Rotis you ate:</b> <span id="rotisVal" class="mono">4</span></span><input id="rotis" type="range" min="1" max="9" value="4"></label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Ticks used</div><div class="big" id="tickOut">0</div></div>
+    <div class="tile"><div class="small">Time at 4 GHz</div><div class="big"><span id="nsOut">0</span> ns</div></div>
+  </div>
+  <p>Look at line 5. The CPU checks something, then <b>jumps back</b>. That one power, "if this, go there", turns a calculator into a computer. Games, UPI and WhatsApp are millions of lines like these six.</p>
+  <p>Each part has a job:</p>
+  <ul class="plain">
+    <li><b>Registers</b> (TOTAL and LEFT): tiny boxes inside the CPU that hold the numbers in use. <span class="w">Without them: the CPU would forget the total after every line.</span></li>
+    <li><b>Control unit</b>: reads the line and switches on the right circuit. <span class="w">Without it: the adder would sit there, not knowing when to add.</span></li>
+    <li><b>Clock</b>: a steady beat that tells every part when to move. <span class="w">Without it: one part would read a number before another part had finished writing it.</span></li>
+  </ul>
+  <p class="small">A real CPU does not wait for one line to finish. It starts reading the next lines early, like a kitchen where one person cuts while another fries. Big cores finish several lines in one tick.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>If it is so fast, why does your phone ever hang?</h2>
+  <p>A fast phone core ticks at about <b>4 GHz</b>. That means 4 billion ticks a second. One tick is 0.25 nanoseconds. In that time, light travels only 7.5 cm.</p>
+  <p>At this speed, even the memory chip next door is far away. Let us slow the world down. Pretend <b>one tick takes one second</b>. Now ask for a number, and wait:</p>
+  <label for="ghz" class="ctrl"><span><b>Clock speed:</b> <span id="ghzVal" class="mono">4.0</span> GHz</span><input id="ghz" type="range" min="1" max="5" step="0.1" value="4"></label>
+  <div class="row" id="places">
+    <button type="button" data-p="0">Cache</button>
+    <button type="button" data-p="1">Big cache</button>
+    <button type="button" data-p="2" aria-pressed="true">RAM</button>
+    <button type="button" data-p="3">Storage</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 160" role="img" aria-labelledby="wTitle">
+      <title id="wTitle">Bars comparing the wait for cache, big cache, RAM and storage. Each step to the right is ten times longer.</title>
+      <g id="waitFig"></g>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Real wait</div><div class="big" id="waitReal"></div></div>
+    <div class="tile"><div class="small">Ticks wasted</div><div class="big" id="waitTicks"></div></div>
+    <div class="tile"><div class="small">If 1 tick was 1 second</div><div class="big" id="waitHuman"></div></div>
+  </div>
+  <p id="waitInfo" class="note"></p>
+  <p>So a CPU keeps the numbers it needs often in a small, very close memory called <b>cache</b>. It is like keeping salt on the kitchen counter. <span class="w">Without it: the cook walks to the shop for every pinch of salt.</span></p>
+  <p>When your phone hangs, the CPU is often not weak. It may be <b>waiting</b> for storage or the network. Or too many apps want it at the same time.</p>
+  <details>
+    <summary>Quick check: why not just make a 10 GHz chip?</summary>
+    <p>Heat. Power grows with speed times voltage squared. To go 20% faster, you often need about 20% more voltage too. 1.2 &times; 1.2 &times; 1.2 = about 1.7. So 20% more speed costs about 70% more heat. A phone has no fan.</p>
+    <p>So makers add <b>more cores</b> in place of a faster clock. Phones mix a few big fast cores with several small ones that save battery.</p>
+  </details>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"A 3 nm chip has transistors that are 3 nm wide."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Today "3 nm" is the <b>name</b> of a generation, like "Version 3". In these chips, one gate sits about 45 to 50 nm from the next. That is still amazing, but it is not 3.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"The phone with more GHz is always faster."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. GHz only counts ticks. What matters is the <b>work done in each tick</b>, and how little time is lost waiting. A 3 GHz core doing 6 things a tick beats a 4 GHz core doing 3.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"8 cores make every app 8 times faster than 1 core."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Eight cooks cannot boil one egg eight times faster. Some work can be split, like editing a photo in pieces. Other work must go step by step, so extra cores just sit.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/FZGugFqdr60" title="The Central Processing Unit (CPU): Crash Course Computer Science #7" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=FZGugFqdr60" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The Central Processing Unit (CPU)</b><br><span style="color:#C3CAD1;font-size:.9rem">Crash Course Computer Science #7, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 4. It runs a small CPU with more detail than ours. When the first instruction begins, pause. Say the three steps aloud: what comes after fetch?</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four tests on your own machines</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Count to 31 on one hand. Thumb is 1, then 2, 4, 8, 16. Finger up is ON. Show 5, 10 and 19.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Find your phone's chip name in Settings, About phone. If it is not there, search your phone model. How many big cores and how many small cores does it have?</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>On a laptop, open Task Manager (Windows) or Activity Monitor (Mac). Look at CPU use while doing nothing. Then open ten tabs and watch it jump.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Stop swiping away all your apps for two days. Each full restart loads the app from slow storage again. Does your phone feel slower, or the same?</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. What does the gate of a transistor do?</summary><p>It decides if current can pass. Put a small voltage on it and the channel opens. Remove it and the channel closes. So one wire can press the switch of another.</p></details>
+  <details><summary>2. How do switches add 1 + 1?</summary><p>Two wirings look at the same bits. "Only one is ON" (XOR) gives the digit: 0. "Both are ON" (AND) gives the carry: 1. Together that is 10 in binary, which is 2.</p></details>
+  <details><summary>3. What three things does a CPU repeat, and why does it use a cache?</summary><p>Fetch, decode, execute. RAM is about 100 nanoseconds away, which is hundreds of ticks. Cache keeps often used numbers close, so the CPU does not waste those ticks.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 24, GPS):</b></p>
+  <details><summary>4. Why does your phone need four satellites, and not three?</summary><p>There are four unknowns: left-right, front-back, height, and the error in your phone's cheap clock. Each satellite solves one.</p></details>
+  <details><summary>5. Does your phone send anything to the GPS satellites?</summary><p>No. It only listens. The satellites send the time and their position. Your phone does the maths alone.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 18, Immune system):</b></p>
+  <details><summary>6. Why does the second attack of the same germ usually not make you sick?</summary><p>Memory cells stay after the first fight. They already fit the germ. They multiply in a day or two, before the germ can grow.</p></details>
+  <details><summary>7. A cut turns red, warm and swollen. Is the germ doing that?</summary><p>No, you are. Histamine makes nearby blood vessels wide and leaky, so white blood cells can reach the germs faster.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: how ON and OFF make a number, what a transistor's gate does, how wiring adds, the three-step loop, and why the CPU often waits.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. A chip stores numbers as..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 20, brain basics:</b> a neuron also fires or stays quiet. But it fires at most a few hundred times a second, and each one talks to thousands of others. A CPU is fast and narrow. Your brain is slow and very wide.</li>
+    <li><b>Day 24, GPS:</b> the circle puzzle your phone solved was only adding and multiplying, done very fast.</li>
+    <li><b>India:</b> on 5 March 2025, ISRO received the first production lot of VIKRAM3201, a 32-bit processor made at the Semiconductor Laboratory in Mohali. It is built for rockets, so it is made to be reliable, not to win a speed race.</li>
+    <li><b>Tomorrow, batteries in phones:</b> every switching transistor uses a tiny sip of charge. Billions of sips empty your battery. Tomorrow you open the battery that feeds them.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Waiting times (rounded, differ by chip)</caption>
+        <thead><tr><th>Place</th><th>Real wait</th><th>Kitchen version</th></tr></thead>
+        <tbody>
+          <tr><td>L1 cache</td><td class="mono">1 ns</td><td>Counter</td></tr>
+          <tr><td>L2 cache</td><td class="mono">4 ns</td><td>Cupboard</td></tr>
+          <tr><td>RAM</td><td class="mono">100 ns</td><td>Shop down the road</td></tr>
+          <tr><td>Phone storage</td><td class="mono">100,000 ns</td><td>Order from another city</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">50 years of chips</caption>
+        <thead><tr><th>Chip</th><th>Year</th><th>Transistors</th><th>Clock</th></tr></thead>
+        <tbody>
+          <tr><td>Intel 4004</td><td class="mono">1971</td><td class="mono">2,300</td><td class="mono">0.00074 GHz</td></tr>
+          <tr><td>Apple A17 Pro</td><td class="mono">2023</td><td class="mono">19 billion</td><td class="mono">3.8 GHz</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Bit:</b> one 0 or 1. <b>Byte:</b> 8 bits.</li>
+      <li><b>AND:</b> both. <b>OR:</b> at least one. <b>XOR:</b> only one. <b>NOT:</b> flips it.</li>
+      <li><b>CMOS:</b> chips use transistors in pairs. One type turns on when the gate is high. The other turns on when it is low. So a pair at rest wastes very little power.</li>
+      <li><b>CPU:</b> a few clever cores for mixed work. <b>GPU:</b> hundreds of simple ones doing the same maths together, for pictures and AI.</li>
+      <li><b>SoC:</b> the "processor" in your phone is a full system on one chip: CPU, GPU, camera circuits and more. The 19 billion is for all of it, not only the CPU.</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="024-gps.html">&larr; Day 24: GPS</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 26, Batteries in phones (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function press(list, on) { list.forEach(function (x) { x.setAttribute('aria-pressed', x === on ? 'true' : 'false'); }); }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gb = all('#guess button');
+  gb.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gb, b);
+      var ok = b.getAttribute('data-a') === '1', o = $('guessOut');
+      o.hidden = false;
+      o.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'It is only <b>switches pressing other switches</b>. If you wire them the right way, the pattern that comes out is the answer. By Chapter 3 you will see every step.';
+    });
+  });
+
+  // ---------- Chapter 1: bulbs ----------
+  var VAL = [128, 64, 32, 16, 8, 4, 2, 1], bits = [0, 0, 0, 0, 0, 1, 0, 1], goal = null;
+  var bulbEls = VAL.map(function (v, i) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<i aria-hidden="true"></i><span>' + v + '</span>';
+    b.addEventListener('click', function () { bits[i] ^= 1; drawBulbs(); });
+    $('bulbs').appendChild(b); return b;
+  });
+  function drawBulbs() {
+    var on = VAL.filter(function (v, i) { return bits[i]; }), n = on.reduce(function (a, b) { return a + b; }, 0);
+    bulbEls.forEach(function (b, i) { b.setAttribute('aria-pressed', bits[i] ? 'true' : 'false'); });
+    $('binOut').textContent = n; $('binBits').textContent = bits.join('');
+    $('binSum').textContent = on.length > 1 ? on.join(' + ') + ' = ' + n : (on.length ? 'Only the ' + n + ' bulb is on' : 'All off = 0');
+    if (goal !== null) {
+      $('binGoal').innerHTML = n === goal ? '<span class="right">Yes, that is ' + goal + '.</span> There is only one way to make it.' :
+        'Goal ' + goal + ': you are at ' + n + '. ' + (n < goal ? 'You need ' + (goal - n) + ' more.' : 'That is ' + (n - goal) + ' too many.') + ' Hint: start from the biggest bulb that fits.';
+    }
+  }
+  var goalBtns = all('[data-goal]');
+  goalBtns.forEach(function (b) { b.addEventListener('click', function () { goal = +b.getAttribute('data-goal'); press(goalBtns, b); drawBulbs(); }); });
+  drawBulbs();
+
+  // ---------- Chapter 2: 3D transistor ----------
+  var STEPS = [
+    { key: 'base', t: 'Silicon base', d: 'We start with very pure silicon. It is a <b>semiconductor</b>: normally a poor conductor, but we can make it conduct when we want.', w: 'With copper here: the switch would be always ON. With glass: always OFF.' },
+    { key: 'fin', t: 'The fin: the hose', d: 'A thin wall of silicon stands up from the base. Current will flow along this wall. Real ones are about 7 nm thick, roughly 30 atoms.', w: 'Without it: the current has no path.' },
+    { key: 'floor', t: 'Glass floor', d: 'Silicon dioxide, the same stuff as glass, fills the space around the foot of the fin. It does not conduct.', w: 'Without it: current would leak to the neighbour transistors.' },
+    { key: 'sd', t: 'Source and drain: two ends of the hose', d: 'Two blocks grow on the ends of the fin. They have a few extra atoms mixed in, so they are full of free electrons. Electrons enter at the source and leave at the drain.', w: 'Without them: there are no electrons ready to move.' },
+    { key: 'ins', t: 'Insulator: a wall of a few atoms', d: 'A very thin coat covers the middle of the fin. Electricity cannot pass through it easily, but its <b>pull</b> can be felt through it.', w: 'Without it: current would leak into the gate, and the switch would waste power all day.' },
+    { key: 'gate', t: 'Gate: the foot on the hose', d: 'A metal block sits over the fin and touches it on three sides. This is the part that controls everything.', w: 'Without it: nobody can open or close the path.' },
+    { key: 'wires', t: 'Metal wires', d: 'Three wires: one to the source, one to the drain, one to the gate. A real chip has more than ten floors of wires above the transistors.', w: 'Without them: each switch would be alone, and alone it is useless.' },
+    { key: 'on', t: 'Switch it', d: 'Press <b>Gate</b> below. About 0.7 volts on the gate, half of a pencil cell, pulls electrons into the fin. The path opens. Remove the voltage and it closes.', w: '' }
+  ];
+  var INFO = {
+    base: ['Silicon base', 'The very pure crystal that everything is built on.'],
+    fin: ['Fin (channel)', 'The path for the current. The gate opens and closes it.'],
+    floor: ['Glass floor', 'Silicon dioxide. Stops leaks between neighbours.'],
+    sd: ['Source or drain', 'Electrons come in at the source and go out at the drain.'],
+    ins: ['Gate insulator', 'Blocks current, but lets the pull of the gate through.'],
+    gate: ['Gate', 'Voltage here opens the path. No voltage closes it.'],
+    wires: ['Metal wires', 'Connect this switch to others. The output of one becomes the gate of the next.']
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null, gateOn = false, lifted = false;
+  var stepbar = $('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="' + (gateOn && !lifted ? 'right' : 'wrong') + '">' + (gateOn && lifted ? 'You lifted the gate away. Its pull is gone, so the path closes. Put it back.' : gateOn ? 'Gate ON. Electrons flow from source to drain. This is a 1.' : 'Gate OFF. Electrons wait at the source. This is a 0.') + '</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    $('cap').innerHTML = html;
+    all('#stepbar i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= N;
+    $('gateBtn').disabled = $('playBtn').disabled = step < N;
+    $('gateBtn').textContent = 'Gate: ' + (gateOn ? 'ON' : 'OFF'); $('gateBtn').setAttribute('aria-pressed', gateOn ? 'true' : 'false');
+  }
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.85));
+    var k1 = new THREE.DirectionalLight(0xffffff, 0.8); k1.position.set(4, 9, 7); scene.add(k1);
+    var k2 = new THREE.DirectionalLight(0xffffff, 0.3); k2.position.set(-6, 2, -5); scene.add(k2);
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var model = new THREE.Group(); model.position.y = -1.7; pivot.add(model);
+    var baseY = -0.6; pivot.rotation.y = baseY;
+
+    // x = along the fin, y = up, z = across. 1 unit is about 18 nm.
+    var P = [
+      { key: 'base', step: 1, col: 0x8fa3b5, real: 0x6d7278, m: 0.2, r: 0.6 },
+      { key: 'fin', step: 2, col: 0x3f8fc0, real: 0x7a7f86, m: 0.2, r: 0.5 },
+      { key: 'floor', step: 3, col: 0xd9e6ea, real: 0xcfd6d8, m: 0, r: 0.4 },
+      { key: 'sd', step: 4, col: 0x4fa873, real: 0x858a90, m: 0.2, r: 0.5 },
+      { key: 'ins', step: 5, col: 0xc45a46, real: 0xb9bec2, m: 0, r: 0.6 },
+      { key: 'gate', step: 6, col: 0xf0b040, real: 0x9a9da1, m: 0.1, r: 0.5 },
+      { key: 'wires', step: 7, col: 0xd98a55, real: 0xc98050, m: 0.15, r: 0.4 }
+    ], G = {};
+    P.forEach(function (p) {
+      p.mat = new THREE.MeshStandardMaterial({ color: p.col, metalness: p.m, roughness: p.r, transparent: true, opacity: 1 });
+      p.group = new THREE.Group(); model.add(p.group); G[p.key] = p;
+    });
+    function box(key, x0, x1, y0, y1, z0, z1, parent) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), G[key].mat);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.userData.key = key;
+      (parent || G[key].group).add(m); return m;
+    }
+    var FW = 0.36, FH = 3.1, T = 0.12, GL = 0.62;
+    box('base', -3.4, 3.4, -0.9, 0, -1.9, 1.9);
+    box('fin', -3.4, 3.4, 0, FH, -FW, FW);
+    box('floor', -3.4, 3.4, 0.005, 0.8, FW + 0.005, 1.9); box('floor', -3.4, 3.4, 0.005, 0.8, -1.9, -FW - 0.005);
+    [-1, 1].forEach(function (s) { var a = s * 1.15, b = s * 3.41; box('sd', Math.min(a, b), Math.max(a, b), 0.81, 3.3, -0.85, 0.85); });
+    box('ins', -GL - 0.08, GL + 0.08, 0.81, FH + T, FW, FW + T); box('ins', -GL - 0.08, GL + 0.08, 0.81, FH + T, -FW - T, -FW); box('ins', -GL - 0.08, GL + 0.08, FH, FH + T, -FW, FW);
+    var gi = FW + T + 0.005;
+    box('gate', -GL, GL, 0.82, 4.1, gi, 1.7); box('gate', -GL, GL, 0.82, 4.1, -1.7, -gi); box('gate', -GL, GL, FH + T + 0.005, 4.1, -gi, gi);
+    var gateWire = new THREE.Group(); G.wires.group.add(gateWire);
+    box('wires', -2.4, -1.95, 3.3, 4.9, -0.22, 0.22); box('wires', -2.45, -1.9, 4.9, 5.2, -1.9, 1.9);
+    box('wires', 1.95, 2.4, 3.3, 4.9, -0.22, 0.22); box('wires', 1.9, 2.45, 4.9, 5.2, -1.9, 1.9);
+    box('wires', -0.22, 0.22, 4.1, 4.9, -0.22, 0.22, gateWire); box('wires', -0.28, 0.28, 4.9, 5.2, -1.9, 1.9, gateWire);
+
+    // Electrons
+    var eMat = new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, depthTest: false, depthWrite: false }), eGeo = new THREE.SphereGeometry(0.1, 12, 10), els = [], eGroup = new THREE.Group(); model.add(eGroup);
+    for (var n = 0; n < 34; n++) {
+      var e = new THREE.Mesh(eGeo, eMat); e.renderOrder = 5;
+      e.userData = { u: n / 34, y: 1.05 + ((n * 7) % 11) / 11 * 1.85, z: (((n * 5) % 7) / 7 - 0.43) * 0.5, s: (n * 3 % 8) / 8, hx: -3.05 + ((n * 4) % 13) / 13 * 1.75, hz: (((n * 3) % 10) / 10 - 0.45) * 1.4 };
+      eGroup.add(e); els.push(e);
+    }
+
+    var real = false, lift = 0, ePos = 0, mixK = 0, playing = !reduced, fade = null, fadeStart = 0;
+    function opac() {
+      var x = step === N;
+      P.forEach(function (p) {
+        var o = 1;
+        if (x) o = { gate: 0.42, ins: 0.35, fin: 0.6, sd: 0.5 }[p.key] || 1;
+        p.mat.opacity = o; p.mat.transparent = o < 1; p.mat.depthWrite = o === 1; p.mat.needsUpdate = true; p.op = o;
+      });
+    }
+    function applyStep(animate) {
+      P.forEach(function (p) { p.group.visible = p.step <= step; p.mat.emissive.setHex(0); });
+      eGroup.visible = step === N; opac(); fade = null;
+      if (animate && !reduced && step < N) { fade = P[step - 1]; fadeStart = performance.now(); fade.mat.transparent = true; fade.mat.opacity = 0; }
+      if (step < N) gateOn = false;
+      selected = null; showCaption();
+    }
+    function setLift() {
+      G.gate.group.position.y = lift * 2.3; gateWire.position.y = lift * 2.3; G.ins.group.position.y = lift * 0.0;
+    }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(270, w * 0.88)));
+      renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.2 ? 40 : 35; camera.updateProjectionMatrix();
+    }
+    var camK = step >= 6 ? 1 : 0;
+    function cam() {
+      // closer for the first low parts, farther when tall parts and the lifted gate appear
+      var d = 11.4 + camK * 2.6 + lift * 2.6, y = -1.0 + camK * 1.0 + lift * 1.0;
+      camera.position.set(0, y + d * 0.42, d * 0.9); camera.lookAt(0, y, 0);
+    }
+    window.addEventListener('resize', size); size(); cam();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === el) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var objs = []; P.forEach(function (p) { if (p.group.visible) objs.push(p.group); });
+      var hit = ray.intersectObjects(objs, true)[0];
+      P.forEach(function (p) { p.mat.emissive.setHex(0); });
+      selected = hit ? hit.object.userData.key : null;
+      if (selected) G[selected].mat.emissive.setHex(0x6a4500);
+      showCaption();
+    }
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    $('gateBtn').addEventListener('click', function () { gateOn = !gateOn; selected = null; P.forEach(function (p) { p.mat.emissive.setHex(0); }); showCaption(); });
+    $('playBtn').textContent = playing ? 'Pause' : 'Play';
+    $('playBtn').addEventListener('click', function () { playing = !playing; $('playBtn').textContent = playing ? 'Pause' : 'Play'; });
+    $('realBtn').addEventListener('click', function () {
+      real = !real; $('realBtn').setAttribute('aria-pressed', real ? 'true' : 'false');
+      P.forEach(function (p) { p.mat.color.setHex(real ? p.real : p.col); });
+    });
+    $('lift').addEventListener('input', function () { lift = +this.value / 100; $('liftVal').textContent = this.value; lifted = lift >= 0.3; setLift(); showCaption(); });
+
+    var visible = true, last = 0;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) { last = t; return; }
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.22;
+      var target = step >= 6 ? 1 : (step >= 3 ? 0.45 : 0); camK += (target - camK) * (reduced ? 1 : Math.min(1, dt * 3)); cam();
+      if (fade) {
+        var k = Math.min(1, (t - fadeStart) / 700), g = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fade.mat.opacity = k * fade.op; fade.mat.emissive.setRGB(0.4 * g, 0.28 * g, 0);
+        if (t - fadeStart > 1400) { fade.mat.emissive.setHex(0); fade = null; opac(); }
+      }
+      if (step === N) {
+        mixK += ((gateOn && lift < 0.3 ? 1 : 0) - mixK) * (playing ? Math.min(1, dt * 4) : (reduced ? 1 : 0));
+        if (playing) ePos += dt * 0.28;
+        if (!selected) { G.gate.mat.emissive.setRGB(0.35 * mixK, 0.22 * mixK, 0); G.fin.mat.emissive.setRGB(0.05 * mixK, 0.3 * mixK, 0.4 * mixK); }
+        els.forEach(function (e, i) {
+          var d = e.userData, u = (d.u + ePos) % 1, j = playing ? Math.sin(t / 160 + i * 2) * 0.04 : 0;
+          var fx = -3.1 + u * 6.2, hx = d.hx;
+          e.position.set(hx + (fx - hx) * mixK, d.y + j, d.hz + (d.z - d.hz) * mixK);
+        });
+      }
+      renderer.render(scene, camera);
+    }
+    setLift(); applyStep(false);
+    if (location.hash === '#full') { gateOn = true; mixK = 1; showCaption(); }
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D transistor could not load on this device. Use the steps below: each one describes the next part.</div>';
+    $('lift').disabled = true; $('realBtn').disabled = true;
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; gateOn = false; showCaption(); } });
+    $('gateBtn').addEventListener('click', function () { gateOn = !gateOn; showCaption(); });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 3: logic gates ----------
+  var A = 0, B = 0, gType = 'and', gBtns = all('#gateTypes button');
+  function wire(d, on) { return '<path d="' + d + '" fill="none" stroke="' + (on ? 'var(--accent)' : 'var(--steel)') + '" stroke-width="' + (on ? 4 : 3) + '" stroke-linecap="round"/>'; }
+  function dotc(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="4" fill="var(--ink)"/>'; }
+  function lab(x, y, s) { return '<text x="' + x + '" y="' + y + '" text-anchor="middle" class="figtext" style="font-weight:700">' + s + '</text>'; }
+  function sw(x, y, closed, live, name, ly) { return wire(closed ? 'M' + x + ',' + y + ' H' + (x + 50) : 'M' + x + ',' + y + ' L' + (x + 44) + ',' + (y - 24), live) + dotc(x, y) + dotc(x + 50, y) + lab(x + 25, ly || y + 24, name); }
+  function drawGate() {
+    var out, s = '';
+    if (gType === 'and') {
+      out = A & B;
+      s += wire('M40,90 H90', 1) + sw(90, 90, A, A, 'A') + wire('M140,90 H190', A) + sw(190, 90, B, A & B, 'B') + wire('M240,90 H290', out);
+    } else if (gType === 'or') {
+      out = A | B;
+      s += wire('M40,90 H110 M110,50 V130 M110,50 H140 M110,130 H140', 1) + sw(140, 50, A, A, 'A') + sw(140, 130, B, B, 'B') + wire('M190,50 H230 M190,130 H230 M230,50 V130 M230,90 H290', out);
+    } else {
+      out = A ^ B;
+      // A picks top (1) or bottom (0). B picks bottom (1) or top (0).
+      var top = A, bot = !A;
+      s += wire('M40,90 H85', 1) + wire('M135,55 H205', top) + wire('M135,125 H205', bot);
+      s += wire('M85,90 L135,' + (A ? 55 : 125), 1) + wire('M255,90 L205,' + (B ? 125 : 55), out) + wire('M255,90 H290', out);
+      s += dotc(85, 90) + dotc(135, 55) + dotc(135, 125) + dotc(205, 55) + dotc(205, 125) + dotc(255, 90) + lab(95, 62, 'A') + lab(246, 62, 'B');
+    }
+    s += '<rect x="12" y="72" width="30" height="36" rx="5" fill="var(--ink)"/><text x="27" y="96" text-anchor="middle" style="font-size:18px;font-weight:700;fill:var(--surface)">+</text>';
+    s += '<circle cx="312" cy="90" r="' + (out ? 34 : 0) + '" fill="var(--accent)" opacity=".25"/><circle cx="312" cy="90" r="22" fill="' + (out ? 'var(--accent)' : 'var(--surface)') + '" stroke="var(--steel)" stroke-width="3"/>';
+    s += '<text x="312" y="96" text-anchor="middle" style="font-family:var(--font-mono);font-size:18px;font-weight:600;fill:' + (out ? '#1C1F23' : 'var(--muted)') + '">' + (out ? 1 : 0) + '</text>';
+    s += '<text x="180" y="180" text-anchor="middle" class="figmuted">Yellow wire = power reaches here</text>';
+    $('gateFig').innerHTML = s;
+    $('swA').textContent = 'Switch A: ' + A; $('swA').setAttribute('aria-pressed', A ? 'true' : 'false');
+    $('swB').textContent = 'Switch B: ' + B; $('swB').setAttribute('aria-pressed', B ? 'true' : 'false');
+    $('gateStatus').className = 'status ' + (out ? 'ok' : 'bad');
+    $('gateStatus').textContent = 'A = ' + A + ', B = ' + B + '. Lamp is ' + (out ? 'ON (1).' : 'OFF (0).');
+    $('gateInfo').innerHTML = {
+      and: '<b>AND.</b> The power must pass both. The lamp is on only if A <b>and</b> B are on. Like a bank locker that needs two keys.',
+      or: '<b>OR.</b> The power has two roads. One is enough. Like a doorbell with one button at the gate and one at the door.',
+      xor: '<b>XOR.</b> The lamp is on when <b>only one</b> is on. If both are on, it is off. Flip any switch and the light changes. That is your staircase.'
+    }[gType];
+  }
+  gBtns.forEach(function (b) { b.addEventListener('click', function () { gType = b.getAttribute('data-g'); press(gBtns, b); drawGate(); }); });
+  $('swA').addEventListener('click', function () { A ^= 1; drawGate(); });
+  $('swB').addEventListener('click', function () { B ^= 1; drawGate(); });
+  drawGate();
+
+  // Adder, built only from XOR, AND and OR
+  function drawAdd() {
+    var a = +$('numA').value, b = +$('numB').value, c = [0, 0, 0, 0, 0], sum = [], i;
+    for (i = 0; i < 4; i++) {
+      var x = a >> i & 1, y = b >> i & 1, h = x ^ y;
+      sum[i] = h ^ c[i]; c[i + 1] = (x & y) | (h & c[i]);
+    }
+    sum[4] = c[4];
+    var total = sum.reduce(function (t, s, k) { return t + s * (1 << k); }, 0), s = '', X = function (k) { return 322 - k * 50; };
+    function cell(k, y, v, strong) {
+      return '<rect x="' + (X(k) - 18) + '" y="' + y + '" width="36" height="32" rx="7" fill="' + (v ? (strong ? 'var(--good)' : 'var(--accent)') : 'var(--bg)') + '" stroke="var(--line)"/><text x="' + X(k) + '" y="' + (y + 22) + '" text-anchor="middle" style="font-family:var(--font-mono);font-size:17px;font-weight:600;fill:' + (v ? (strong ? 'var(--surface)' : '#1C1F23') : 'var(--muted)') + '">' + v + '</text>';
+    }
+    for (i = 0; i < 5; i++) {
+      s += '<text x="' + X(i) + '" y="14" text-anchor="middle" class="figmuted">' + (1 << i) + '</text>';
+      if (i > 0 && c[i]) s += '<text x="' + X(i) + '" y="44" text-anchor="middle" style="font-family:var(--font-mono);font-size:16px;font-weight:600;fill:var(--warn)">1</text><path d="M' + (X(i - 1) - 8) + ',48 Q' + (X(i) + 25) + ',22 ' + (X(i) + 9) + ',36" fill="none" stroke="var(--warn)" stroke-width="2"/>';
+      if (i < 4) s += cell(i, 56, a >> i & 1) + cell(i, 94, b >> i & 1);
+      s += cell(i, 150, sum[i], 1);
+    }
+    s += '<line x1="92" x2="344" y1="138" y2="138" stroke="var(--ink)" stroke-width="2"/>';
+    s += '<text x="4" y="14" class="figmuted">worth</text><text x="4" y="42" class="figtext" style="fill:var(--warn)">carry</text><text x="4" y="78" class="figtext">first: ' + a + '</text><text x="4" y="116" class="figtext">second: ' + b + '</text><text x="4" y="172" class="figtext" style="font-weight:700">answer: ' + total + '</text>';
+    s += '<text x="180" y="206" text-anchor="middle" class="figmuted">Start from the right, like in school</text>';
+    $('addG').innerHTML = s; $('numAVal').textContent = a; $('numBVal').textContent = b;
+    var cs = c[1] + c[2] + c[3] + c[4];
+    $('addText').innerHTML = '<b>' + a + ' + ' + b + ' = ' + total + '.</b> ' + (cs ? cs + (cs === 1 ? ' carry' : ' carries') + ' moved left.' : 'No carry at all this time.') + ' Only XOR, AND and OR gates were used.';
+  }
+  $('numA').addEventListener('input', drawAdd); $('numB').addEventListener('input', drawAdd); drawAdd();
+
+  // ---------- Chapter 4: mini CPU ----------
+  var PRICE = 12, cpu, timer = null;
+  function prog() { return ['SET TOTAL to 0', 'SET LEFT to ' + $('rotis').value, 'ADD ' + PRICE + ' to TOTAL', 'TAKE 1 from LEFT', 'IF LEFT is not 0, GO TO line 3', 'SHOW TOTAL']; }
+  function resetCpu() { stopRun(); cpu = { pc: 0, st: -1, total: null, left: null, ticks: 0, done: false, msg: 'The cook is ready at line 1. Press <b>Next tick</b>.' }; drawCpu(); }
+  function tick() {
+    if (cpu.done) return;
+    var P = prog(), L = cpu.pc;
+    if (cpu.st === 2 || cpu.st === -1) { cpu.st = 0; } else cpu.st++;
+    L = cpu.pc; cpu.ticks++;
+    if (cpu.st === 0) cpu.msg = '<b>Fetch.</b> Read line ' + (L + 1) + ' from memory: "' + P[L] + '".';
+    if (cpu.st === 1) cpu.msg = '<b>Decode.</b> ' + ['Understand it: put a number in the TOTAL box.', 'Understand it: put a number in the LEFT box.', 'Understand it: wake up the adder.', 'Understand it: wake up the adder, to subtract.', 'Understand it: this is a question. Check the LEFT box.', 'Understand it: send TOTAL to the screen.'][L];
+    if (cpu.st === 2) {
+      var next = L + 1, m;
+      if (L === 0) { cpu.total = 0; m = 'TOTAL is now 0.'; }
+      if (L === 1) { cpu.left = +$('rotis').value; m = 'LEFT is now ' + cpu.left + '.'; }
+      if (L === 2) { m = cpu.total + ' + ' + PRICE + ' = ' + (cpu.total + PRICE) + '. TOTAL is updated.'; cpu.total += PRICE; }
+      if (L === 3) { m = cpu.left + ' - 1 = ' + (cpu.left - 1) + '. LEFT is updated.'; cpu.left--; }
+      if (L === 4) { if (cpu.left !== 0) { next = 2; m = 'LEFT is ' + cpu.left + ', not 0. So <b>jump back</b> to line 3.'; } else m = 'LEFT is 0. No jump. Go to line 6.'; }
+      if (L === 5) { cpu.done = true; stopRun(); m = 'The screen shows <b>&#8377;' + cpu.total + '</b>. ' + $('rotis').value + ' &times; 12 = ' + cpu.total + ', and the CPU never multiplied.'; }
+      cpu.msg = '<b>Execute.</b> ' + m;
+      cpu.shown = L; if (!cpu.done) cpu.pc = next;
+    } else cpu.shown = L;
+    drawCpu();
+  }
+  function drawCpu() {
+    var P = prog(), cur = cpu.shown === undefined ? 0 : cpu.shown, s = '';
+    P.forEach(function (t, i) { s += '<text x="22" y="' + (44 + i * 23.5) + '" class="figmono">' + (i + 1) + '  ' + t + '</text>'; });
+    $('cpuProg').innerHTML = s; $('cpuHi').setAttribute('y', 28 + cur * 23.5);
+    s = '';
+    ['FETCH', 'DECODE', 'EXECUTE'].forEach(function (n, i) {
+      var on = cpu.st === i;
+      s += '<rect x="' + (20 + i * 110) + '" y="212" width="100" height="28" rx="7" fill="' + (on ? 'var(--accent)' : 'var(--surface)') + '" stroke="var(--line)"/><text x="' + (70 + i * 110) + '" y="231" text-anchor="middle" style="font-family:var(--font-display);font-weight:800;font-size:13px;fill:' + (on ? '#1C1F23' : 'var(--muted)') + '">' + n + '</text>';
+    });
+    $('cpuStages').innerHTML = s;
+    s = '';
+    var ex = cpu.st === 2, hot = [ex && (cur === 0 || cur === 2 || cur === 5), ex && (cur === 1 || cur === 3 || cur === 4), ex && cpu.done];
+    [['TOTAL', cpu.total], ['LEFT', cpu.left], ['SCREEN', cpu.done ? '₹' + cpu.total : null]].forEach(function (r, i) {
+      s += '<rect x="' + (20 + i * 110) + '" y="250" width="100" height="52" rx="7" fill="var(--surface)" stroke="' + (hot[i] ? 'var(--accent)' : 'var(--line)') + '" stroke-width="' + (hot[i] ? 3 : 1) + '"/><text x="' + (70 + i * 110) + '" y="267" text-anchor="middle" class="figlab">' + r[0] + '</text><text x="' + (70 + i * 110) + '" y="293" text-anchor="middle" style="font-family:var(--font-mono);font-weight:600;font-size:20px;fill:var(--ink)">' + (r[1] === null ? '?' : r[1]) + '</text>';
+    });
+    $('cpuRegs').innerHTML = s;
+    $('cpuText').innerHTML = cpu.msg; $('tickOut').textContent = cpu.ticks; $('nsOut').textContent = (cpu.ticks * 0.25).toFixed(2).replace(/\.?0+$/, '') || '0';
+    $('cpuNext').disabled = cpu.done || !!timer; $('cpuRun').disabled = cpu.done; $('cpuRun').textContent = timer ? 'Stop' : 'Run';
+  }
+  function stopRun() { if (timer) { clearInterval(timer); timer = null; } }
+  $('cpuNext').addEventListener('click', tick);
+  $('cpuRun').addEventListener('click', function () { if (timer) stopRun(); else timer = setInterval(tick, 450); drawCpu(); });
+  $('cpuReset').addEventListener('click', resetCpu);
+  $('rotis').addEventListener('input', function () { $('rotisVal').textContent = this.value; resetCpu(); });
+  resetCpu();
+
+  // ---------- Chapter 5: waiting ----------
+  var PL = [
+    ['Cache', 1, 'The salt is on the counter. The cook reaches out and takes it. Most requests end here.'],
+    ['Big cache', 4, 'The cupboard across the kitchen. A few steps, then back to work.'],
+    ['RAM', 100, 'The shop down the road. The cook stands there waiting, while the gas is on.'],
+    ['Storage', 100000, 'Ordered from another city. No cook waits for this. The CPU works on another app until it arrives.']
+  ], place = 2, pBtns = all('#places button');
+  function human(sec) {
+    if (sec < 90) return Math.round(sec) + (Math.round(sec) === 1 ? ' second' : ' seconds');
+    if (sec < 5400) return (sec / 60).toFixed(1) + ' minutes';
+    if (sec < 129600) return (sec / 3600).toFixed(0) + ' hours';
+    return (sec / 86400).toFixed(1) + ' days';
+  }
+  function drawWait() {
+    var f = +$('ghz').value, s = '', ns = PL[place][1], ticks = ns * f;
+    PL.forEach(function (p, i) {
+      var t = p[1] * f, w = 10 + Math.log10(t) / 6 * 213, y = 8 + i * 34, on = i === place;
+      s += '<text x="4" y="' + (y + 18) + '" class="figtext" style="font-weight:' + (on ? 700 : 400) + '">' + p[0] + '</text><rect x="76" y="' + y + '" width="' + w.toFixed(1) + '" height="26" rx="4" fill="' + (on ? 'var(--accent)' : 'var(--steel)') + '" opacity="' + (on ? 1 : 0.5) + '"/><text x="' + (w + 82).toFixed(1) + '" y="' + (y + 18) + '" class="figmono">' + Math.round(t).toLocaleString('en-IN') + '</text>';
+    });
+    s += '<text x="76" y="153" class="figmuted">ticks. Each equal step = 10 times more</text>';
+    $('waitFig').innerHTML = s; $('ghzVal').textContent = f.toFixed(1);
+    $('waitReal').textContent = ns.toLocaleString('en-IN') + ' ns'; $('waitTicks').textContent = Math.round(ticks).toLocaleString('en-IN'); $('waitHuman').textContent = human(ticks);
+    $('waitInfo').innerHTML = PL[place][2] + ' <span class="mono small">' + ns.toLocaleString('en-IN') + ' ns &times; ' + f.toFixed(1) + ' ticks per ns = ' + Math.round(ticks).toLocaleString('en-IN') + ' ticks</span>' + (place === 2 ? ' Raise the clock speed and look: the CPU gets faster, but it wastes <b>more</b> ticks.' : '');
+  }
+  pBtns.forEach(function (b) { b.addEventListener('click', function () { place = +b.getAttribute('data-p'); press(pBtns, b); drawWait(); }); });
+  $('ghz').addEventListener('input', drawWait); drawWait();
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl25-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl25-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get('dl25-explain') || '';
+  box.addEventListener('input', function () { store.set('dl25-explain', box.value); });
+})();
+</script>
+</body>
+</html>
