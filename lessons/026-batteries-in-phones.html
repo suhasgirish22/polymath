@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 26: Batteries in phones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.w { color: var(--warn); }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Figures */
+.figtext { font-family: var(--font-body); font-size: 13px; fill: var(--ink); }
+.figmuted { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+.figlab { font-family: var(--font-display); font-weight: 600; font-size: 12px; fill: var(--muted); }
+.figmono { font-family: var(--font-mono); font-size: 12px; fill: var(--ink); }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) {
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 26 of 365</span>
+    <span class="chip">Week 4: Everyday tech</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why does a two-year-old phone die by evening?</h1>
+  <p class="lead">Today you will unroll a phone battery in 3D, watch it grow old, and find out why an old phone switches off at 15%.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">The day you bought your phone, it lasted till bedtime. Two years later it begs for a charger at 5 pm. You still charge it to 100% every morning.</p>
+  <p class="say">Nothing leaked out. Nothing was used up like petrol. The battery even weighs about the same.</p>
+  <p class="say"><b>So what did it lose?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">It "remembers" short charges and stops filling fully</button>
+    <button type="button" data-a="0">The electricity slowly leaks out of it all day</button>
+    <button type="button" data-a="1">Some of its lithium is still inside, but stuck for ever</button>
+    <button type="button" data-a="0">The liquid inside dries up, like a water bottle in the sun</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>How much is inside 5,000 mAh?</h2>
+  <p>The box says <b>5,000 mAh</b>. It means the battery can push 5,000 milliamps for one hour. Or 500 milliamps for ten hours.</p>
+  <p>But mAh alone is not energy. You also need the voltage, the push. A phone cell gives about 3.87 volts on average. So:</p>
+  <p class="note mono" style="text-align:center">5 Ah &times; 3.87 V = 19.4 Wh</p>
+  <p>Is that a lot? If none were wasted, 19.4 Wh could lift a 70 kg person about <b>100 metres</b>. That is a 30-floor building. From a thing you can hide in your palm.</p>
+  <p>Now spend it. Pick what you are doing:</p>
+  <div class="row" id="useBtns">
+    <button type="button" data-w="0.12">In pocket</button>
+    <button type="button" data-w="1" aria-pressed="true">Reading chats</button>
+    <button type="button" data-w="1.4">Video on Wi-Fi</button>
+    <button type="button" data-w="3">Maps in bright sun</button>
+    <button type="button" data-w="4.5">Heavy game</button>
+  </div>
+  <label for="mah" class="ctrl">
+    <span><b>Battery size:</b> <span id="mahVal" class="mono">5,000</span> mAh</span>
+    <input id="mah" type="range" min="3000" max="10000" step="250" value="5000">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Energy inside</div><div class="big"><span id="whOut"></span> Wh</div></div>
+    <div class="tile"><div class="small">Power used</div><div class="big"><span id="wOut"></span> W</div></div>
+    <div class="tile"><div class="small">Lasts about</div><div class="big" id="hrsOut"></div></div>
+    <div class="tile"><div class="small">Cost of one full charge</div><div class="big" id="costOut"></div></div>
+  </div>
+  <p class="small">Hours = Wh &divide; W. The power numbers are rough and differ by phone. Cost uses &#8377;8 per unit and 20% lost as heat while charging.</p>
+  <p>Look at the cost. A full charge is about 20 <b>paise</b>. Charging every day for a year is about &#8377;70. Electricity is the cheap part. The battery itself is the costly part. So the real question is how to make it last.</p>
+  <details>
+    <summary>Quick check: the Nexon EV from Day 6 holds 45 kWh. How many phones is that?</summary>
+    <p>45,000 Wh &divide; 19.4 Wh = about 2,300 phones.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>What is a battery, if you unroll it?</h2>
+  <p>On Day 6 you saw the idea. Lithium bits called <b>ions</b> move from one side to the other. Electrons go the long way, through your phone.</p>
+  <p>Ions can only cross where the two sides <b>face each other</b>. So the maker wants a huge area in a tiny space. How do you fit a big bedsheet in a small bag? You fold it or roll it.</p>
+  <p>Press <b>Next</b> to build one. <b>Drag sideways</b> to turn it. The slider opens it up.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="open" class="ctrl">
+    <span class="small"><span id="openName">Spread the layers</span>: <span id="openVal" class="mono">40</span>%</span>
+    <input id="open" type="range" min="0" max="100" step="2" value="40">
+  </label>
+  <p class="small">The layers are drawn much thicker than real, with only 3 turns. A real stack of one turn is about 0.25 mm thick, so the whole battery is only about 5 mm. The front of the bag is left open here, so you can see in. Some makers stack flat sheets instead of rolling. The job is the same.</p>
+  <h3>How big is the hidden sheet?</h3>
+  <p>One side of the coating holds about 4 mAh on each square centimetre. Both sides are coated, so 8 mAh. Then 5,000 &divide; 8 = <b>625 cm&sup2;</b>. That is almost exactly one <b>A4 sheet</b>, rolled up behind your screen.</p>
+  <h3>Why are 7,000 mAh phones suddenly common?</h3>
+  <p>The green layer is changing. One gram of graphite can hold 372 mAh. One gram of silicon can hold about 4,200 mAh. So makers now mix some silicon into the carbon.</p>
+  <p>Why not use pure silicon? Because it can swell by up to <b>300%</b> when it fills, like a sponge in water, and crack itself apart. So phones use only a little. The whole cell then holds about 10 to 20% more in the same space.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>So what did your old battery lose?</h2>
+  <p>Look inside a kettle or a geyser in a hard-water city. There is a white crust. Each boil adds a little more.</p>
+  <p>The same thing happens on the graphite. Where the liquid touches it, they react and make a thin crust. The crust is built using <b>lithium</b>. And lithium caught in the crust can never travel again.</p>
+  <p>Strangely, the battery needs this crust. It works like paint on iron. <b>Without it:</b> the liquid would keep reacting with the graphite until the battery died. The trouble is that it never fully stops growing.</p>
+  <p>Below are 100 lithium travellers. Age the battery and watch:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 232" role="img" aria-labelledby="ageTitle">
+      <title id="ageTitle">One hundred lithium dots. As charge cycles rise, more dots turn dark and stay stuck in the crust.</title>
+      <text x="14" y="18" class="figlab">100 LITHIUM TRAVELLERS</text>
+      <g id="ionGrid"></g>
+      <circle cx="20" cy="221" r="5" fill="var(--water)"/><text x="30" y="225" class="figmuted">free, still works for you</text>
+      <circle cx="200" cy="221" r="5" fill="var(--warn)"/><text x="210" y="225" class="figmuted">stuck in the crust</text>
+    </svg>
+  </div>
+  <label for="cyc" class="ctrl">
+    <span><b>Full charge cycles:</b> <span id="cycVal" class="mono">500</span></span>
+    <input id="cyc" type="range" min="0" max="1200" step="50" value="500">
+  </label>
+  <div class="row" id="rateBtns">
+    <button type="button" data-c="500" aria-pressed="true">Built for 500 cycles</button>
+    <button type="button" data-c="1000">Built for 1,000 cycles</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Your 5,000 mAh is now</div><div class="big"><span id="capOut"></span></div></div>
+    <div class="tile"><div class="small">Battery health</div><div class="big" id="sohOut"></div></div>
+    <div class="tile"><div class="small">One cycle a day for</div><div class="big" id="yrOut"></div></div>
+    <div class="tile"><div class="small">A full day of 15 h is now</div><div class="big" id="dayOut"></div></div>
+  </div>
+  <p class="small">"Built for" means 80% is left after that many cycles, in good conditions. Apple states 500 cycles for iPhone 14 and older, and 1,000 for iPhone 15. Simple model: the same small share is lost in every cycle.</p>
+  <p>Now the surprise. To fall to 80% in 500 cycles, how much is lost each time? Only about <b>0.045%</b>. That is 4 or 5 ions out of every 10,000. The battery does its job 99.955% perfectly, and it still feels old in two years.</p>
+  <p class="note"><b>What is one cycle?</b> It is 100% used in total, not one plug-in. Use 50% today and 50% tomorrow: that is one cycle, not two.</p>
+  <p>The stuck lithium is the biggest loss in many phones. There are others. The grains in the layers swell and shrink daily, and some crack. Newer apps also ask for more power.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>What makes it grow old faster?</h2>
+  <p>The crust is a chemical reaction. You know from cooking that reactions go faster with <b>heat</b>. It also goes faster when the graphite is <b>packed full</b>.</p>
+  <p>So imagine you leave a phone in a drawer for one year. You choose where, and how full:</p>
+  <div class="row" id="tempBtns">
+    <button type="button" data-t="0">Fridge, 0&deg;C</button>
+    <button type="button" data-t="1" aria-pressed="true">Cool room, 25&deg;C</button>
+    <button type="button" data-t="2">Hot room, 40&deg;C</button>
+  </div>
+  <div class="row" id="socBtns">
+    <button type="button" data-s="0">Stored at 40%</button>
+    <button type="button" data-s="1" aria-pressed="true">Stored at 100%</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 112" role="img" aria-labelledby="stTitle">
+      <title id="stTitle">A battery shape showing how much capacity remains after one year in storage</title>
+      <rect x="14" y="14" width="316" height="62" rx="10" fill="none" stroke="var(--steel)" stroke-width="3"/>
+      <rect x="332" y="32" width="10" height="26" rx="3" fill="var(--steel)"/>
+      <rect x="20" y="20" width="304" height="50" rx="6" fill="var(--warn)" opacity="0.3"/>
+      <rect id="stBar" x="20" y="20" width="243" height="50" rx="6" fill="var(--good)"/>
+      <text id="stTxt" x="32" y="51" font-family="var(--font-display)" font-size="18" font-weight="800" fill="#fff"></text>
+      <text id="stLost" x="20" y="100" class="figtext"></text>
+    </svg>
+  </div>
+  <p id="stNote" class="status ok" aria-live="polite"></p>
+  <p class="small">Estimates from Battery University for common lithium-ion cells. Your phone will differ, but the pattern is the same.</p>
+  <p>This is why a phone on a car dashboard in May has such a bad time. Hot <b>and</b> full is the worst mix. The same goes for charging under a pillow.</p>
+  <h3>Does stopping at 80% really help?</h3>
+  <p>Yes. By Battery University's estimate, a cell always filled to the top gives about 300 to 500 cycles. Stop near 80% and it gives about <b>600 to 1,000</b>. Double the life, for 20% less each day.</p>
+  <p>Is it worth it? That depends on you. If you keep a phone for four years, switch on the 80% limit. If you change it every two years, do not worry too much. Just avoid heat.</p>
+  <p class="note"><b>Safety:</b> sometimes a bad battery makes gas and swells. The screen lifts, or the back bulges. Stop charging it. Do not press it or poke it. Take it to a service centre.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why does an old phone die at 15%?</h2>
+  <p>You open the camera. The phone says 15%. Then the screen goes black. Was the 15% a lie?</p>
+  <p>Not really. Think of the taps in your building. One open tap has good pressure. At 7 am everyone opens a tap, and the pressure falls. Old pipes full of crust make it much worse.</p>
+  <p>A battery also has "narrow pipes" inside. This is its <b>internal resistance</b>. When the phone pulls hard, some voltage is lost on the way out. Crust makes the pipes narrower. Cold makes the ions slow.</p>
+  <p>If the voltage falls below about 3.2 volts, the phone must switch off to protect itself. Try to make it crash:</p>
+  <label for="soc" class="ctrl">
+    <span><b>Battery shows:</b> <span id="socVal" class="mono">15</span>%</span>
+    <input id="soc" type="range" min="5" max="100" step="1" value="15">
+  </label>
+  <div class="row" id="loadBtns">
+    <button type="button" data-p="1">Reading</button>
+    <button type="button" data-p="3">Video call</button>
+    <button type="button" data-p="8" aria-pressed="true">Camera with flash</button>
+  </div>
+  <div class="row">
+    <button type="button" id="oldBtn" aria-pressed="true">Old battery</button>
+    <button type="button" id="coldBtn" aria-pressed="false">Very cold day</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 190" role="img" aria-labelledby="sagTitle">
+      <title id="sagTitle">Voltage bar: voltage at rest, voltage lost inside the battery, and what reaches the phone, against the 3.2 volt switch-off line</title>
+      <text x="14" y="18" class="figlab">VOLTAGE AT REST</text>
+      <rect x="14" y="26" width="332" height="24" rx="5" fill="var(--stage)"/>
+      <rect id="vRest" x="14" y="26" width="100" height="24" rx="5" fill="var(--steel)"/>
+      <text x="14" y="78" class="figlab">WHAT REACHES THE PHONE</text>
+      <rect x="14" y="86" width="332" height="34" rx="5" fill="var(--stage)"/>
+      <rect id="vLost" x="14" y="86" width="100" height="34" rx="5" fill="var(--warn)" opacity="0.45"/>
+      <rect id="vOut" x="14" y="86" width="90" height="34" rx="5" fill="var(--good)"/>
+      <line id="vCut" x1="100" y1="82" x2="100" y2="134" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/>
+      <text id="vCutT" x="100" y="150" text-anchor="middle" class="figtext">3.2 V: switch off</text>
+      <text x="14" y="180" class="figmuted">Light red = voltage lost inside the battery</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Current pulled</div><div class="big"><span id="iOut"></span></div></div>
+    <div class="tile"><div class="small">Lost inside</div><div class="big"><span id="dropOut"></span></div></div>
+    <div class="tile"><div class="small">Reaches the phone</div><div class="big"><span id="vPhone"></span></div></div>
+  </div>
+  <p id="sagStatus" class="status bad" aria-live="polite"></p>
+  <p class="small">Lost voltage = current &times; resistance. Resistance used: 0.06 ohm new, 0.20 ohm old, doubled in deep cold. These are typical rough values, not your exact phone.</p>
+  <p>So the energy was there. The old battery could not push it out fast enough. This is also why some phones <b>slow down</b> on purpose when the battery is old. They pull less hard, so they do not crash.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Drain the phone to 0% before you charge it."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. That was advice for old nickel batteries. Lithium-ion has no such memory. Going very low every day is actually harder on it. Small top-ups are fine.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Charging all night overfills the battery."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The phone stops taking charge when it is full. But there is some truth nearby. It then sits warm and full for hours, which ages it faster. "Optimised charging" waits and finishes just before you wake up.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"A 10,000 mAh power bank fills a 5,000 mAh phone twice."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. 10 Ah &times; 3.7 V = 37 Wh. Some is lost as heat when the voltage is changed, in the bank and again in the phone. If about 75% gets in, that is 28 Wh. 28 &divide; 19.4 = about 1.4 fills.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/vc8UBSp1tz0" title="Why your phone battery gets worse over time, by George Zaidan, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=vc8UBSp1tz0" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Why your phone battery gets worse over time</b><br><span style="color:#C3CAD1;font-size:.9rem">George Zaidan, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 3. When it asks why batteries die, pause. Say your own answer first, using the word "stuck". Then see if it agrees.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four checks on your own phone</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Open Settings, then Battery. Look for battery health and cycle count. Not every phone shows them. If yours does, put the cycles in the Chapter 3 slider. Does the model match?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Find the 80% limit or "optimised charging" setting and decide. How many years will you keep this phone? Choose based on that.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Read the label on your power bank. Find the Wh number. Divide by 19.4 and take off a quarter. That is how many real fills you get.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Open your battery usage list. Which app took the most today? Was it worth it?</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why is a battery made from a long, thin, rolled-up sheet?</summary><p>Ions can only cross where the two sides face each other. Rolling packs a large facing area into a small space. A 5,000 mAh cell hides about one A4 sheet.</p></details>
+  <details><summary>2. What does a battery lose as it gets old?</summary><p>Free lithium. A crust grows on the graphite and traps some lithium in every cycle. The lithium is still inside, but it cannot travel.</p></details>
+  <details><summary>3. Why can an old phone switch off while it still shows 15%?</summary><p>Its internal resistance is higher. When the phone pulls hard, more voltage is lost inside. The voltage falls below the limit, so the phone shuts down.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 25, How a CPU works):</b></p>
+  <details><summary>4. What does the gate of a transistor do?</summary><p>It decides if current can pass. A small voltage on the gate opens the channel. Take it away and the channel closes.</p></details>
+  <details><summary>5. Which three steps does a CPU repeat all day?</summary><p>Fetch, decode, execute. Bring the instruction, understand it, do it.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 19, Heart and blood):</b></p>
+  <details><summary>6. What makes the "lub-dub" sound?</summary><p>Valves closing. "Lub" is the two doors between the atria and ventricles. "Dub" is the two exit doors.</p></details>
+  <details><summary>7. Your heart beats 72 times a minute and pushes 70 ml each time. How much is that per minute?</summary><p>72 &times; 70 = 5,040 ml, about 5 litres. That is about all the blood you have.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what is rolled up inside, what moves, what gets stuck, what two things speed up ageing, and why an old phone dies at 15%.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Inside a phone battery there is..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 6, EV batteries:</b> the same chemistry. But a car has cooling and a careful battery brain. Your phone has only its thin body to lose heat. That is one reason a car battery lasts longer.</li>
+    <li><b>Day 15, digestion:</b> your small intestine uses the same trick. Folds inside folds give a big area in a small space.</li>
+    <li><b>India and flights:</b> so much energy in a small pack can burn. In October 2026 a power bank caught fire on an IndiGo Delhi to Chennai flight, and the plane went to Hyderabad. Power banks must go in your cabin bag, not in the overhead bin. You cannot use them during the flight.</li>
+    <li><b>Tomorrow, cameras and sensors:</b> today the camera crashed your old phone. Tomorrow you go inside it. How does a chip catch light and turn it into a photo?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Capacity left after one year in storage (Battery University)</caption>
+        <thead><tr><th>Temperature</th><th>Stored at 40%</th><th>Stored at 100%</th></tr></thead>
+        <tbody>
+          <tr><td>0&deg;C</td><td class="mono">98%</td><td class="mono">94%</td></tr>
+          <tr><td>25&deg;C</td><td class="mono">96%</td><td class="mono">80%</td></tr>
+          <tr><td>40&deg;C</td><td class="mono">85%</td><td class="mono">65%</td></tr>
+          <tr><td>60&deg;C</td><td class="mono">75%</td><td class="mono">60% after only 3 months</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>mAh:</b> how much charge. <b>Wh:</b> how much energy. Wh = Ah &times; volts. Compare phones and power banks by Wh.</li>
+      <li><b>Anode:</b> the graphite side. <b>Cathode:</b> the metal oxide side. <b>Electrolyte:</b> the liquid between them. <b>Separator:</b> the plastic sheet with tiny holes.</li>
+      <li><b>SEI:</b> the real name of the crust. It means solid electrolyte interphase.</li>
+      <li><b>Li-ion and Li-polymer:</b> almost the same thing. "Polymer" in a phone mostly means a soft pouch instead of a metal can.</li>
+      <li><b>Storing a spare phone:</b> leave it near half full, switched off, in a cool dry place. Not in the fridge, because water can form on it. Top it up every few months.</li>
+      <li><b>Dead battery:</b> never in the dustbin. Give it to an e-waste collection point or the brand's service centre.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://batteryuniversity.com/article/bu-808-how-to-prolong-lithium-based-batteries">Battery University: how to prolong lithium-based batteries</a> (storage and cycle estimates)</li>
+      <li><a href="https://www.apple.com/in/batteries/service-and-recycling">Apple India: battery service</a> (500 and 1,000 cycles)</li>
+      <li><a href="https://www.androidauthority.com/silicon-carbon-batteries-explained-3534045/">Android Authority: silicon-carbon batteries</a> (372 and 4,200 mAh per gram, swelling)</li>
+      <li><a href="https://www.business-standard.com/india-news/dgca-bans-powerbank-model-after-fire-on-delhi-chennai-indigo-flight-126101400385_1.html">Business Standard: DGCA power bank rules, October 2026</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="025-how-a-cpu-works.html">&larr; Day 25: How a CPU works</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 27, Cameras and sensors (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function press(list, on) { list.forEach(function (x) { x.setAttribute('aria-pressed', x === on ? 'true' : 'false'); }); }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gb = all('#guess button');
+  gb.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gb, b);
+      var ok = b.getAttribute('data-a') === '1', o = $('guessOut');
+      o.hidden = false;
+      o.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'The lithium is all still there, but some of it is <b>stuck</b>. Stuck lithium cannot carry energy for you. Chapter 3 shows what traps it.';
+    });
+  });
+
+  // Chapter 1: energy = Ah x V, hours = Wh / W
+  var VAVG = 3.87, watts = 1, useB = all('#useBtns button');
+  function nice(h) { return h >= 48 ? (h / 24).toFixed(1) + ' days' : (h >= 10 ? Math.round(h) : h.toFixed(1)) + ' hours'; }
+  function drawUse() {
+    var m = +$('mah').value, wh = m / 1000 * VAVG;
+    $('mahVal').textContent = m.toLocaleString('en-IN');
+    $('whOut').textContent = wh.toFixed(1); $('wOut').textContent = watts;
+    $('hrsOut').textContent = nice(wh / watts);
+    $('costOut').textContent = Math.round(wh / 0.8 / 1000 * 8 * 100) + ' paise';
+  }
+  useB.forEach(function (b) { b.addEventListener('click', function () { press(useB, b); watts = +b.getAttribute('data-w'); drawUse(); }); });
+  $('mah').addEventListener('input', drawUse); drawUse();
+
+  // ---------- 3D battery ----------
+  var STEPS = [
+    { key: 'cu', t: 'Copper foil: the road for electrons', d: 'We start with copper, rolled thinner than a hair. It collects electrons from the whole sheet and carries them out.', w: 'Without it: electrons would have to crawl through powder, and the battery would be weak and hot.' },
+    { key: 'graphite', t: 'Graphite: the parking lot when full', d: 'A black powder, like pencil lead, painted on both sides of the copper. When the phone is at 100%, the lithium is parked here.', w: 'Without it: there is nowhere to store the lithium, so nowhere to store energy.' },
+    { key: 'sep', t: 'Separator: the strict gatekeeper', d: 'A plastic sheet full of tiny holes. Lithium ions pass. The two sides never touch.', w: 'Without it: the sides touch, all the energy comes out at once, and the battery catches fire.' },
+    { key: 'al', t: 'Aluminium foil: the other road', d: 'A second metal sheet. It carries electrons to and from the other side.', w: 'Without it: the circuit has no way back, so no current flows.' },
+    { key: 'lco', t: 'Lithium metal oxide: the home side', d: 'Painted on both sides of the aluminium. All the lithium comes from here. Most phones use one with cobalt. Lithium likes to be here, and that pull gives about 3.9 volts.', w: 'Without it: no lithium and no pull. The battery is just a sandwich.' },
+    { key: 'roll', t: 'Roll it up', d: 'One more separator goes below, so the turns never touch each other. Then the long sheet is rolled flat, like a mat. Move the slider to unroll it.', w: 'Without rolling: your phone would need to be as big as the open sheet.' },
+    { key: 'tabs', t: 'Tabs: plus and minus', d: 'Two small metal strips. One is joined to the copper (minus). One is joined to the aluminium (plus).', w: 'Without them: the energy is locked in, with no door to come out.' },
+    { key: 'pouch', t: 'Liquid and pouch', d: 'The roll goes into a soft foil bag. Then a liquid is added that ions can swim in, and the bag is sealed. Use the slider to slide the bag off.', w: 'Without the seal: water in the air would ruin the lithium inside.' },
+    { key: 'board', t: 'Safety board: the guard', d: 'A tiny circuit on the tabs. It cuts the battery off if the voltage goes too high or too low, or if too much current flows.', w: 'Without it: a bad charger or a short circuit could start a fire.' }
+  ];
+  var INFO = {
+    cu: ['Copper foil', 'Carries electrons from the graphite side. This is the minus side.'],
+    graphite: ['Graphite (anode)', 'Holds the lithium when the battery is full. The crust from Chapter 3 grows here.'],
+    sep: ['Separator', 'Plastic with tiny holes. Ions pass, but the two sides never touch.'],
+    al: ['Aluminium foil', 'Carries electrons for the oxide side. This is the plus side.'],
+    lco: ['Lithium metal oxide (cathode)', 'Where all the lithium starts, and where it returns as you use the phone.'],
+    tabs: ['Tabs', 'The two doors: minus from the copper, plus from the aluminium.'],
+    pouch: ['Pouch', 'A soft sealed foil bag that keeps the liquid in and the damp air out.'],
+    board: ['Safety board', 'Cuts the battery off when voltage or current is unsafe.']
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null;
+  var stepbar = $('stepbar'), cap = $('cap'), openIn = $('open');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1], html = '<span class="small">Step ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Drag to turn it, slide the bag off, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= N;
+  }
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D battery could not load on this device. Use the steps below: each one describes the next part.</div>';
+    openIn.disabled = true; $('realBtn').disabled = true;
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    camera.position.set(0, 8.2, 14); camera.lookAt(0, 0, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.8); key.position.set(4, 9, 7); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-6, 2, 8); scene.add(fill);
+    var pivot = new THREE.Group(), model = new THREE.Group(); scene.add(pivot); pivot.add(model);
+    var baseY = -0.5; pivot.rotation.y = baseY;
+
+    var MAT = {
+      cu: [0xd27a3c, 0xc8794a, 0.15, 0.45], graphite: [0x357d55, 0x2b2c2e, 0, 0.9], sep: [0xcfc29a, 0xc9c9c6, 0, 0.8],
+      al: [0xaab6c2, 0xc0c6cc, 0.15, 0.4], lco: [0x7650a8, 0x242229, 0, 0.9], tabs: [0xd27a3c, 0xb9bec4, 0.15, 0.4],
+      pouch: [0x7fa3bd, 0xa9aeb4, 0.45, 0.45], board: [0x2f8a56, 0x1f5c3a, 0, 0.6], chip: [0x23262a, 0x1a1b1d, 0, 0.5], flex: [0xd98a2b, 0xb9772a, 0, 0.6]
+    }, mats = {};
+    Object.keys(MAT).forEach(function (k) {
+      var m = MAT[k];
+      mats[k] = new THREE.MeshStandardMaterial({ color: m[0], metalness: m[2], roughness: m[3], side: THREE.DoubleSide });
+    });
+
+    // One stack, from the inside of the roll (offset 0) to the outside. Offsets are in drawing units.
+    var H = 7, T = 0.30, R0 = 0.12, A = 2.5, TURNS = 3;
+    var LAY = [
+      { k: 'lco', a: 0, b: 0.05, st: 5, n: 7 }, { k: 'al', a: 0.05, b: 0.075, st: 4, n: 6 }, { k: 'lco', a: 0.075, b: 0.125, st: 5, n: 5 },
+      { k: 'sep', a: 0.125, b: 0.15, st: 3, n: 4 },
+      { k: 'graphite', a: 0.15, b: 0.2, st: 2, n: 3 }, { k: 'cu', a: 0.2, b: 0.225, st: 1, n: 2 }, { k: 'graphite', a: 0.225, b: 0.275, st: 2, n: 1 },
+      { k: 'sep', a: 0.275, b: 0.3, st: 6, n: 0 }
+    ];
+    LAY.forEach(function (l) {
+      l.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mats[l.k]); l.mesh.userData.key = l.k; model.add(l.mesh);
+    });
+
+    // Flat spiral: straight runs joined by half circles whose radius grows by T/2 each time
+    var PTS = [], TOT = 0;
+    (function () {
+      function add(x, y, ang) {
+        var p = PTS[PTS.length - 1];
+        if (p) TOT += Math.hypot(x - p.x, y - p.y);
+        PTS.push({ x: x, y: y, ang: ang, s: TOT });
+      }
+      var half = 0, r = R0, c = 0, k;
+      for (k = 0; k <= 4; k++) add(-A + 2 * A * k / 4, -r, 0);
+      while (half < TURNS * 2) {
+        var right = half % 2 === 0, cx = right ? A : -A, cy = right ? 0 : -T / 2, base = half * Math.PI;
+        for (k = 1; k <= 18; k++) {
+          var t = -Math.PI / 2 + (right ? 0 : Math.PI) + Math.PI * k / 18;
+          add(cx + Math.cos(t) * r, cy + Math.sin(t) * r, base + Math.PI * k / 18);
+        }
+        var yEnd = cy + (right ? r : -r), dir = right ? -1 : 1, last = half === TURNS * 2 - 1;
+        for (k = 1; k <= 8; k++) add(cx + dir * 2 * A * (last ? 0.8 : 1) * k / 8, yEnd, base + Math.PI);
+        r += T / 2; half++;
+      }
+    })();
+    function at(s) {
+      for (var k = 1; k < PTS.length; k++) if (PTS[k].s >= s) {
+        var a = PTS[k - 1], b = PTS[k], f = (s - a.s) / ((b.s - a.s) || 1);
+        return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ang: a.ang + (b.ang - a.ang) * f, s: s };
+      }
+      return PTS[PTS.length - 1];
+    }
+    // Sheet centreline: rolled up to s0, then lying flat on the table
+    function centre(s0) {
+      var p0 = at(s0), c = Math.cos(-p0.ang), s = Math.sin(-p0.ang), out = [];
+      PTS.forEach(function (p) {
+        if (p.s >= s0) return;
+        var dx = p.x - p0.x, dy = p.y - p0.y;
+        out.push({ x: dx * c - dy * s, y: dx * s + dy * c, ang: p.ang - p0.ang });
+      });
+      out.push({ x: 0, y: 0, ang: 0 });
+      if (TOT - s0 > 0.01) out.push({ x: TOT - s0, y: 0, ang: 0 });
+      out.frame = function (x, y) { var dx = x - p0.x, dy = y - p0.y; return [dx * c - dy * s, dx * s + dy * c, -p0.ang]; };
+      return out;
+    }
+    function ribbon(mesh, line, a, b, trim) {
+      var v = [], z = H / 2, L = line.map(function (p) {
+        var nx = Math.sin(p.ang), ny = -Math.cos(p.ang);
+        return [p.x + nx * a, p.y + ny * a, p.x + nx * b, p.y + ny * b];
+      });
+      if (trim) { var e = L[L.length - 1]; e[0] -= trim; e[2] -= trim; }
+      function quad(x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4) { v.push(x1, y1, z1, x2, y2, z2, x3, y3, z3, x1, y1, z1, x3, y3, z3, x4, y4, z4); }
+      for (var k = 0; k < L.length - 1; k++) {
+        var p = L[k], q = L[k + 1];
+        quad(p[0], p[1], -z, q[0], q[1], -z, q[0], q[1], z, p[0], p[1], z);
+        quad(p[2], p[3], z, q[2], q[3], z, q[2], q[3], -z, p[2], p[3], -z);
+        quad(p[0], p[1], z, q[0], q[1], z, q[2], q[3], z, p[2], p[3], z);
+        quad(p[2], p[3], -z, q[2], q[3], -z, q[0], q[1], -z, p[0], p[1], -z);
+      }
+      [[L[0]], [L[L.length - 1]]].forEach(function (o) { var p = o[0]; quad(p[0], p[1], -z, p[0], p[1], z, p[2], p[3], z, p[2], p[3], -z); });
+      mesh.geometry.dispose();
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); mesh.geometry = g;
+    }
+    function box(w, h, d, m, k, parent, x, y, z) {
+      var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats[m]); o.userData.key = k; o.position.set(x, y, z); parent.add(o); return o;
+    }
+    // Tabs ride with the roll; the board and bag sit still around the finished roll
+    var tabs = new THREE.Group(), board = new THREE.Group(), pouch = new THREE.Group();
+    model.add(tabs); model.add(board); model.add(pouch);
+    box(0.75, 0.06, 1.5, 'tabs', 'tabs', tabs, -1.2, -R0 - 0.21, H / 2 + 0.45);
+    box(0.75, 0.06, 1.5, 'al', 'tabs', tabs, 1.2, -R0 - 0.06, H / 2 + 0.45);
+    box(4.6, 0.16, 0.9, 'board', 'board', board, 0, 0.02, H / 2 + 1.45);
+    box(0.7, 0.18, 0.45, 'chip', 'board', board, -0.5, 0.18, H / 2 + 1.45);
+    box(0.45, 0.16, 0.4, 'chip', 'board', board, 0.5, 0.17, H / 2 + 1.45);
+    box(1.9, 0.07, 0.4, 'flex', 'board', board, 3.1, 0.02, H / 2 + 1.5);
+    box(0.5, 0.22, 0.7, 'chip', 'board', board, 4.1, 0.05, H / 2 + 1.5);
+    (function () {
+      // Bag: a rounded tube, closed at the back, with a flat sealed edge
+      var hw = A + R0 + TURNS * T + 0.12, hh = R0 + TURNS * T + 0.1, sh = new THREE.Shape(), n = 14, k, t;
+      for (k = 0; k <= n; k++) { t = -Math.PI / 2 + Math.PI * k / n; sh[k ? 'lineTo' : 'moveTo'](hw - hh + Math.cos(t) * hh, Math.sin(t) * hh); }
+      for (k = 0; k <= n; k++) { t = Math.PI / 2 + Math.PI * k / n; sh.lineTo(-(hw - hh) + Math.cos(t) * hh, Math.sin(t) * hh); }
+      var pts = sh.getPoints(), v = [], z0 = -H / 2 - 0.15, z1 = H / 2 + 0.12;
+      for (k = 0; k < pts.length; k++) {
+        var p = pts[k], q = pts[(k + 1) % pts.length];
+        v.push(p.x, p.y, z0, q.x, q.y, z0, q.x, q.y, z1, p.x, p.y, z0, q.x, q.y, z1, p.x, p.y, z1);
+      }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+      var tube = new THREE.Mesh(g, mats.pouch); tube.userData.key = 'pouch'; pouch.add(tube);
+      var back = new THREE.Mesh(new THREE.ShapeGeometry(sh), mats.pouch); back.position.z = z0; back.userData.key = 'pouch'; pouch.add(back);
+    })();
+
+    var UNROLL = 9, val = 40, mode = '';
+    function modeOf(s) { return s <= 5 ? 'flat' : (s <= 7 ? 'roll' : 'bag'); }
+    function build() {
+      var u = val / 100, x0, x1, yMid, w, line, flat = mode === 'flat';
+      if (flat) {
+        line = [{ x: -4, y: 0, ang: 0 }, { x: 4, y: 0, ang: 0 }];
+        LAY.forEach(function (l) { ribbon(l.mesh, line, l.a, l.b, (7 - l.n) * 0 + l.n * 0.55); l.mesh.position.y = l.n * 0.42 * u; });
+        // Centre on the layers that are showing
+        var lo = 9, hi = -9; LAY.forEach(function (l) { if (l.st <= step) { lo = Math.min(lo, l.mesh.position.y - l.b); hi = Math.max(hi, l.mesh.position.y - l.a); } });
+        yMid = (lo + hi) / 2; x0 = -4; x1 = 4; w = 8;
+        tabs.visible = board.visible = pouch.visible = false;
+      } else {
+        var s0 = TOT - (mode === 'roll' ? u * UNROLL : 0); line = centre(s0);
+        LAY.forEach(function (l) { l.mesh.position.y = 0; ribbon(l.mesh, line, l.a, l.b, s0 < TOT - 2.5 ? l.n * 0.3 * Math.min(1, (TOT - s0 - 2.5) / 2) : 0); });
+        x0 = 99; x1 = -99; var y0 = 99, y1 = -99;
+        line.forEach(function (p) { x0 = Math.min(x0, p.x - T); x1 = Math.max(x1, p.x + T); y0 = Math.min(y0, p.y - T); y1 = Math.max(y1, p.y + T); });
+        yMid = (y0 + y1) / 2; w = Math.max(x1 - x0, (y1 - y0) * 1.35);
+        var f = line.frame(0, 0); tabs.position.set(f[0], f[1], 0); tabs.rotation.z = f[2]; tabs.visible = step >= 7;
+        board.visible = step >= 9; pouch.visible = step >= 8;
+        board.position.set(f[0], f[1] - 0.12, 0);
+        pouch.position.set(f[0], f[1] - T / 4, mode === 'bag' ? -u * H * 0.95 : 0);
+      }
+      var depth = mode === 'bag' ? H + u * H * 0.95 : H, sc = 8.4 / Math.max(8, w, mode === 'bag' ? 8 + u * 3.2 : 0);
+      model.scale.setScalar(sc);
+      model.position.set(-(x0 + x1) / 2 * sc, -yMid * sc + (mode === 'bag' ? 0.5 : 0), mode === 'bag' ? ((depth - H) / 2 - 0.5) * sc : 0);
+    }
+    var tween = null;
+    function setVal(v) { val = v; openIn.value = v; $('openVal').textContent = Math.round(v); build(); }
+    var fade = null, fadeStart = 0;
+    function applyStep(animate) {
+      var m = modeOf(step), changed = m !== mode, key1 = STEPS[step - 1].key;
+      mode = m; tween = null; fade = null;
+      $('openName').textContent = { flat: 'Spread the layers', roll: 'Unroll it', bag: 'Slide the bag off' }[m];
+      LAY.forEach(function (l) { l.mesh.visible = l.st <= step; });
+      if (changed || key1 === 'tabs') {
+        var target = { flat: 40, roll: key1 === 'tabs' ? 0 : 100, bag: 40 }[m];
+        if (animate && !reduced && key1 === 'roll') { setVal(100); tween = { from: 100, to: 0, t0: performance.now(), ms: 2600, then: { from: 0, to: 100, ms: 2600 } }; }
+        else setVal(target);
+      } else build();
+      Object.keys(mats).forEach(function (k) { mats[k].emissive.setHex(0); });
+      if (animate && !reduced && mats[key1]) { fade = mats[key1]; fadeStart = performance.now(); }
+      selected = null; showCaption();
+    }
+    openIn.addEventListener('input', function () { tween = null; setVal(+openIn.value); });
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var real = false, realBtn = $('realBtn');
+    realBtn.addEventListener('click', function () {
+      real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false');
+      Object.keys(MAT).forEach(function (k) { mats[k].color.setHex(MAT[k][real ? 1 : 0]); });
+    });
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(280, w * 0.85)));
+      renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.3 ? 42 : 36; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === el) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hit = ray.intersectObjects(model.children, true).filter(function (h) { return h.object.visible && h.object.parent.visible; })[0];
+      fade = null; Object.keys(mats).forEach(function (k) { mats[k].emissive.setHex(0); });
+      selected = hit ? hit.object.userData.key : null;
+      if (hit) hit.object.material.emissive.setHex(0x5a3c00);
+      showCaption();
+    }
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.2;
+      if (tween) {
+        var k = Math.max(0, Math.min(1, (t - tween.t0) / tween.ms)), e = k * k * (3 - 2 * k);
+        var cur = tween; setVal(cur.from + (cur.to - cur.from) * e);
+        if (k >= 1) { tween = cur.then ? { from: cur.then.from, to: cur.then.to, ms: cur.then.ms, t0: t + 500 } : null; }
+      }
+      if (fade) {
+        var g = Math.max(0, Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI)); fade.emissive.setRGB(0.4 * g, 0.27 * g, 0);
+        if (t - fadeStart > 1400) { fade.emissive.setHex(0); fade = null; }
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  init3D();
+
+  // Chapter 3: capacity left = 0.8 ^ (cycles / rated cycles)
+  var grid = $('ionGrid'), order = [], rated = 500, rateB = all('#rateBtns button');
+  for (var q = 0; q < 100; q++) {
+    var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', 22 + (q % 20) * 16.6); c.setAttribute('cy', 46 + Math.floor(q / 20) * 34); c.setAttribute('r', 6.5);
+    grid.appendChild(c); order.push(q);
+  }
+  order.sort(function (a, b) { return (a * 37 % 101) - (b * 37 % 101); });
+  function drawAge() {
+    var n = +$('cyc').value, h = Math.pow(0.8, n / rated), stuck = Math.round((1 - h) * 100), yrs = n / 365;
+    $('cycVal').textContent = n.toLocaleString('en-IN');
+    order.forEach(function (id, idx) { grid.children[id].setAttribute('fill', idx < stuck ? 'var(--warn)' : 'var(--water)'); });
+    $('capOut').textContent = Math.round(5000 * h).toLocaleString('en-IN') + ' mAh';
+    $('sohOut').textContent = Math.round(h * 100) + '%';
+    $('yrOut').textContent = yrs < 1 ? Math.round(n / 30.4) + ' months' : yrs.toFixed(1) + ' years';
+    $('dayOut').textContent = (15 * h).toFixed(1) + ' h';
+  }
+  rateB.forEach(function (b) { b.addEventListener('click', function () { press(rateB, b); rated = +b.getAttribute('data-c'); drawAge(); }); });
+  $('cyc').addEventListener('input', drawAge); drawAge();
+
+  // Chapter 4: storage table (Battery University BU-808)
+  var STORE = [[98, 94], [96, 80], [85, 65]], ti = 1, si = 1, tB = all('#tempBtns button'), sB = all('#socBtns button');
+  function drawStore() {
+    var p = STORE[ti][si], st = $('stNote');
+    $('stBar').setAttribute('width', (304 * p / 100).toFixed(1));
+    $('stTxt').textContent = p + '% left';
+    $('stLost').textContent = '5,000 mAh became ' + (50 * p).toLocaleString('en-IN') + ' mAh, unused.';
+    st.className = 'status ' + (p >= 85 ? 'ok' : 'bad');
+    st.textContent = p >= 94 ? 'Almost nothing lost. Cool slows the crust.' : p === 85 ? 'Heat alone costs 15%, even when it is less than half full.' : p === 80 ? 'One fifth gone, just from sitting full.' : 'Hot and full together: a third is gone in one year.';
+  }
+  tB.forEach(function (b) { b.addEventListener('click', function () { press(tB, b); ti = +b.getAttribute('data-t'); drawStore(); }); });
+  sB.forEach(function (b) { b.addEventListener('click', function () { press(sB, b); si = +b.getAttribute('data-s'); drawStore(); }); });
+  drawStore();
+
+  // Chapter 5: voltage sag. V = Vrest - I x R with I = P / V
+  var OCV = [[0, 3.3], [5, 3.5], [10, 3.62], [20, 3.71], [30, 3.76], [50, 3.84], [70, 3.98], [85, 4.15], [100, 4.35]];
+  var load = 8, old = true, cold = false, CUT = 3.2, lB = all('#loadBtns button');
+  function rest(s) { for (var k = 1; k < OCV.length; k++) if (s <= OCV[k][0]) { var a = OCV[k - 1], b = OCV[k]; return a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]); } return 4.35; }
+  function vx(v) { return 14 + Math.max(0, Math.min(1, (v - 2.4) / 2)) * 332; }
+  function drawSag() {
+    var s = +$('soc').value, R = (old ? 0.2 : 0.06) * (cold ? 2 : 1), v0 = rest(s), disc = v0 * v0 - 4 * load * R;
+    var v = disc > 0 ? (v0 + Math.sqrt(disc)) / 2 : v0 / 2, I = load / v, dead = v < CUT, st = $('sagStatus');
+    $('socVal').textContent = s;
+    $('vRest').setAttribute('width', vx(v0) - 14); $('vLost').setAttribute('width', vx(v0) - 14); $('vOut').setAttribute('width', vx(v) - 14);
+    $('vOut').setAttribute('fill', dead ? 'var(--warn)' : 'var(--good)');
+    $('vCut').setAttribute('x1', vx(CUT)); $('vCut').setAttribute('x2', vx(CUT)); $('vCutT').setAttribute('x', vx(CUT));
+    $('iOut').textContent = I.toFixed(1) + ' A'; $('dropOut').textContent = (v0 - v).toFixed(2) + ' V'; $('vPhone').textContent = v.toFixed(2) + ' V';
+    st.className = 'status ' + (dead ? 'bad' : 'ok');
+    st.textContent = dead ? 'Phone switches off at ' + s + '%. The energy is inside, but it cannot come out fast enough.' : 'Phone stays on. The voltage is still above the line.';
+  }
+  lB.forEach(function (b) { b.addEventListener('click', function () { press(lB, b); load = +b.getAttribute('data-p'); drawSag(); }); });
+  $('oldBtn').addEventListener('click', function () { old = !old; this.setAttribute('aria-pressed', old ? 'true' : 'false'); this.textContent = old ? 'Old battery' : 'New battery'; drawSag(); });
+  $('coldBtn').addEventListener('click', function () { cold = !cold; this.setAttribute('aria-pressed', cold ? 'true' : 'false'); drawSag(); });
+  $('soc').addEventListener('input', drawSag); drawSag();
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl26-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl26-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get('dl26-explain') || '';
+  box.addEventListener('input', function () { store.set('dl26-explain', box.value); });
+})();
+</script>
+</body>
+</html>
