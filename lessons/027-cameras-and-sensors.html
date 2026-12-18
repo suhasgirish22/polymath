@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 27: Cameras and sensors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.w { color: var(--warn); }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Figures */
+.figtext { font-family: var(--font-body); font-size: 13px; fill: var(--ink); }
+.figmuted { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+.figlab { font-family: var(--font-display); font-weight: 600; font-size: 12px; fill: var(--muted); }
+.figmono { font-family: var(--font-mono); font-size: 12px; fill: var(--ink); }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+.pix { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; image-rendering: pixelated; border-radius: 10px; background: #000; }
+@media (prefers-reduced-motion: reduce) {
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 27 of 365</span>
+    <span class="chip">Week 4: Everyday tech</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why do wedding hall photos come out grainy?</h1>
+  <p class="lead">Today you will catch light drop by drop, build a phone camera in 3D, and find out why night mode asks you to hold still.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">At noon on the road, your phone photo is sharp and clean. That night, at a cousin's wedding, you take a photo of the stage. Zoom in on it. The dark parts are full of tiny coloured dots, like sand.</p>
+  <p class="say">Same phone. Same lens. Same person holding it.</p>
+  <p class="say"><b>So where does the sand come from?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The sensor gets hot in the evening and makes mistakes</button>
+    <button type="button" data-a="0">The phone shrinks the photo to save space at night</button>
+    <button type="button" data-a="1">Too few bits of light reach each pixel, and they arrive at random</button>
+    <button type="button" data-a="0">The wedding lights flicker too fast for the camera</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>What does one pixel actually do?</h2>
+  <p>Light is not a smooth flow. It comes in tiny drops called <b>photons</b>. Think of rain.</p>
+  <p>Now put out a grid of buckets in the rain. Each bucket is one <b>pixel</b>. When the photo is taken, each bucket is opened for a short time. Then the phone counts what fell in. More drops means a brighter dot in your photo.</p>
+  <p>Here is the catch. Rain does not fall evenly. Put out 100 buckets for one second, and one gets 95 drops, the next 107. The wobble is about the <b>square root</b> of the count.</p>
+  <ul class="plain">
+    <li>100 drops: wobble about 10. That is 10% sand.</li>
+    <li>10,000 drops: wobble about 100. That is only 1%. You cannot see it.</li>
+  </ul>
+  <p>So the sand is not a fault. It is what light itself looks like when there is very little of it. Try it. Pick the light and the shutter time:</p>
+  <div class="row" id="luxBtns">
+    <button type="button" data-l="100000">Noon sun</button>
+    <button type="button" data-l="1000">Cloudy day</button>
+    <button type="button" data-l="300">Office</button>
+    <button type="button" data-l="50" aria-pressed="true">Wedding hall</button>
+    <button type="button" data-l="5">Street at night</button>
+  </div>
+  <label for="shut" class="ctrl">
+    <span><b>Shutter open for:</b> <span id="shutVal" class="mono">1/30</span> second</span>
+    <input id="shut" type="range" min="0" max="7" step="1" value="4">
+  </label>
+  <div class="row">
+    <button type="button" id="binBtn" aria-pressed="false">Join 4 pixels into 1</button>
+  </div>
+  <canvas id="sim1" class="pix" width="64" height="48" aria-label="A simulated night photo of a building with lit windows and a moon. It gets grainier when fewer light drops are caught."></canvas>
+  <div class="readouts">
+    <div class="tile"><div class="small">Drops in a white pixel</div><div class="big" id="nOut"></div></div>
+    <div class="tile"><div class="small">Random wobble</div><div class="big" id="wobOut"></div></div>
+    <div class="tile"><div class="small">Clarity (drops &divide; wobble)</div><div class="big" id="snrOut"></div></div>
+  </div>
+  <p id="simStatus" class="status bad" aria-live="polite"></p>
+  <p class="small">Rough model for a phone pixel 1 micrometre wide with an f/1.8 lens: drops = 25 &times; lux &times; pixel area &times; seconds. Wobble = &radic;(drops + 4), where 4 is the chip's own small electrical noise. A bucket holds about 6,000 drops before it overflows. Real phones also clean up the image with software.</p>
+  <p>Did you see the second problem? Pick <b>Noon sun</b> with a long shutter. The buckets <b>overflow</b>. Every full bucket reads the same, so the sky turns flat white. Too little light gives sand. Too much gives white patches. The phone must choose the shutter time to stay in between.</p>
+  <h3>How small is one bucket?</h3>
+  <p>A main phone camera pixel is about <b>1 micrometre</b> wide. That is one thousandth of a millimetre. About 70 of them fit across one hair. A 50 megapixel sensor has 50 million of them, in a chip smaller than your fingernail.</p>
+  <p>Now press <b>Join 4 pixels into 1</b>. Four small buckets act as one big bucket. It catches 4 times the drops, so the clarity doubles (because &radic;4 = 2). Your photo has fewer pixels, but much less sand. This is called <b>pixel binning</b>. Most 50 MP and 200 MP phones do it by default and save a 12 MP photo.</p>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>What is inside the little circle on the back?</h2>
+  <p>The camera bump on your phone is about 8 mm tall. Inside it sits a whole tower of parts. Each one solves one problem.</p>
+  <p>Press <b>Next</b> to build it from the bottom up. <b>Drag sideways</b> to turn it. The slider pulls the layers apart.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+    <button type="button" id="playBtn" aria-pressed="false">Play focus</button>
+  </div>
+  <label for="open" class="ctrl">
+    <span class="small">Pull the layers apart: <span id="openVal" class="mono">30</span>%</span>
+    <input id="open" type="range" min="0" max="100" step="2" value="30">
+  </label>
+  <p class="small">The pixels are drawn giant: 108 here, about 50 million in a real chip. The front and right side of the holder, and the front of the lens tube, are left open so you can see in. Sizes of the other parts are roughly real, in millimetres.</p>
+  <h3>Why do the lenses look so strange?</h3>
+  <p>A magnifying glass has one lens. It makes a sharp centre but blurry, coloured edges. A phone has only about 8 mm of height to work with. So it uses 5 to 8 thin plastic lenses with odd, wavy shapes. Each one fixes a mistake made by the others. Together they bend light from the whole scene to a sharp point on each pixel.</p>
+  <h3>How far does autofocus move?</h3>
+  <p>Press <b>Play focus</b>. The motor is a coil of wire next to magnets, like a tiny speaker. Current in the coil pushes the lenses up or down. The full travel is only about <b>0.3 mm</b>, the thickness of three sheets of paper. That is enough to switch from a face 10 cm away to a mountain far away.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>If every pixel is colour blind, where do colours come from?</h2>
+  <p>A bucket counts drops. It cannot tell a red drop from a blue one. So a bare sensor can only make black and white photos.</p>
+  <p>The trick is the coloured caps you built in step 3. Each pixel wears a tiny filter: <b>red</b>, <b>green</b> or <b>blue</b>. A red cap lets only red light in. So that pixel measures only "how much red is here".</p>
+  <p>Look at a small patch of a mango tree under the sky. Switch the view:</p>
+  <div class="row" id="viewBtns">
+    <button type="button" data-v="0" aria-pressed="true">The real scene</button>
+    <button type="button" data-v="1">What the sensor records</button>
+    <button type="button" data-v="2">After the phone guesses</button>
+  </div>
+  <div class="fig">
+    <svg id="bayerSvg" viewBox="0 0 360 300" role="img" aria-labelledby="bayTitle">
+      <title id="bayTitle">A 12 by 10 grid of pixels showing a mango, leaves and sky. In sensor view each pixel shows only its red, green or blue part.</title>
+      <g id="bayGrid"></g>
+    </svg>
+  </div>
+  <p id="viewNote" class="explain" aria-live="polite"></p>
+  <p>Notice the pattern. In every square of four, there are <b>two green</b>, one red and one blue. Why extra green? Because your eyes are most sensitive to green. Most of the detail you see comes through it. Bryce Bayer at Kodak patented this pattern in 1976. Almost every camera still uses it.</p>
+  <p>Now some simple maths. A 50 MP sensor has 25 million green pixels, 12.5 million red and 12.5 million blue. Every pixel measures one colour, but your photo needs three numbers per dot. So <b>two out of every three numbers</b> in your photo are smart guesses from the neighbours.</p>
+  <p class="note"><b>Without the filters:</b> every photo would be black and white. <b>Without the guessing:</b> every photo would look like the middle view, a mesh of red, green and blue dots.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Why does night mode say "hold still"?</h2>
+  <p>On a dark street, there is very little rain. You could open the bucket for a long time. But your hand shakes, and people move. One long shot gives a blurry photo.</p>
+  <p>So the phone does something clever. It takes many short photos, one after another. Then it <b>lines them up</b> and adds them together. Ten short photos catch as many drops as one long photo, without the blur.</p>
+  <p>Below, the street is lit at 5 lux and each photo is 1/15 second. Add more photos:</p>
+  <label for="frames" class="ctrl">
+    <span><b>Photos added together:</b> <span id="framesVal" class="mono">1</span></span>
+    <input id="frames" type="range" min="1" max="32" step="1" value="1">
+  </label>
+  <div class="row">
+    <button type="button" id="alignBtn" aria-pressed="true">Phone lines them up</button>
+  </div>
+  <canvas id="sim2" class="pix" width="64" height="48" aria-label="The same night scene, made from many short photos added together. It gets cleaner as more are added."></canvas>
+  <div class="readouts">
+    <div class="tile"><div class="small">Drops in a white pixel</div><div class="big" id="n2Out"></div></div>
+    <div class="tile"><div class="small">Clarity</div><div class="big" id="snr2Out"></div></div>
+    <div class="tile"><div class="small">Hold still for</div><div class="big" id="tOut"></div></div>
+  </div>
+  <p id="nightStatus" class="status bad" aria-live="polite"></p>
+  <p class="small">Same model as Chapter 1, with 4 pixels joined. Clarity grows with the square root of the number of photos.</p>
+  <p>Now switch off <b>Phone lines them up</b>. Your shaky hand moves each photo a little. Added without lining up, the scene smears. Lining up millions of pixels many times takes huge maths. That is the job of a special image processor, built into the same chip as the CPU you met on Day 25.</p>
+  <p>The square root shows up again. 4 photos give 2 times the clarity. To get 4 times, you need 16 photos. That is why night mode can ask for 3 seconds or more.</p>
+  <h3>The same trick for bright skies</h3>
+  <p>Remember the overflowing buckets? For a sunset behind a friend's face, the phone takes some very short photos for the sky and some longer ones for the face. Then it joins the best parts. This is called <b>HDR</b>, high dynamic range.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>How does your phone know which way is down?</h2>
+  <p>The camera is the biggest sensor in your phone, but not the only one. Turn your phone sideways and the video goes full screen. Who told it?</p>
+  <p>Inside is a chip with a tiny weight held by springs. It is carved out of silicon, too small to see. This is the <b>accelerometer</b>. When you tilt the phone, gravity pulls the weight to one side. Comb-like fingers around it sense how far it moved. Tilt the phone:</p>
+  <label for="tilt" class="ctrl">
+    <span><b>Tilt the phone:</b> <span id="tiltVal" class="mono">0</span>&deg;</span>
+    <input id="tilt" type="range" min="0" max="90" step="1" value="0">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 230" role="img" aria-labelledby="accTitle">
+      <title id="accTitle">A phone that tilts. Inside it, a weight on two springs slides sideways as the tilt grows.</title>
+      <g id="phoneG">
+        <rect x="132" y="25" width="96" height="180" rx="14" fill="var(--surface)" stroke="var(--steel)" stroke-width="3"/>
+        <rect id="scr" x="140" y="37" width="80" height="156" rx="6" fill="var(--stage)"/>
+        <text id="scrTxt" x="180" y="60" text-anchor="middle" class="figlab">PORTRAIT</text>
+        <rect x="145" y="90" width="70" height="50" rx="4" fill="var(--bg)" stroke="var(--muted)" stroke-width="2"/>
+        <polyline id="sprL" fill="none" stroke="var(--water)" stroke-width="2"/>
+        <polyline id="sprR" fill="none" stroke="var(--water)" stroke-width="2"/>
+        <rect id="mass" x="168" y="103" width="24" height="24" rx="3" fill="var(--accent)"/>
+        <text x="180" y="156" text-anchor="middle" class="figmuted">chip, zoomed in</text>
+      </g>
+      <line x1="320" y1="70" x2="320" y2="150" stroke="var(--warn)" stroke-width="3"/>
+      <path d="M312 140 L320 156 L328 140 Z" fill="var(--warn)"/>
+      <text x="320" y="62" text-anchor="middle" class="figtext">gravity</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Pull across the phone</div><div class="big" id="axOut"></div></div>
+    <div class="tile"><div class="small">Pull along the phone</div><div class="big" id="ayOut"></div></div>
+    <div class="tile"><div class="small">Screen</div><div class="big" id="scrOut"></div></div>
+  </div>
+  <p class="small">Across = 9.8 &times; sin(tilt). Along = 9.8 &times; cos(tilt). 9.8 m/s&sup2; is the full pull of gravity. The phone turns the screen when the pull across becomes the bigger one, near 45&deg;. Real phones wait a little longer, so the screen does not flip back and forth.</p>
+  <p>The real weight moves far less than one micrometre. Smaller than a pixel. Yet the chip can feel it, hundreds of times every second. Step counters use the same chip: each step is a small bump in the readings.</p>
+  <p>Your phone has more sensors like this. A <b>gyroscope</b> feels turning, so the camera can steady your video. A <b>proximity sensor</b> near the earpiece shines invisible light at your cheek during a call. When the light bounces back, the screen switches off, so your ear does not press buttons. Without it: your cheek would mute calls and open apps. The full list is in the cheat sheet.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"A 200 MP phone takes better photos than a 50 MP phone."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False, not by itself. To fit more pixels in the same chip, each bucket must be smaller, so each catches fewer drops. Many 200 MP phones join pixels and save a 12 or 50 MP photo anyway. Sensor size, lens and software matter more.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Digital zoom is just as good as a real zoom lens."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Digital zoom only cuts out the middle and stretches it. 2&times; digital zoom uses half the width and half the height, so only 1/4 of the pixels. 50 MP becomes about 12 MP of real detail. A zoom lens (telephoto) brings in new detail.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Night mode is just one very long photo."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. It is many short photos, lined up and added together. One long photo would blur from your shaking hand. That is why a moving person can look smeared, but the buildings stay sharp.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/LWxu4rkZBLw" title="Capturing Digital Images (The Bayer Filter), Computerphile" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=LWxu4rkZBLw" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Capturing Digital Images (The Bayer Filter)</b><br><span style="color:#C3CAD1;font-size:.9rem">Computerphile, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 3. When he draws the grid of red, green and blue squares, pause. Say out loud why there are two greens. Then let him explain how the missing colours are filled in.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four tests with your own phone</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>In a dim room, take one photo with night mode off and one with it on. Zoom in on a dark wall. Where is the sand? How long did night mode ask you to hold still?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Point a TV remote at your phone camera and press a button while watching the screen. Try the front and back cameras. If you see a purple flash, that camera lets in some infrared. Your eyes cannot see it.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Open one of your photos and check its details. How many megapixels is it? Compare it with what the box says. Is your phone joining pixels?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Wipe your camera glass with a soft cloth. Pocket grease makes a haze, and street lights grow glowing streaks. Take a night photo before and after.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why are dark photos grainy?</summary><p>Light arrives as drops, at random. With few drops per pixel, the random wobble (about the square root of the count) is a big share. 100 drops give about 10% wobble.</p></details>
+  <details><summary>2. How does a colour-blind sensor make colour photos?</summary><p>Each pixel has a red, green or blue filter, in a pattern with two greens in every four. The phone guesses the two missing colours of each pixel from its neighbours.</p></details>
+  <details><summary>3. How does night mode avoid blur and sand at the same time?</summary><p>It takes many short photos, lines them up and adds them. Short photos do not blur. Added together they catch many drops. Clarity grows with the square root of the number of photos.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 26, Batteries in phones):</b></p>
+  <details><summary>4. What is the difference between mAh and Wh?</summary><p>mAh is how much charge. Wh is how much energy. Wh = Ah &times; volts. 5,000 mAh &times; 3.87 V = about 19.4 Wh.</p></details>
+  <details><summary>5. Which two things make a battery grow old faster?</summary><p>Heat, and being kept full. Hot and full together is the worst, like a phone charging on a car dashboard in summer.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 20, Brain basics):</b></p>
+  <details><summary>6. Why does a reflex pull your hand off a hot tawa so fast?</summary><p>The signal goes to the spinal cord and straight back to the muscle. It does not wait for the brain to see, think and decide.</p></details>
+  <details><summary>7. Which part of the brain helps you balance on a bike?</summary><p>The cerebellum, at the back bottom of the brain.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what a pixel counts, why dark photos are grainy, how the sensor gets colour, what the lenses and focus motor do, and how night mode works.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Each pixel in a camera is like a bucket that..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 20, brain basics:</b> your eye does the same thing. It has about 6 million colour cells (cones) of three kinds. Your brain fills in the gaps, just like the phone guesses missing colours.</li>
+    <li><b>Day 25, CPU:</b> one night photo means lining up and adding millions of pixels many times. Phones have a special image processor next to the CPU just for this.</li>
+    <li><b>Day 26, batteries:</b> the camera with flash and heavy processing is one of the hardest jobs for your battery. That is why the old phone crashed when you opened it.</li>
+    <li><b>Tomorrow, UPI and digital payments:</b> you point this camera at a QR code at a chai stall, and money moves in two seconds. How does that work, and how is it kept safe?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Rough light levels (lux) and drops in one 1 &micro;m pixel at 1/30 s</caption>
+        <thead><tr><th>Place</th><th>Lux</th><th>Drops</th></tr></thead>
+        <tbody>
+          <tr><td>Noon sun</td><td class="mono">about 100,000</td><td class="mono">overflows</td></tr>
+          <tr><td>Cloudy day</td><td class="mono">about 1,000</td><td class="mono">about 830</td></tr>
+          <tr><td>Office</td><td class="mono">300 to 500</td><td class="mono">250 to 420</td></tr>
+          <tr><td>Wedding hall, living room</td><td class="mono">about 50</td><td class="mono">about 40</td></tr>
+          <tr><td>Street at night</td><td class="mono">about 5</td><td class="mono">about 4</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Image sensor (CMOS):</b> the silicon chip of pixels. <b>Megapixel:</b> one million pixels.</li>
+      <li><b>Bayer filter:</b> the red, green, blue pattern. Two green, one red, one blue in every square of four. <b>Demosaicing:</b> guessing the missing colours.</li>
+      <li><b>Pixel binning:</b> joining 4 (or 16) pixels into one big one. Fewer pixels, less noise.</li>
+      <li><b>Aperture (f-number):</b> how wide the lens opening is. Smaller number = wider = more light. Most phone main cameras are around f/1.5 to f/2.</li>
+      <li><b>ISO:</b> how much the phone boosts a dim signal. Boosting makes it brighter, but also boosts the sand.</li>
+      <li><b>OIS:</b> optical image stabilisation. A motor shifts the lens or sensor against your shake.</li>
+      <li><b>Other sensors:</b> accelerometer (tilt, steps), gyroscope (turning), magnetometer (compass for maps), proximity (cheek during calls), ambient light (auto brightness), barometer in some phones (air pressure, helps find your floor), fingerprint sensor.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://en.wikipedia.org/wiki/Bayer_filter">Wikipedia: Bayer filter</a> (Bryce Bayer, Kodak, 1976 patent, why two greens)</li>
+      <li><a href="https://www.engineeringtoolbox.com/amp/light-level-rooms-d_708.html">Engineering ToolBox: light levels</a> (typical lux values)</li>
+      <li><a href="https://www.youtube.com/watch?v=LWxu4rkZBLw">Computerphile: The Bayer Filter</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="026-batteries-in-phones.html">&larr; Day 26: Batteries in phones</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 28, UPI and digital payments (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function press(list, on) { list.forEach(function (x) { x.setAttribute('aria-pressed', x === on ? 'true' : 'false'); }); }
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gb = all('#guess button');
+  gb.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gb, b);
+      var ok = b.getAttribute('data-a') === '1', o = $('guessOut');
+      o.hidden = false;
+      o.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Light arrives as tiny drops, at random. In a dim hall each pixel catches only a few dozen, and the random wobble becomes visible as <b>sand</b>. Chapter 1 lets you make it happen.';
+    });
+  });
+
+  // ---------- Shared scene and noise ----------
+  var W = 64, H2 = 48, SCENE = new Float32Array(W * H2);
+  (function () {
+    for (var y = 0; y < H2; y++) for (var x = 0; x < W; x++) {
+      var v = 0.1 + 0.12 * (1 - y / H2);                        // night sky
+      if (Math.hypot(x - 50, y - 9) < 5) v = 1;                  // moon
+      if (x >= 10 && x < 40 && y >= 14 && y < 40) {               // building
+        v = 0.38;
+        var wx = (x - 13) % 7, wy = (y - 17) % 7;
+        if (x >= 13 && x < 38 && y >= 17 && y < 37 && wx < 4 && wy < 4) v = ((x * 7 + y * 3) % 5 === 0) ? 0.2 : 0.95;
+      }
+      if (y >= 40) v = 0.28 + 0.04 * ((x >> 2) % 2);              // road
+      if (x >= 44 && x < 47 && y >= 30 && y < 40) v = 0.06;       // tree trunk
+      if (Math.hypot(x - 45.5, y - 26) < 6) v = 0.07;             // tree top
+      SCENE[y * W + x] = v;
+    }
+  })();
+  function gauss() { var u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function sample(mean, extraVar) { return Math.max(0, mean + gauss() * Math.sqrt(mean + extraVar)); }
+  function paint(canvas, vals) {
+    var ctx = canvas.getContext('2d'), img = ctx.createImageData(W, H2);
+    for (var i = 0; i < W * H2; i++) {
+      var g = Math.max(0, Math.min(1, vals[i]));
+      var c = Math.round(255 * Math.pow(g, 1 / 2.2));
+      img.data[i * 4] = c; img.data[i * 4 + 1] = c; img.data[i * 4 + 2] = Math.min(255, c + 6); img.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  var K = 25, READ = 4, FULL = 6000;
+
+  // Chapter 1: drops = 25 x lux x area x t
+  var SH = [1 / 1000, 1 / 500, 1 / 250, 1 / 60, 1 / 30, 1 / 15, 1 / 8, 1 / 4], SHT = ['1/1000', '1/500', '1/250', '1/60', '1/30', '1/15', '1/8', '1/4'];
+  var lux = 50, bin = false, luxB = all('#luxBtns button');
+  function drawSim1() {
+    var i = +$('shut').value, t = SH[i], area = bin ? 4 : 1, full = FULL * area;
+    var N = K * lux * area * t, vals = new Float32Array(W * H2), top = Math.min(N, full);
+    $('shutVal').textContent = SHT[i];
+    for (var p = 0; p < W * H2; p++) vals[p] = Math.min(sample(N * SCENE[p], READ * area), full) / top;
+    paint($('sim1'), vals);
+    var wob = Math.sqrt(Math.min(N, full) + READ * area), snr = Math.min(N, full) / wob, st = $('simStatus');
+    $('nOut').textContent = N > full ? 'overflow' : (N < 10 ? N.toFixed(1) : fmt(N));
+    $('wobOut').textContent = '\u00b1' + (wob < 10 ? wob.toFixed(1) : fmt(wob));
+    $('snrOut').textContent = (snr < 10 ? snr.toFixed(1) : fmt(snr)) + '\u00d7';
+    if (N > full) { st.className = 'status bad'; st.textContent = 'Buckets overflow. The moon and windows become flat white blobs. Use a shorter shutter.'; }
+    else if (snr < 8) { st.className = 'status bad'; st.textContent = 'Very grainy. Too few drops, so the random wobble is easy to see.'; }
+    else if (snr < 25) { st.className = 'status bad'; st.textContent = 'Some sand, mostly in the dark parts. Dark parts catch even fewer drops than white ones.'; }
+    else { st.className = 'status ok'; st.textContent = 'Clean. So many drops that the wobble is too small to see.'; }
+  }
+  luxB.forEach(function (b) { b.addEventListener('click', function () { press(luxB, b); lux = +b.getAttribute('data-l'); drawSim1(); }); });
+  $('shut').addEventListener('input', drawSim1);
+  $('binBtn').addEventListener('click', function () { bin = !bin; this.setAttribute('aria-pressed', bin ? 'true' : 'false'); drawSim1(); });
+  drawSim1();
+
+  // ---------- 3D camera module ----------
+  var STEPS = [
+    { key: 'board', t: 'Board and silicon chip: the base', d: 'A small circuit board holds a flat chip of silicon, about 10 by 7 mm. That is the <b>image sensor</b>, smaller than your little fingernail.', w: 'Without it: nothing catches the light. The lenses would just make a bright spot on plastic.' },
+    { key: 'pix', t: 'Pixels: millions of light buckets', d: 'The chip is covered in light buckets. Each one turns light drops into electrons and stores them. When the photo is taken, the chip counts every bucket, row by row.', w: 'Without them: the chip could tell light from dark, but not where. No picture.' },
+    { key: 'cf', t: 'Colour filters: red, green and blue caps', d: 'Each bucket gets a tiny coloured cap. Two green, one red and one blue in every square of four. Chapter 3 explains why.', w: 'Without them: every photo would be black and white.' },
+    { key: 'ml', t: 'Microlenses: tiny funnels', d: 'A small clear dome sits on each pixel. It bends the light that falls near the edges into the middle of the bucket.', w: 'Without them: light falling on the gaps and wires between pixels is wasted. Photos get darker and grainier.' },
+    { key: 'ir', t: 'Infrared filter: blocks invisible light', d: 'A thin sheet of glass with a special coating. Silicon can see infrared light, which your eyes cannot. This glass stops most of it.', w: 'Without it: colours go wrong. Skin looks pinkish and dark clothes look purple.' },
+    { key: 'lens', t: 'Lens stack: makes the image sharp', d: 'Five thin plastic lenses in a black tube. Together they bend light from each point of the scene to one point on the chip. The first lens is small. The last is wide and wavy, to spread the image across the whole chip.', w: 'Without it: light from everywhere falls everywhere. You get only a blur of brightness.' },
+    { key: 'af', t: 'Autofocus motor: moves the lenses', d: 'A coil of copper wire sits between magnets. Current in the coil pushes the lens tube up or down, about 0.3 mm. Thin springs pull it back. Press Play focus to watch.', w: 'Without it: only things at one distance would be sharp. Faces close up, or the mountain behind, never both.' },
+    { key: 'cover', t: 'Holder and cover glass: the shield', d: 'A frame holds everything straight, and a hard glass window seals the top. This window is the circle you see on the back of your phone.', w: 'Without it: dust lands on the sensor and makes dark spots in every photo.' }
+  ];
+  var INFO = {
+    board: ['Circuit board', 'Carries power to the chip and the counted numbers out to the processor.'],
+    die: ['Image sensor chip', 'The silicon chip of pixels. About 10 by 7 mm in a good phone main camera.'],
+    pix: ['Pixel', 'One light bucket, about 1 micrometre wide in a real phone. Drawn giant here.'],
+    cf: ['Colour filter', 'Lets only red, green or blue light into the pixel below it.'],
+    ml: ['Microlens', 'A tiny dome that funnels light into the middle of its pixel.'],
+    ir: ['Infrared filter', 'Blocks infrared light so colours look right.'],
+    lens: ['Lens', 'One of five plastic lenses. Each fixes the mistakes of the others.'],
+    barrel: ['Lens tube', 'Holds the lenses at exactly the right gaps. The motor moves the whole tube.'],
+    coil: ['Focus coil', 'Copper wire. Current in it pushes against the magnets and moves the lenses.'],
+    magnet: ['Magnet', 'Works with the coil like a tiny speaker motor.'],
+    spring: ['Spring', 'A thin metal leaf that pulls the lens tube back into place.'],
+    cover: ['Holder', 'The frame that keeps all parts lined up.'],
+    glass: ['Cover glass', 'The hard window you see on the back of the phone.']
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null;
+  var stepbar = $('stepbar'), cap = $('cap'), openIn = $('open');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1], html = '<span class="small">Step ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Drag to turn it, pull the layers apart, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= N;
+    $('playBtn').disabled = step < 7;
+  }
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D camera could not load on this device. Use the steps below: each one describes the next part.</div>';
+    openIn.disabled = true; $('realBtn').disabled = true;
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption(); $('playBtn').disabled = true;
+  }
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.8); key.position.set(6, 14, 9); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-8, 4, 10); scene.add(fill);
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var baseY = -0.55; pivot.rotation.y = baseY;
+
+    // [teaching colour, real colour, metalness, roughness, opacity]
+    var MAT = {
+      board: [0x2f8a56, 0x1f5c3a, 0, 0.6, 1], die: [0x8c97a3, 0x5d566e, 0.3, 0.35, 1], pix: [0xd9a03a, 0x34304a, 0.1, 0.5, 1],
+      cfR: [0xd64545, 0xb3262b, 0, 0.5, 1], cfG: [0x3fae55, 0x2b8a3e, 0, 0.5, 1], cfB: [0x3f6fd6, 0x2c4fb0, 0, 0.5, 1],
+      ml: [0xbfe3f5, 0xe8f0f5, 0, 0.1, 0.7], ir: [0x4fb0d6, 0x7fc0d4, 0.1, 0.1, 0.55], lens: [0x7fc6e2, 0xd9e2e6, 0, 0.1, 0.6],
+      barrel: [0xc98400, 0x1d1f22, 0.1, 0.6, 1], coil: [0xd27a3c, 0xb8733c, 0.4, 0.4, 1], magnet: [0x6b7a8a, 0x3a3d42, 0.5, 0.4, 1],
+      spring: [0xaab6c2, 0xb9bec4, 0.6, 0.3, 1], cover: [0x7a8794, 0x1a1b1d, 0.1, 0.6, 1], glass: [0xbfe3f5, 0xd6e4ea, 0, 0.05, 0.4]
+    }, mats = {};
+    Object.keys(MAT).forEach(function (k) {
+      var m = MAT[k];
+      mats[k] = new THREE.MeshStandardMaterial({ color: m[0], metalness: m[2], roughness: m[3], side: THREE.DoubleSide, transparent: m[4] < 1, opacity: m[4], depthWrite: m[4] >= 1 });
+    });
+    function add(geo, m, k, parent, x, y, z) {
+      var o = new THREE.Mesh(geo, mats[m]); o.userData.key = k; o.position.set(x, y, z); parent.add(o); return o;
+    }
+    var G = {}; ['board', 'pix', 'cf', 'ml', 'ir', 'lens', 'af', 'cover'].forEach(function (k) { G[k] = new THREE.Group(); pivot.add(G[k]); });
+
+    // Board and chip (units: mm)
+    add(new THREE.BoxGeometry(14, 0.6, 14), 'board', 'board', G.board, 0, 0, 0);
+    add(new THREE.BoxGeometry(10, 0.3, 7.8), 'die', 'die', G.board, 0, 0.45, 0);
+    // Pixels, filters, microlenses: 12 x 9 giant pixels
+    var COLS = 12, ROWS = 9, P = 0.75, pg = new THREE.BoxGeometry(0.64, 0.24, 0.64), fg = new THREE.BoxGeometry(0.7, 0.1, 0.7);
+    var mg = new THREE.SphereGeometry(0.33, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
+      var x = (c - (COLS - 1) / 2) * P, z = (r - (ROWS - 1) / 2) * P;
+      add(pg, 'pix', 'pix', G.pix, x, 0.72, z);
+      add(fg, (r % 2 === 0) ? (c % 2 === 0 ? 'cfR' : 'cfG') : (c % 2 === 0 ? 'cfG' : 'cfB'), 'cf', G.cf, x, 0.9, z);
+      var d = add(mg, 'ml', 'ml', G.ml, x, 0.95, z); d.scale.y = 0.6;
+    }
+    // IR filter
+    add(new THREE.BoxGeometry(9.4, 0.2, 7.4), 'ir', 'ir', G.ir, 0, 1.7, 0);
+    // Lenses: lathe profiles. top sag c1 (+ bulges up), bottom sag c2 (+ bulges down)
+    function lens(rad, t, c1, c2, y) {
+      var pts = [], n = 12, k, f;
+      for (k = 0; k <= n; k++) { f = k / n; pts.push(new THREE.Vector2(Math.max(0.001, rad * f), t / 2 + c1 * (1 - f * f))); }
+      for (k = n; k >= 0; k--) { f = k / n; pts.push(new THREE.Vector2(Math.max(0.001, rad * f), -t / 2 - c2 * (1 - f * f))); }
+      add(new THREE.LatheGeometry(pts, 40), 'lens', 'lens', G.lens, 0, y, 0);
+    }
+    lens(1.5, 0.3, 0.35, -0.05, 6.6);
+    lens(1.85, 0.22, -0.12, 0.16, 5.9);
+    lens(2.25, 0.22, 0.12, 0.1, 5.15);
+    lens(2.75, 0.2, -0.2, 0.16, 4.35);
+    lens(3.25, 0.2, 0.22, -0.22, 3.4);
+    // Lens tube, open towards the viewer
+    add(new THREE.CylinderGeometry(3.6, 3.6, 4.8, 40, 1, true, Math.PI * 0.3, Math.PI * 1.4), 'barrel', 'barrel', G.lens, 0, 5.0, 0);
+    // Focus motor: coils, magnets, springs
+    var tg = new THREE.TorusGeometry(3.95, 0.28, 10, 48, Math.PI * 1.4);
+    [3.9, 6.1].forEach(function (y) { var t = add(tg, 'coil', 'coil', G.af, 0, y, 0); t.rotation.x = Math.PI / 2; t.rotation.z = Math.PI * 0.8; });
+    [[-1, -1], [1, -1]].forEach(function (s) {
+      var m = add(new THREE.BoxGeometry(1.3, 3.4, 0.6), 'magnet', 'magnet', G.af, s[0] * 3.7, 5.0, s[1] * 3.7);
+      m.rotation.y = s[0] * s[1] > 0 ? -Math.PI / 4 : Math.PI / 4;
+    });
+    [[-1, 0], [1, 0]].forEach(function (s) { var m = add(new THREE.BoxGeometry(0.6, 3.4, 1.3), 'magnet', 'magnet', G.af, s[0] * 4.9, 5.0, 0); });
+    var sg = new THREE.TorusGeometry(3.75, 0.06, 6, 48);
+    [2.6, 7.45].forEach(function (y) { var s = add(sg, 'spring', 'spring', G.af, 0, y, 0); s.rotation.x = Math.PI / 2; });
+    // Holder: back and side walls, top plate with a hole, cover glass
+    add(new THREE.BoxGeometry(13, 7.6, 0.4), 'cover', 'cover', G.cover, 0, 4.1, -6.3);
+    add(new THREE.BoxGeometry(0.4, 7.6, 13), 'cover', 'cover', G.cover, -6.3, 4.1, 0);
+    (function () {
+      var sh = new THREE.Shape(); sh.moveTo(-6.5, -6.5); sh.lineTo(6.5, -6.5); sh.lineTo(6.5, 6.5); sh.lineTo(-6.5, 6.5); sh.lineTo(-6.5, -6.5);
+      var hole = new THREE.Path(); hole.absarc(0, 0, 2.2, 0, Math.PI * 2, true); sh.holes.push(hole);
+      var plate = add(new THREE.ShapeGeometry(sh, 32), 'cover', 'cover', G.cover, 0, 7.95, 0); plate.rotation.x = -Math.PI / 2;
+    })();
+    add(new THREE.CylinderGeometry(2.2, 2.2, 0.15, 40), 'glass', 'glass', G.cover, 0, 8.05, 0);
+
+    var BASE = { board: 0, pix: 0, cf: 0, ml: 0, ir: 0, lens: 0, af: 0, cover: 0 };
+    var LIFT = { board: 0, pix: 0.7, cf: 1.4, ml: 2.1, ir: 3.2, lens: 4.6, af: 4.6, cover: 9 };
+    var ORDER = ['board', 'pix', 'cf', 'ml', 'ir', 'lens', 'af', 'cover'];
+    var explode = 0.3, focus = 0, playing = false;
+    function place() {
+      ORDER.forEach(function (k, idx) {
+        G[k].visible = idx < step;
+        G[k].position.y = BASE[k] + LIFT[k] * explode + ((k === 'lens') ? focus : 0);
+      });
+    }
+    // Camera framing: close on the chip for early steps, wider for the full tower
+    var camT = { d: 15, y: 1 }, cam = { d: 15, y: 1 };
+    function frameTarget() {
+      var top = step <= 4 ? 1 + explode * 2.1 : step === 5 ? 1.7 + explode * 3.2 : step <= 7 ? 7.5 + explode * 4.6 : 8.1 + explode * 9;
+      camT.y = top / 2; camT.d = Math.max(21, 16 + top * 1.5);
+    }
+    function setCam() {
+      var el = 0.62, a = renderAspect < 1.1 ? 1.18 : 1;
+      camera.position.set(0, cam.y + Math.sin(el) * cam.d * a, Math.cos(el) * cam.d * a);
+      camera.lookAt(0, cam.y, 0);
+    }
+    var renderAspect = 1;
+    function setVal(v) { explode = v / 100; openIn.value = v; $('openVal').textContent = Math.round(v); place(); frameTarget(); }
+    var fade = null, fadeStart = 0;
+    function applyStep(animate) {
+      var k1 = ORDER[step - 1];
+      if (step < 7 && playing) { playing = false; focus = 0; $('playBtn').setAttribute('aria-pressed', 'false'); $('playBtn').textContent = 'Play focus'; }
+      place(); frameTarget();
+      Object.keys(mats).forEach(function (k) { mats[k].emissive.setHex(0); });
+      var hm = { board: 'die', pix: 'pix', cf: 'cfG', ml: 'ml', ir: 'ir', lens: 'lens', af: 'coil', cover: 'glass' }[k1];
+      if (animate && !reduced && mats[hm]) { fade = mats[hm]; fadeStart = performance.now(); }
+      selected = null; showCaption();
+    }
+    openIn.addEventListener('input', function () { setVal(+openIn.value); });
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var real = false, realBtn = $('realBtn');
+    realBtn.addEventListener('click', function () {
+      real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false');
+      Object.keys(MAT).forEach(function (k) { mats[k].color.setHex(MAT[k][real ? 1 : 0]); });
+    });
+    var playT0 = 0;
+    $('playBtn').addEventListener('click', function () {
+      playing = !playing; this.setAttribute('aria-pressed', playing ? 'true' : 'false'); this.textContent = playing ? 'Pause focus' : 'Play focus';
+      playT0 = performance.now();
+      if (!playing) { focus = 0; place(); }
+    });
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(290, w * 0.85)));
+      renderer.setSize(w, h); camera.aspect = w / h; renderAspect = w / h; camera.fov = w / h < 1.3 ? 42 : 36; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === el) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hit = ray.intersectObjects(pivot.children, true).filter(function (h) { return h.object.visible && h.object.parent.visible; })[0];
+      fade = null; Object.keys(mats).forEach(function (k) { mats[k].emissive.setHex(0); });
+      selected = hit ? hit.object.userData.key : null;
+      if (hit) hit.object.material.emissive.setHex(0x5a3c00);
+      showCaption();
+    }
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    cam.d = camT.d; cam.y = camT.y;
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.22;
+      if (playing) { focus = 0.3 * (0.5 - 0.5 * Math.cos((t - playT0) / (reduced ? 2400 : 900))); place(); }
+      var s = reduced ? 1 : 0.08; cam.d += (camT.d - cam.d) * s; cam.y += (camT.y - cam.y) * s; setCam();
+      if (fade) {
+        var g = Math.max(0, Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI)); fade.emissive.setRGB(0.4 * g, 0.27 * g, 0);
+        if (t - fadeStart > 1400) { fade.emissive.setHex(0); fade = null; }
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false); setVal(30); cam.d = camT.d; cam.y = camT.y;
+    requestAnimationFrame(loop);
+  }
+  init3D();
+
+  // Chapter 3: Bayer mosaic and simple demosaicing
+  var BC = 12, BR = 10, CELL = 28, OX = (360 - BC * CELL) / 2, OY = 10, IMG = [];
+  for (var by = 0; by < BR; by++) for (var bx = 0; bx < BC; bx++) {
+    var col = [90, 150, 225];                                          // sky
+    if (by >= 6) col = [70, 145, 60];                                   // leaves
+    if (Math.hypot(bx - 2, by - 7.5) < 2.6 || Math.hypot(bx - 9.5, by - 6.8) < 2.4) col = [45, 120, 45];
+    if (Math.hypot((bx - 6) / 1.25, by - 5) < 2.4) col = [250, 185, 35]; // mango
+    if (bx === 6 && by <= 2 && by >= 1) col = [110, 80, 40];            // stalk
+    IMG.push(col);
+  }
+  function ch(x, y) { return (y % 2 === 0) ? (x % 2 === 0 ? 0 : 1) : (x % 2 === 0 ? 1 : 2); }
+  var gridEl = $('bayGrid'), rects = [];
+  for (var q = 0; q < BC * BR; q++) {
+    var rc = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rc.setAttribute('x', OX + (q % BC) * CELL + 1); rc.setAttribute('y', OY + Math.floor(q / BC) * CELL + 1);
+    rc.setAttribute('width', CELL - 2); rc.setAttribute('height', CELL - 2); rc.setAttribute('rx', 3);
+    gridEl.appendChild(rc); rects.push(rc);
+  }
+  function demosaic(x, y) {
+    var out = [0, 0, 0], cnt = [0, 0, 0];
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+      var xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= BC || yy >= BR) continue;
+      var k = ch(xx, yy); out[k] += IMG[yy * BC + xx][k]; cnt[k]++;
+    }
+    var own = ch(x, y); out[own] = IMG[y * BC + x][own]; cnt[own] = 1;
+    return out.map(function (v, k) { return Math.round(v / (cnt[k] || 1)); });
+  }
+  var NOTES = [
+    'This is what your eye sees: a yellow mango, green leaves, blue sky. Each square is one pixel.',
+    'Each pixel measured only one colour, through its cap. A red-capped pixel on the blue sky sees almost nothing, so it is dark. This mesh is the raw data.',
+    'The phone fills in the two missing colours of each pixel from its neighbours. It looks almost like the real scene. Look closely at the edge of the mango: small mistakes happen where colours change suddenly.'
+  ];
+  var viewB = all('#viewBtns button');
+  function drawBayer(v) {
+    rects.forEach(function (rc, idx) {
+      var x = idx % BC, y = Math.floor(idx / BC), c = IMG[idx], out;
+      if (v === 0) out = c;
+      else if (v === 1) { var k = ch(x, y); out = [0, 0, 0]; out[k] = c[k]; }
+      else out = demosaic(x, y);
+      rc.setAttribute('fill', 'rgb(' + out.join(',') + ')');
+    });
+    $('viewNote').textContent = NOTES[v];
+  }
+  viewB.forEach(function (b) { b.addEventListener('click', function () { press(viewB, b); drawBayer(+b.getAttribute('data-v')); }); });
+  drawBayer(0);
+
+  // Chapter 4: night mode stacking. 5 lux, 1/15 s, 4 pixels joined
+  var aligned = true, shake = [];
+  for (var f = 0; f < 32; f++) shake.push([Math.round((Math.random() - 0.5) * 6), Math.round((Math.random() - 0.5) * 6)]);
+  shake[0] = [0, 0];
+  function drawNight() {
+    var F = +$('frames').value, area = 4, N1 = K * 5 * area / 15, sum = new Float32Array(W * H2);
+    $('framesVal').textContent = F;
+    for (var fr = 0; fr < F; fr++) {
+      var sx = aligned ? 0 : shake[fr][0], sy = aligned ? 0 : shake[fr][1];
+      for (var y = 0; y < H2; y++) for (var x = 0; x < W; x++) {
+        var xx = Math.min(W - 1, Math.max(0, x + sx)), yy = Math.min(H2 - 1, Math.max(0, y + sy));
+        sum[y * W + x] += sample(N1 * SCENE[yy * W + xx], READ * area);
+      }
+    }
+    var tot = N1 * F;
+    for (var p = 0; p < W * H2; p++) sum[p] /= tot;
+    paint($('sim2'), sum);
+    var snr = tot / Math.sqrt(tot + F * READ * area), st = $('nightStatus');
+    $('n2Out').textContent = fmt(tot);
+    $('snr2Out').textContent = snr.toFixed(1) + '\u00d7';
+    $('tOut').textContent = (F / 15).toFixed(1) + ' s';
+    if (!aligned && F > 1) { st.className = 'status bad'; st.textContent = 'Smeared. Your hand moved between photos, and they were added without lining up.'; }
+    else if (snr < 10) { st.className = 'status bad'; st.textContent = 'Still sandy. Add more photos.'; }
+    else if (snr < 20) { st.className = 'status ok'; st.textContent = 'Much better. The sand is fading into a clean picture.'; }
+    else { st.className = 'status ok'; st.textContent = 'Clean night photo, from photos each only 1/15 second long.'; }
+  }
+  $('frames').addEventListener('input', drawNight);
+  $('alignBtn').addEventListener('click', function () { aligned = !aligned; this.setAttribute('aria-pressed', aligned ? 'true' : 'false'); this.textContent = aligned ? 'Phone lines them up' : 'Not lined up'; drawNight(); });
+  drawNight();
+
+  // Chapter 5: accelerometer. across = g sin(tilt), along = g cos(tilt)
+  function zig(x1, x2, y) {
+    var pts = [], n = 8;
+    for (var k = 0; k <= n; k++) pts.push((x1 + (x2 - x1) * k / n).toFixed(1) + ',' + (k === 0 || k === n ? y : y + (k % 2 ? -6 : 6)));
+    return pts.join(' ');
+  }
+  function drawTilt() {
+    var a = +$('tilt').value, rad = a * Math.PI / 180, ax = 9.8 * Math.sin(rad), ay = 9.8 * Math.cos(rad), dx = 14 * Math.sin(rad), land = ax > ay;
+    $('tiltVal').textContent = a;
+    $('phoneG').setAttribute('transform', 'rotate(' + a + ' 180 115)');
+    $('mass').setAttribute('x', 168 + dx);
+    $('sprL').setAttribute('points', zig(145, 168 + dx, 115));
+    $('sprR').setAttribute('points', zig(192 + dx, 215, 115));
+    $('axOut').textContent = ax.toFixed(1) + ' m/s\u00b2';
+    $('ayOut').textContent = ay.toFixed(1) + ' m/s\u00b2';
+    $('scrOut').textContent = land ? 'Sideways' : 'Upright';
+    $('scrTxt').textContent = land ? 'LANDSCAPE' : 'PORTRAIT';
+  }
+  $('tilt').addEventListener('input', drawTilt); drawTilt();
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get('dl27-' + c.id) === '1';
+    c.addEventListener('change', function () { store.set('dl27-' + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get('dl27-explain') || '';
+  box.addEventListener('input', function () { store.set('dl27-explain', box.value); });
+})();
+</script>
+</body>
+</html>
