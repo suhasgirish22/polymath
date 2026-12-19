@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 28: UPI and digital payments</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+#tyreDot { transition: cx .5s, cy .5s; }
+
+.code { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.code button { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; padding: 6px 10px; background: var(--rubber); color: #E9ECEF; border-color: var(--rubber); }
+.code button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+input[type="text"] { font-family: var(--font-mono); font-size: 1.2rem; width: 7ch; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 28 extras */
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.flow { stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.part { transition: opacity .45s; }
+.part.off { opacity: 0; }
+.part.off .flow { animation: none; }
+.stage.flat { padding: 10px; min-height: 0; }
+.stage.flat svg { display: block; width: 100%; height: auto; max-width: 560px; margin: 0 auto; }
+.qr { font-family: var(--font-mono); font-size: 0.95rem; word-break: break-all; background: var(--rubber); color: #E9ECEF; border-radius: 10px; padding: 12px 14px; line-height: 1.9; }
+.qr button { font-family: var(--font-mono); font-size: 0.95rem; padding: 2px 6px; margin: 1px 0; background: #3A3E44; color: #E9ECEF; border-color: #4A4F56; border-radius: 6px; }
+.qr button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.bankbar { transition: height .4s, y .4s; }
+.phone { background: var(--bg); border: 2px solid var(--line); border-radius: 18px; padding: 16px; max-width: 300px; margin: 0 auto; display: grid; gap: 10px; text-align: center; }
+.phone .amt { font-family: var(--font-display); font-size: 1.8rem; font-weight: 800; }
+.phone .pin { display: flex; justify-content: center; gap: 8px; }
+.phone .pin i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); }
+.exam .row button { font-size: 0.85rem; padding: 6px 10px; }
+.score { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; }
+@media (prefers-reduced-motion: reduce) {
+  .part, .bankbar { transition: none; }
+  .flow { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 28 of 365</span>
+    <span class="chip">Week 4: Everyday tech</span>
+    <span class="chip">About 15 min</span>
+    <span class="chip">Weekly exam today</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Where is your &#8377;10 in the two seconds after you scan?</h1>
+  <p class="lead">Today you will read what a QR code really says, follow &#8377;10 through five computers, and find out why banks settle up later, not right away.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You drink a chai at Ramu's stall. You scan his QR code with PhonePe and pay &#8377;10. Your account is in SBI. Ramu's account is in Axis Bank.</p>
+  <p class="say">Two seconds later, his speaker box says "Received ten rupees".</p>
+  <p class="say"><b>During those two seconds, where was your &#8377;10?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">In PhonePe's account. PhonePe then sends it to Ramu.</button>
+    <button type="button" data-a="0">At NPCI. It holds the money for a moment and passes it on.</button>
+    <button type="button" data-a="1">Nowhere in between. SBI takes &#8377;10 from you, Axis adds &#8377;10 for Ramu. The banks settle up later.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>A QR code is just a written address</h2>
+  <p>A QR code looks like a magic pattern. It is not. It is a short line of text, written as black and white squares. Your camera reads the squares. Day 27 showed you how.</p>
+  <p>Here is the text inside a typical shop QR. Tap each part:</p>
+  <div class="qr" id="qr" role="group" aria-label="Text inside a UPI QR code">
+    <button type="button" data-k="s" aria-pressed="true">upi://pay?</button><button type="button" data-k="pa">pa=ramuchai@okaxis</button><button type="button" data-k="and1">&amp;</button><button type="button" data-k="pn">pn=Ramu%20Tea%20Stall</button><button type="button" data-k="and2">&amp;</button><button type="button" data-k="am">am=10.00</button><button type="button" data-k="and3">&amp;</button><button type="button" data-k="cu">cu=INR</button>
+  </div>
+  <div class="explain" id="qrExplain" aria-live="polite"></div>
+  <p>The most important part is <b>ramuchai@okaxis</b>. This is a <b>UPI ID</b>. Think of it as a nickname for a bank account. The part after the @ tells the system which bank or app gave out the nickname.</p>
+  <p><b>Without it:</b> you would type Ramu's 14-digit account number and his bank's IFSC code. For every chai. One wrong digit, and the money goes to a stranger.</p>
+  <p class="note"><b>Notice:</b> the QR code has no secret in it. Anyone can read it. It only says "pay this person". That is why a fake QR sticker pasted over the real one is a real scam. Always check the name your app shows before you pay.</p>
+  <details>
+    <summary>Quick check: Ramu's QR has no amount in it. What happens?</summary>
+    <p>Most stall QR codes are like this. Your app reads only the address and asks you to type the amount. The "am=" part is added only when the shop's machine makes a new QR for each bill.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2: STEP-THROUGH -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Follow your &#8377;10, step by step</h2>
+  <p>You press Pay and type your PIN. What happens next? Press <b>Next</b> to add one computer at a time. Watch the moving arrows: those are messages, not money.</p>
+  <div class="stage flat">
+    <svg viewBox="0 0 360 312" role="img" aria-labelledby="fTitle">
+      <title id="fTitle">Your app sends a request to its bank, which sends it to NPCI. NPCI asks your bank to take out 10 rupees and asks Ramu's bank to add 10 rupees. Then both phones get a message.</title>
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker>
+        <marker id="ahg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--good)"/></marker>
+      </defs>
+      <g class="part" id="f1">
+        <rect x="10" y="10" width="130" height="50" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="75" y="31" text-anchor="middle" class="svlab">YOU</text>
+        <text x="75" y="48" text-anchor="middle" class="plotlab">PhonePe app</text>
+        <rect x="220" y="10" width="130" height="50" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="285" y="31" text-anchor="middle" class="svlab">RAMU</text>
+        <text x="285" y="48" text-anchor="middle" class="plotlab">QR + speaker box</text>
+        <path class="flow" d="M218,35 L144,35" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="180" y="27" text-anchor="middle" class="plotlab">reads QR</text>
+      </g>
+      <g class="part off" id="f2">
+        <rect x="10" y="126" width="120" height="50" rx="10" fill="var(--bg)" stroke="var(--water)" stroke-width="2"/>
+        <text x="70" y="147" text-anchor="middle" class="svlab">APP'S BANK</text>
+        <text x="70" y="164" text-anchor="middle" class="plotlab">works for PhonePe</text>
+        <path class="flow" d="M40,62 L40,122" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+        <text x="48" y="96" class="plotlab">request + locked PIN</text>
+      </g>
+      <g class="part off" id="f3">
+        <rect x="180" y="126" width="140" height="50" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="250" y="147" text-anchor="middle" class="svlab">NPCI SWITCH</text>
+        <text x="250" y="164" text-anchor="middle" class="plotlab">the traffic police</text>
+        <path class="flow" d="M132,151 L176,151" fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#ah)"/>
+      </g>
+      <g class="part off" id="f4">
+        <rect x="10" y="244" width="140" height="50" rx="10" fill="var(--bg)" stroke="var(--warn)" stroke-width="2"/>
+        <text x="80" y="265" text-anchor="middle" class="svlab">YOUR BANK (SBI)</text>
+        <text x="80" y="282" text-anchor="middle" class="plotlab">checks PIN, takes &#8377;10</text>
+        <path class="flow" d="M214,178 L120,240" fill="none" stroke="var(--warn)" stroke-width="2.5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+        <text x="122" y="212" text-anchor="middle" class="plotlab">debit &#8377;10?</text>
+      </g>
+      <g class="part off" id="f5">
+        <rect x="200" y="244" width="130" height="50" rx="10" fill="var(--bg)" stroke="var(--good)" stroke-width="2"/>
+        <text x="265" y="265" text-anchor="middle" class="svlab">RAMU'S BANK</text>
+        <text x="265" y="282" text-anchor="middle" class="plotlab">Axis adds &#8377;10</text>
+        <path class="flow" d="M265,180 L265,240" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ahg)"/>
+        <text x="272" y="214" class="plotlab">credit &#8377;10</text>
+      </g>
+      <g class="part off" id="f6">
+        <path class="flow" d="M334,252 Q352,160 340,64" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ahg)"/>
+        <path class="flow" d="M240,124 L142,62" fill="none" stroke="var(--good)" stroke-width="2.5" marker-end="url(#ahg)"/>
+        <text x="214" y="100" class="plotlab">done!</text>
+        <text x="180" y="308" text-anchor="middle" class="svlab">ABOUT 2 SECONDS IN ALL</text>
+      </g>
+    </svg>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next step</button>
+  </div>
+  <p class="note"><b>Remember this picture:</b> PhonePe, Google Pay and Paytm are only the <b>front door</b>. Your money stays in your bank account until your own bank takes it out. NPCI passes messages. It does not hold your money.</p>
+</section>
+
+<!-- CHAPTER 3: NETTING -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>The &#8377;10 does not really travel today</h2>
+  <p>SBI took &#8377;10 from you. Axis gave Ramu &#8377;10. But SBI has not paid Axis yet. Why not?</p>
+  <p>Think of a hostel room. You owe your friend &#8377;200 for dinner. He owes you &#8377;150 for a movie. You do not swap &#8377;200 and &#8377;150. You just give him &#8377;50. This is called <b>netting</b>.</p>
+  <p>Banks do the same. Every bank keeps an account at the <b>RBI</b>, the banks' own bank (Day 10). NPCI adds up all payments between banks in a time slot. Then only the difference moves between their RBI accounts. This happens in <b>10 slots (cycles) a day</b>.</p>
+  <p>Try it. Make three banks send each other random payments of about &#8377;1,259 each. That is the real average UPI payment in November 2026.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="nTitle">
+      <title id="nTitle">Each bank's net position after one settlement cycle. Bars above the line receive money, bars below the line pay.</title>
+      <line x1="20" y1="100" x2="340" y2="100" stroke="var(--muted)" stroke-width="1.5"/>
+      <text x="22" y="16" class="plotlab">receives</text>
+      <text x="22" y="194" class="plotlab">pays</text>
+      <rect class="bankbar" id="bar0" x="35" y="100" width="50" height="0" rx="4" fill="var(--good)"/>
+      <rect class="bankbar" id="bar1" x="155" y="100" width="50" height="0" rx="4" fill="var(--good)"/>
+      <rect class="bankbar" id="bar2" x="275" y="100" width="50" height="0" rx="4" fill="var(--good)"/>
+      <text x="60" y="128" text-anchor="middle" class="svlab" id="lab0">SBI</text>
+      <text x="180" y="128" text-anchor="middle" class="svlab" id="lab1">Axis</text>
+      <text x="300" y="128" text-anchor="middle" class="svlab" id="lab2">HDFC</text>
+    </svg>
+  </div>
+  <label for="nPay" class="ctrl">
+    <span><b>Payments in this cycle:</b> <span id="nVal" class="mono">10</span></span>
+    <input id="nPay" type="range" min="0" max="40" step="1" value="8">
+  </label>
+  <div class="row"><button type="button" id="reroll">New random cycle</button></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">All payments added up</div><div class="big">&#8377;<span id="gross">0</span></div></div>
+    <div class="tile"><div class="small">Money that really moves at RBI</div><div class="big">&#8377;<span id="net">0</span></div></div>
+    <div class="tile"><div class="small">Moving saved by netting</div><div class="big"><span id="saved">0</span>%</div></div>
+  </div>
+  <p id="netNote" class="small"></p>
+  <p>Push the slider to the right. With thousands of payments, the flows in each direction almost cancel out. Only a small difference moves. Real UPI does this for about <b>82 crore payments a day</b>.</p>
+  <p><b>Without netting:</b> banks would need to keep huge piles of money ready at the RBI to pay for every single chai, one by one.</p>
+  <details>
+    <summary>Quick check: what if SBI's RBI account does not have enough for its net amount?</summary>
+    <p>Banks must keep enough money in their RBI settlement account to cover what they owe each cycle. If a bank cannot pay, that is a serious failure, and NPCI and RBI have rules and guarantees for it. That is why only proper banks, watched by the RBI, can be the "your bank" boxes in the picture.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 4: SAFETY -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Two locks, and only your bank has the key</h2>
+  <p>When you set up UPI, your app sent a secret SMS from your SIM. Your bank checked that it came from the mobile number on your account. From then on, UPI on that phone is tied to that SIM. That is <b>lock one: your phone</b>.</p>
+  <p><b>Lock two is your UPI PIN</b>. When you type it, the app scrambles it on your phone, using a code that only your bank can unscramble. PhonePe, NPCI and the app's bank pass it along, but cannot read it. Only SBI opens it.</p>
+  <p>A thief needs both. Tap what the thief has:</p>
+  <div class="row" id="locks">
+    <button type="button" data-l="phone" aria-pressed="false">Your phone</button>
+    <button type="button" data-l="pin" aria-pressed="false">Your PIN</button>
+  </div>
+  <div id="lockOut" class="status ok" aria-live="polite"></div>
+  <h3>Now a test. This pops up on your phone:</h3>
+  <div class="phone" aria-label="A pretend payment screen">
+    <span class="small">Rahul Sharma wants to send you</span>
+    <span class="amt">&#8377;5,000</span>
+    <span class="small">Enter UPI PIN to receive the money</span>
+    <span class="pin"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div class="guess" id="scam">
+    <button type="button" data-a="0">Type the PIN. Free &#8377;5,000.</button>
+    <button type="button" data-a="1">Stop. Something is wrong.</button>
+  </div>
+  <div class="reveal" id="scamOut" hidden></div>
+  <p class="note"><b>The one rule to teach your parents:</b> the UPI PIN is only for <b>sending</b> money. You never need a PIN, a QR scan, or an OTP to <b>receive</b> money. Not once.</p>
+</section>
+
+<!-- CHAPTER 5: WHO PAYS -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>If nobody pays a fee, who pays for UPI?</h2>
+  <p>A card machine usually costs a shop about <b>1 to 2% of every bill</b>. This fee is called <b>MDR</b> (merchant discount rate). The card company and the banks share it.</p>
+  <p>Since January 2020, the law says MDR on normal UPI payments to shops is <b>zero</b>. See what that means for a small shop:</p>
+  <label for="sales" class="ctrl">
+    <span><b>Shop's sales per day:</b> &#8377;<span id="salesVal" class="mono">3,000</span></span>
+    <input id="sales" type="range" min="500" max="20000" step="500" value="3000">
+  </label>
+  <div class="row" id="feeBtns">
+    <button type="button" data-f="2" aria-pressed="true">Card, about 2%</button>
+    <button type="button" data-f="1">Card, about 1%</button>
+    <button type="button" data-f="0">UPI QR, 0%</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Fee per day</div><div class="big">&#8377;<span id="feeDay">60</span></div></div>
+    <div class="tile"><div class="small">Fee per year</div><div class="big">&#8377;<span id="feeYear">21,900</span></div></div>
+  </div>
+  <p id="feeNote" class="small"></p>
+  <p>That is why every chai stall, vegetable cart and auto has a QR code, but few have card machines. The QR sticker costs almost nothing.</p>
+  <p>But running UPI is not free. Banks run big computers. NPCI runs the switch. Apps pay thousands of engineers. So who pays?</p>
+  <ul class="plain">
+    <li><b>The government</b> pays banks a small reward for small UPI payments to shops, from its budget. So you pay a little, through taxes (Day 14).</li>
+    <li><b>Apps</b> earn from other things: loans, insurance, ads, speaker box rent, and fees from big online companies.</li>
+    <li><b>Banks</b> keep your money as deposits, which they lend out (Day 8).</li>
+  </ul>
+  <p>How busy is it? In November 2026, UPI handled <b>24.72 billion</b> payments. 24.72 billion &divide; 30 days &divide; 86,400 seconds = about <b>9,500 payments every second</b>, day and night.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Google Pay and PhonePe keep my money for a moment, like a wallet."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. In a UPI payment, the money goes from your bank account to the other person's bank account. The app only sends the instruction. (Old prepaid wallets, like a Paytm wallet balance, are different: there the company does hold your money.)</p>
+    </div>
+    <div class="tf">
+      <p class="q">"If the money is cut but the payment fails, it is gone."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. RBI rules say a failed UPI payment must come back to you automatically by the next working day. If the bank is late, it must pay you &#8377;100 for each extra day. So do not pay again in a panic. Check your bank balance first.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"UPI is free, so nobody pays for it."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. It is free at the counter. The cost is paid by banks and apps, who earn in other ways, and by the government's yearly incentive, which comes from taxes.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/RJuTJ3pscCc" title="What is UPI? India's instant payment scheme explained, 100 Payments Network" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=RJuTJ3pscCc" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>What is UPI? India's instant payment scheme explained</b><br><span style="color:#C3CAD1;font-size:.9rem">100 Payments Network (RedCompass Labs), on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 2. It is made for bankers in Europe and America, so notice what surprises them about India. When the boxes and arrows appear, pause and name each box from your own picture.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four checks in your own life</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Open Google Lens (or any QR reader that shows text) and point it at a shop's QR. Read the "upi://pay?pa=..." text. Which bank or app comes after the @?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Open your UPI app's settings. How many bank accounts and UPI IDs are linked? Remove any you no longer use.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Pick one UPI payment from yesterday. Find it in your app and in your bank statement. Both show the same 12-digit reference number (UTR or RRN). Match them.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Tell one parent or grandparent the rule: "PIN is only to send money, never to receive." Ask them to say it back to you.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. What is written inside a shop's UPI QR code?</summary><p>Plain text: "upi://pay?" followed by the shop's UPI ID (pa), its name (pn), and sometimes the amount (am) and currency (cu). No secret, no money.</p></details>
+  <details><summary>2. Name the computers a &#8377;10 payment passes through, in order.</summary><p>Your app, the app's bank, the NPCI switch, your bank (checks PIN and takes &#8377;10), the receiver's bank (adds &#8377;10). Then the confirmation goes back to both phones.</p></details>
+  <details><summary>3. Why do banks settle with each other only in cycles, not after every payment?</summary><p>Netting. Payments in both directions mostly cancel out, so only the difference has to move between the banks' RBI accounts. That needs far less money and work. UPI runs 10 such cycles a day.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 27, Cameras and sensors):</b></p>
+  <details><summary>4. 2&times; digital zoom on a 50 MP camera gives you about how many megapixels of real detail?</summary><p>About 12 MP. It uses half the width and half the height, so only 1/4 of the pixels.</p></details>
+  <details><summary>5. Why does a camera sensor have twice as many green filters as red or blue?</summary><p>Our eyes are most sensitive to green, and most of the detail we see comes from it. Two greens in every square of four give sharper pictures to our eyes.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 21, Nutrition myths):</b></p>
+  <details><summary>6. Between meals, what keeps your blood sugar from running out?</summary><p>The liver. It stores sugar as glycogen and releases it when the hormone glucagon tells it to. All your blood holds only about one teaspoon of sugar at a time.</p></details>
+  <details><summary>7. Is jaggery or honey a healthy swap for white sugar?</summary><p>Not really. They are still mostly sugar, and the body handles them almost the same way. The tiny amount of minerals does not change that.</p></details>
+</section>
+
+<!-- WEEKLY EXAM -->
+<section class="card exam">
+  <span class="num">WEEKLY EXAM: WEEK 4, EVERYDAY TECH</span>
+  <h2>Seven questions, one from each day</h2>
+  <p>Say your answer out loud first. Then open it, and be honest: tap "Got it" or "Missed it". Your score is saved in this browser.</p>
+  <div id="examList">
+    <details data-q="e1"><summary>1. (Internet) Why is a photo cut into many small packets before it is sent?</summary><p>So many people can share the same cables, taking turns. A lost packet can be sent again alone. And packets can take different roads if one is busy or broken.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e2"><summary>2. (Mobile networks) Full bars at a cricket match, but nothing loads. Why?</summary><p>Bars show signal strength, not traffic. Too many people share the same slice (sector) of the tower, so its speed is split among all of them.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e3"><summary>3. (GPS) Why does your phone need four satellites, not three?</summary><p>Four unknowns: three for your position (including height) and one for your phone's cheap clock error. The fourth distance fixes the clock.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e4"><summary>4. (CPU) Why does a CPU need a cache, when it already has RAM?</summary><p>RAM is about 100 nanoseconds away, which is hundreds of ticks of the clock. The cache keeps often used numbers right next to the CPU, so it does not sit waiting.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e5"><summary>5. (Batteries) Which two habits age a phone battery fastest?</summary><p>Heat, and keeping it at 100% for long. Both together is the worst, like charging on a car dashboard in summer.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e6"><summary>6. (Cameras) How does night mode avoid both blur and grain?</summary><p>It takes many short photos (no blur), lines them up and adds them (more light drops, less grain). Clarity grows with the square root of the number of photos.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e7"><summary>7. (Join three days) You pay by UPI in a basement shop. The app spins, then says "pending". Using Days 22, 23 and 28, what is happening, and what should you do?</summary><p>The signal is weak down there (Day 23), so the packets carrying the request and the reply are slow or lost (Day 22). Your bank may have taken the money, but the confirmation did not come back. Do not pay again at once. Check your bank balance. If the money was cut and the payment failed, it comes back by the next working day (Day 28).</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+  </div>
+  <p class="score" id="examScore" aria-live="polite">Score: 0 / 7</p>
+  <p class="small" id="examNote">Open each question to mark it.</p>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what a QR code holds, who moves the money, what NPCI does, why banks settle later, and why the PIN is safe.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. A UPI QR code is just..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 8, how money is created:</b> UPI does not create money. It only moves bank deposits, the money that banks created when they made loans.</li>
+    <li><b>Day 10, RBI:</b> every bank's settlement account sits at the RBI. When banks settle UPI, only numbers in those RBI accounts change.</li>
+    <li><b>Days 22 and 25, internet and CPU:</b> each payment is a few small packets, and your phone's CPU scrambles your PIN before it leaves.</li>
+    <li><b>Tomorrow, a new week: electricity at home.</b> The speaker box, your phone and the bank's computers all run on electricity. How does it reach the socket in your wall, and why does the MCB trip?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Words you will hear</caption>
+        <thead><tr><th>Word</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>UPI</td><td>Unified Payments Interface. Rules and a switch run by NPCI, started in 2016.</td></tr>
+          <tr><td>NPCI</td><td>National Payments Corporation of India. Owned by banks, set up with RBI's backing. Also runs RuPay, IMPS and FASTag.</td></tr>
+          <tr><td>UPI ID (VPA)</td><td>A nickname for a bank account, like name@okaxis.</td></tr>
+          <tr><td>PSP</td><td>Payment service provider. The bank that works behind an app like PhonePe.</td></tr>
+          <tr><td>Remitter / beneficiary bank</td><td>The bank that pays (yours) and the bank that receives.</td></tr>
+          <tr><td>UTR / RRN</td><td>The 12-digit reference number of one payment. Use it for any complaint.</td></tr>
+          <tr><td>MDR</td><td>Fee a shop pays per card payment. Zero on normal UPI to shops.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Scale:</b> November 2026: 24.72 billion payments worth &#8377;31.13 lakh crore. About 82.4 crore a day, about 9,500 a second.</li>
+      <li><b>Settlement:</b> 10 cycles a day for payments, plus separate cycles for disputes. Net amounts move between banks' accounts at the RBI.</li>
+      <li><b>Collect requests:</b> person-to-person "request money" was stopped from 1 October 2025, because scammers used it to trick people into approving payments.</li>
+      <li><b>UPI Lite:</b> a small balance on your phone for tiny payments without a PIN. Up to &#8377;1,000 per payment, &#8377;5,000 balance.</li>
+      <li><b>UPI 123PAY:</b> UPI for basic keypad phones, without internet.</li>
+      <li><b>Failed payment, money cut:</b> must come back by the next working day (T+1). After that, the bank pays &#8377;100 per day of delay.</li>
+      <li><b>Complaints:</b> first in the app, then your bank, then NPCI's dispute page, then the RBI Ombudsman.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://www.businesstoday.in/latest/trends/photo/upi-in-november-about-9500-payments-every-second-and-a-record-824-million-a-day-570538-2026-12-01">Business Today: UPI in November 2026</a> (24.72 billion, &#8377;31.13 lakh crore, about 9,500 a second)</li>
+      <li><a href="https://www.npci.org.in/PDF/npci/others/UPI-Settlement-Process.pdf">NPCI: UPI settlement process</a> (net positions, RBI settlement accounts)</li>
+      <li><a href="https://productgrowth.in/resources/guides/how-upi-settlement-works-between-banks/">How UPI settlement works between banks</a> (10 cycles a day since August 2024)</li>
+      <li><a href="https://yourstory.com/2025/08/npci-to-ends-p2p-collect-requests-on-upi-by-october-amid-fraud-concerns">YourStory: NPCI ends P2P collect requests</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Unified_Payments_Interface">Wikipedia: Unified Payments Interface</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="027-cameras-and-sensors.html">&larr; Day 27: Cameras and sensors</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 29, Electricity at home (tomorrow)</span>
+</nav>
+
+</main>
+<script>
+(function () {
+  var P = 'dl28-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Guess-first helper
+  function guessBox(id, outId, html) {
+    var out = document.getElementById(outId);
+    document.querySelectorAll('#' + id + ' button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('#' + id + ' button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-a') === '1';
+        out.hidden = false;
+        out.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') + html;
+      });
+    });
+  }
+  guessBox('guess', 'guessOut', 'Your money never sits in PhonePe or NPCI. <b>SBI</b> takes &#8377;10 out of your account. <b>Axis</b> adds &#8377;10 to Ramu\'s. The two banks square up later, together with lakhs of other payments. Chapters 2 and 3 show how.');
+  guessBox('scam', 'scamOut', 'This is a trick. Typing your PIN here would <b>send</b> &#8377;5,000 from your account, not receive it. Receiving money never needs a PIN. Person-to-person "request money" was stopped on UPI in October 2025 for this reason, but scammers still send fake QR codes and payment links that say "scan to receive".');
+
+  // QR decoder
+  var qrInfo = {
+    s: ['upi://pay?', 'This tells your phone: "this is a UPI payment". Any UPI app can open it, so one QR works with every app.'],
+    pa: ['pa = payee address', 'The UPI ID of the person to pay: ramuchai@okaxis. "okaxis" means Google Pay made this ID with Axis Bank.'],
+    pn: ['pn = payee name', 'The name to show you: "Ramu Tea Stall". %20 is just how a space is written in a web address.'],
+    am: ['am = amount', '10.00 rupees. If this part is missing, your app asks you to type the amount.'],
+    cu: ['cu = currency', 'INR means Indian rupees.'],
+    and1: ['&amp; = and', 'It only separates one part from the next.'],
+    and2: ['&amp; = and', 'It only separates one part from the next.'],
+    and3: ['&amp; = and', 'It only separates one part from the next.']
+  };
+  var qrBtns = document.querySelectorAll('#qr button'), qrEx = document.getElementById('qrExplain');
+  function showQr(k) {
+    qrBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-k') === k ? 'true' : 'false'); });
+    qrEx.innerHTML = '<b>' + qrInfo[k][0] + '</b><br>' + qrInfo[k][1];
+  }
+  qrBtns.forEach(function (b) { b.addEventListener('click', function () { showQr(b.getAttribute('data-k')); }); });
+  showQr('pa');
+
+  // Step-through
+  var STEPS = [
+    { t: 'You scan Ramu\'s QR', d: 'Your camera reads the text: pay ramuchai@okaxis. You type 10, check the name "Ramu Tea Stall", and enter your PIN. Your phone scrambles the PIN so only SBI can read it.', w: '' },
+    { t: 'App\'s bank: the front desk', d: 'PhonePe is not a bank, so it works with partner banks. The app sends "pay &#8377;10 from this SBI account to ramuchai@okaxis" to its partner bank, which is a member of UPI.', w: 'Without it: every app would have to be a bank with an RBI licence.' },
+    { t: 'NPCI switch: the traffic police', d: 'NPCI\'s computers look up ramuchai@okaxis and find it is an Axis account. They route the message to the right banks. All UPI banks connect to this one switch.', w: 'Without it: every bank would need a separate link to every other bank. That is hundreds of banks, and tens of thousands of links.' },
+    { t: 'Your bank says yes, and takes &#8377;10', d: 'SBI unscrambles your PIN and checks it. It checks your balance and limits. Then it takes &#8377;10 out of your account and tells NPCI "done".', w: 'Without this check: anyone who knew your UPI ID could take your money.' },
+    { t: 'Ramu\'s bank adds &#8377;10', d: 'NPCI tells Axis: add &#8377;10 to Ramu\'s account. Axis adds it right away and says "done". Ramu can spend it at once, even though SBI has not paid Axis yet.', w: '' },
+    { t: 'Both phones get the news', d: 'NPCI sends "success" back to your app. Axis tells Ramu\'s speaker box, which says "Received ten rupees". All of this usually takes about 2 seconds.', w: 'Without the confirmation: you would not know if you should pay again. That is why a "pending" payment feels so scary.' }
+  ];
+  var step = location.hash === '#full' ? STEPS.length - 1 : 0;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < STEPS.length; i++) stepbar.appendChild(document.createElement('i'));
+  function showStep() {
+    var s = STEPS[step];
+    var html = '<span class="small">Step ' + (step + 1) + ' of ' + STEPS.length + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    document.getElementById('cap').innerHTML = html;
+    for (var k = 0; k < STEPS.length; k++) document.getElementById('f' + (k + 1)).classList.toggle('off', k > step);
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx <= step); });
+    document.getElementById('prevBtn').disabled = step <= 0;
+    document.getElementById('nextBtn').disabled = step >= STEPS.length - 1;
+  }
+  document.getElementById('nextBtn').addEventListener('click', function () { if (step < STEPS.length - 1) { step++; showStep(); } });
+  document.getElementById('prevBtn').addEventListener('click', function () { if (step > 0) { step--; showStep(); } });
+  showStep();
+
+  // Netting simulation
+  var N_STEPS = [];
+  (function () { for (var a = 0; a < 41; a++) { var x = Math.pow(10, a / 8); N_STEPS.push(Math.round(x)); } })();
+  var seed = 7;
+  function rng(s) { return function () { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
+  var nPay = document.getElementById('nPay');
+  function runNet() {
+    var n = N_STEPS[+nPay.value];
+    var r = rng(seed * 7919 + 13), pos = [0, 0, 0], gross = 0;
+    for (var k = 0; k < n; k++) {
+      var from = Math.floor(r() * 3), to = (from + 1 + Math.floor(r() * 2)) % 3;
+      var amt = Math.max(1, Math.round(-Math.log(1 - r()) * 1259));
+      gross += amt; pos[from] -= amt; pos[to] += amt;
+    }
+    var net = 0; pos.forEach(function (p) { if (p > 0) net += p; });
+    document.getElementById('nVal').textContent = fmt(n);
+    document.getElementById('gross').textContent = fmt(gross);
+    document.getElementById('net').textContent = fmt(net);
+    document.getElementById('saved').textContent = gross ? Math.max(0, Math.round((1 - net / gross) * 100)) : 0;
+    var maxAbs = Math.max(1, Math.abs(pos[0]), Math.abs(pos[1]), Math.abs(pos[2]));
+    var names = ['SBI', 'Axis', 'HDFC'];
+    for (var b = 0; b < 3; b++) {
+      var h = Math.abs(pos[b]) / maxAbs * 78, el = document.getElementById('bar' + b);
+      el.setAttribute('height', h.toFixed(1));
+      el.setAttribute('y', (pos[b] >= 0 ? 100 - h : 100).toFixed(1));
+      el.setAttribute('fill', pos[b] >= 0 ? 'var(--good)' : 'var(--warn)');
+      var lab = document.getElementById('lab' + b);
+      lab.setAttribute('y', pos[b] >= 0 ? 118 : 92);
+      lab.textContent = names[b] + (pos[b] >= 0 ? ' +' : ' \u2212') + '\u20B9' + fmt(Math.abs(pos[b]));
+    }
+    document.getElementById('netNote').textContent = n === 1 ? 'With one payment, netting saves nothing: the full amount must move.' :
+      'Green banks receive this much from the RBI ledger. Red banks pay it. The bars always add up to zero.';
+  }
+  nPay.addEventListener('input', runNet);
+  document.getElementById('reroll').addEventListener('click', function () { seed++; runNet(); });
+  runNet();
+
+  // Two locks
+  var have = { phone: false, pin: false }, lockOut = document.getElementById('lockOut');
+  function showLocks() {
+    var t, bad = false;
+    if (have.phone && have.pin) { bad = true; t = 'Danger. With your unlocked phone and your PIN, the thief can send your money. Call your bank at once and block UPI. Never tell anyone your PIN, and never type it while someone watches.'; }
+    else if (have.phone) { t = 'Safe for big payments. Without the PIN, the phone cannot send money from your bank. Still block your SIM quickly. A small UPI Lite balance can be spent without a PIN if the phone is unlocked.'; }
+    else if (have.pin) { t = 'Safe. The PIN alone is useless. UPI only works from the phone and SIM that your bank has linked to your account.'; }
+    else { t = 'Tap a button above to give the thief something.'; }
+    lockOut.className = 'status ' + (bad ? 'bad' : 'ok'); lockOut.textContent = t;
+  }
+  document.querySelectorAll('#locks button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-l'); have[k] = !have[k];
+      b.setAttribute('aria-pressed', have[k] ? 'true' : 'false'); showLocks();
+    });
+  });
+  showLocks();
+
+  // MDR calculator: fee = sales x rate x 365
+  var sales = document.getElementById('sales'), rate = 2, feeBtns = document.querySelectorAll('#feeBtns button');
+  function showFee() {
+    var s = +sales.value, day = s * rate / 100, year = day * 365;
+    document.getElementById('salesVal').textContent = fmt(s);
+    document.getElementById('feeDay').textContent = fmt(day);
+    document.getElementById('feeYear').textContent = fmt(year);
+    document.getElementById('feeNote').textContent = rate === 0 ? 'Zero. The shop keeps every rupee.' :
+      fmt(s) + ' \u00D7 ' + rate + '% = \u20B9' + fmt(day) + ' a day. \u00D7 365 days = \u20B9' + fmt(year) + ' a year. For a small stall, that can be a month of profit.';
+  }
+  feeBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      rate = +b.getAttribute('data-f');
+      feeBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      showFee();
+    });
+  });
+  sales.addEventListener('input', showFee); showFee();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Weekly exam
+  function examScore() {
+    var got = 0, done = 0;
+    document.querySelectorAll('#examList details').forEach(function (d) {
+      var v = store.get(P + d.getAttribute('data-q'));
+      d.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-r') === v ? 'true' : 'false'); });
+      if (v !== null && v !== undefined && v !== '') { done++; if (v === '1') got++; }
+    });
+    document.getElementById('examScore').textContent = 'Score: ' + got + ' / 7';
+    document.getElementById('examNote').textContent = done < 7 ? (7 - done) + ' still to mark.' :
+      (got >= 6 ? 'Excellent. Week 4 is solid in your head.' : got >= 4 ? 'Good. Reread the lesson for each one you missed, just its chapter titles and quiz.' : 'Tech is a lot of new words. Open the lessons you missed and do their recall quiz again this weekend.');
+  }
+  document.querySelectorAll('#examList details').forEach(function (d) {
+    d.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () { store.set(P + d.getAttribute('data-q'), b.getAttribute('data-r')); examScore(); });
+    });
+  });
+  examScore();
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
