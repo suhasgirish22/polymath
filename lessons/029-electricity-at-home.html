@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 29: Electricity at home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.code { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.code button { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; padding: 6px 10px; background: var(--rubber); color: #E9ECEF; border-color: var(--rubber); }
+.code button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+input[type="text"] { font-family: var(--font-mono); font-size: 1.2rem; width: 7ch; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 29 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.apps { display: flex; flex-wrap: wrap; gap: 6px; }
+.apps button { font-size: 0.88rem; padding: 7px 10px; }
+.apps button .w { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); margin-left: 4px; }
+.apps button[aria-pressed="true"] .w { color: #1C1F23; }
+.flow { stroke-dasharray: 6 8; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.flow.stop { animation: none; }
+.zap { transition: opacity .3s; }
+.node circle { transition: r .3s, fill .3s; }
+.big2 { font-family: var(--font-display); font-weight: 800; font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .flow { animation: none; }
+  .zap, .node circle { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 29 of 365</span>
+    <span class="chip">Week 5: Physics of daily life</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why does the MCB trip when the geyser and the induction run together?</h1>
+  <p class="lead">Today you will load up a circuit until it trips, build an MCB part by part, and find out why the third pin on a plug can save your life.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">It is a cold morning. The geyser is heating water. Someone starts the induction stove for tea. <b>Click.</b> The kitchen goes dark.</p>
+  <p class="say">But you can charge five phones on that same circuit all day, and nothing happens.</p>
+  <p class="say"><b>What made the MCB switch off?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The voltage went too high</button>
+    <button type="button" data-a="1">Too much current was flowing in the wire</button>
+    <button type="button" data-a="0">Electricity leaked out through the water</button>
+    <button type="button" data-a="0">The meter cut the power to stop a big bill</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Volts push, amps flow, watts do the work</h2>
+  <p>Think of the wiring as a water pipe from a tank on your roof.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 150" role="img" aria-labelledby="wTitle">
+      <title id="wTitle">Water tank analogy: tank height is voltage, flow in the pipe is current, the water wheel is the appliance doing work</title>
+      <rect x="20" y="14" width="70" height="56" rx="6" fill="var(--water)" opacity="0.35" stroke="var(--water)" stroke-width="2"/>
+      <text x="55" y="46" text-anchor="middle" class="svlab">TANK</text>
+      <path d="M55,70 L55,120 L300,120" fill="none" stroke="var(--steel)" stroke-width="12" stroke-linecap="round"/>
+      <path class="flow" d="M55,70 L55,120 L300,120" fill="none" stroke="var(--water)" stroke-width="4"/>
+      <g transform="translate(230,92)">
+        <circle r="22" fill="var(--surface)" stroke="var(--accent)" stroke-width="3"/>
+        <path d="M0,-22 L0,22 M-22,0 L22,0 M-15,-15 L15,15 M-15,15 L15,-15" stroke="var(--accent)" stroke-width="2"/>
+      </g>
+      <text x="100" y="30" class="plotlab">Height of tank = <tspan font-weight="700" fill="var(--ink)">volts (V)</tspan></text>
+      <text x="100" y="46" class="plotlab">How hard it pushes. Home: 230 V</text>
+      <text x="70" y="144" class="plotlab">Litres per second = <tspan font-weight="700" fill="var(--ink)">amps (A)</tspan></text>
+      <text x="262" y="74" class="plotlab">Work done =</text>
+      <text x="262" y="88" class="plotlab" font-weight="700" fill="var(--ink)">watts (W)</text>
+    </svg>
+  </div>
+  <p>The push in your home is fixed at <b>230 volts</b>. So the only thing that changes is how much flows. A bigger appliance pulls more current.</p>
+  <p class="note"><b>The one formula for today:</b> amps = watts &divide; volts.<br>Geyser: 2000 &divide; 230 = 8.7 A. Phone charger: 20 &divide; 230 = 0.09 A. The geyser pulls about 100 times more.</p>
+  <p>Now switch things on. This is a 16 A kitchen circuit. Watch the current climb.</p>
+  <div class="apps" id="apps" role="group" aria-label="Appliances on this circuit">
+    <button type="button" data-w="9" aria-pressed="false">LED bulb<span class="w">9 W</span></button>
+    <button type="button" data-w="20" aria-pressed="false">Phone charger<span class="w">20 W</span></button>
+    <button type="button" data-w="70" aria-pressed="false">Fan<span class="w">70 W</span></button>
+    <button type="button" data-w="150" aria-pressed="false">Fridge<span class="w">150 W</span></button>
+    <button type="button" data-w="750" aria-pressed="false">Mixer<span class="w">750 W</span></button>
+    <button type="button" data-w="1000" aria-pressed="false">Iron<span class="w">1000 W</span></button>
+    <button type="button" data-w="2000" aria-pressed="true">Geyser<span class="w">2000 W</span></button>
+    <button type="button" data-w="2000" aria-pressed="false">Induction<span class="w">2000 W</span></button>
+  </div>
+  <div class="row" id="mcbSize" role="group" aria-label="MCB size">
+    <span class="small">MCB size:</span>
+    <button type="button" data-a="6">6 A (lights)</button>
+    <button type="button" data-a="16" aria-pressed="true">16 A (kitchen)</button>
+    <button type="button" data-a="20">20 A</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 70" role="img" aria-labelledby="mTitle">
+      <title id="mTitle">Bar showing current as a share of the MCB rating</title>
+      <rect x="10" y="20" width="340" height="22" rx="6" fill="var(--stage)"/>
+      <rect id="meterFill" x="10" y="20" width="0" height="22" rx="6" fill="var(--good)"/>
+      <line x1="180" y1="12" x2="180" y2="50" stroke="var(--ink)" stroke-width="2"/>
+      <line x1="256.5" y1="12" x2="256.5" y2="50" stroke="var(--warn)" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="180" y="64" text-anchor="middle" class="plotlab">rating</text>
+      <text x="256.5" y="64" text-anchor="middle" class="plotlab">1.45 &times; rating</text>
+      <text x="10" y="12" class="plotlab">0</text>
+      <text x="350" y="12" text-anchor="end" class="plotlab">2 &times;</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Total power</div><div class="big"><span id="totW">2000</span> W</div></div>
+    <div class="tile"><div class="small">Current = W &divide; 230</div><div class="big"><span id="totA">8.7</span> A</div></div>
+    <div class="tile"><div class="small">Heat in the wire</div><div class="big"><span id="heat">0.30</span>&times;</div></div>
+  </div>
+  <div id="loadStatus" class="status ok"></div>
+  <p class="small">"Heat in the wire" compares to the heat at full rating. Heat grows with current <b>squared</b>: double the amps, four times the heat. That is why the wire is the thing in danger.</p>
+  <details>
+    <summary>Quick check: so what is the MCB really protecting?</summary>
+    <p>The <b>wire inside your wall</b>. A 2.5 mm&sup2; copper wire is happy at 16 A. Push 25 A through it for an hour and the plastic around it softens and can catch fire. The MCB switches off before that happens. It does not care about your geyser.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2: 3D MCB -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Build an MCB, part by part</h2>
+  <p>MCB means <b>miniature circuit breaker</b>. It is a switch that switches itself off. Inside the small white box are 7 parts. It has two different ways to trip: one slow, one fast.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn it. Tap a part to name it.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cover" class="ctrl">
+    <span class="small">Close the case: <span id="coverVal" class="mono">0</span>%</span>
+    <input id="cover" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small"><b>Test it</b> (works once the coil is in, part 6):</p>
+  <div class="row">
+    <button type="button" id="olBtn">Overload: geyser + induction</button>
+    <button type="button" id="scBtn">Short circuit: wires touch</button>
+    <button type="button" id="resetBtn">Push handle up</button>
+    <button type="button" id="flowBtn" aria-pressed="true">Current flow: on</button>
+  </div>
+  <p id="tripMsg" class="note" aria-live="polite">The yellow dots show the path the current takes through the MCB.</p>
+  <p class="small">The colours are only for learning. A real MCB is white plastic with copper and grey steel inside. Press "Real colours" to see.</p>
+</section>
+
+<!-- CHAPTER 3: EARTH AND RCCB -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>The MCB protects the wire. What protects you?</h2>
+  <p>Here is a hard truth. A current of <b>0.05 A</b> through your chest can stop your heart. The MCB waits for 16 A. That is 320 times more. So the MCB will not save you from a shock.</p>
+  <p>Two other things do. Your plug has three pins:</p>
+  <ul class="plain">
+    <li><b>Phase (L)</b>, red or brown wire: brings the push of 230 V. Without it: nothing works.</li>
+    <li><b>Neutral (N)</b>, black or blue wire: the way back. Current must flow in a loop. Without it: no loop, nothing works.</li>
+    <li><b>Earth (E)</b>, green wire, the thick top pin: connects the metal body of the machine to a rod deep in the ground. Without it: if a wire inside touches the metal body, the body sits at 230 V, waiting for your hand.</li>
+  </ul>
+  <p>Now play. A washing machine has a fault: the phase wire has touched its metal body. You touch it.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="sTitle">
+      <title id="sTitle">A faulty washing machine, a person touching it, the earth wire to the ground, and the path the fault current takes</title>
+      <rect x="0" y="176" width="360" height="24" fill="var(--muted)" opacity="0.2"/>
+      <text x="352" y="194" text-anchor="end" class="plotlab">ground</text>
+      <rect x="40" y="60" width="100" height="116" rx="8" fill="var(--steel)" stroke="var(--ink)" stroke-width="1.5"/>
+      <circle cx="90" cy="120" r="30" fill="var(--stage)" stroke="var(--ink)" stroke-width="1.5"/>
+      <rect x="50" y="70" width="80" height="14" rx="3" fill="var(--stage)"/>
+      <path d="M70,30 L70,52 L96,96" fill="none" stroke="var(--warn)" stroke-width="3"/>
+      <text x="76" y="26" class="plotlab">phase wire touching the body</text>
+      <path id="zapMark" class="zap" d="M90,92 l6,-8 l-2,6 l7,-4 l-6,9 l2,-5 z" fill="var(--accent)"/>
+      <g id="earthWire">
+        <path d="M44,170 L20,170 L20,196" fill="none" stroke="var(--good)" stroke-width="3"/>
+        <path id="earthFlow" class="flow" d="M44,170 L20,170 L20,196" fill="none" stroke="var(--accent)" stroke-width="3"/>
+        <path d="M12,196 L28,196 M15,199 L25,199" stroke="var(--good)" stroke-width="2"/>
+      </g>
+      <g id="earthBroken"><path d="M44,170 L32,170 M24,174 L20,180 L20,196" fill="none" stroke="var(--good)" stroke-width="3" stroke-dasharray="3 3"/></g>
+      <g transform="translate(220,64)">
+        <circle cx="0" cy="0" r="13" fill="none" stroke="var(--ink)" stroke-width="3"/>
+        <path d="M0,13 L0,70 M0,70 L-14,112 M0,70 L14,112 M0,30 L-74,30" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+        <path id="bodyFlow" class="flow" d="M-74,30 L0,30 L0,70 L14,112" fill="none" stroke="var(--accent)" stroke-width="3"/>
+      </g>
+      <text x="250" y="96" class="svlab" id="bodyLabel">0 mA</text>
+      <text x="250" y="112" class="plotlab">through you</text>
+      <g transform="translate(296,18)">
+        <rect width="54" height="40" rx="5" fill="var(--surface)" stroke="var(--line)"/>
+        <text x="27" y="17" text-anchor="middle" class="svlab">RCCB</text>
+        <text id="rccbState" x="27" y="32" text-anchor="middle" class="plotlab">none</text>
+      </g>
+    </svg>
+  </div>
+  <div class="row" id="earthBtns" role="group" aria-label="Earth wire">
+    <span class="small">Earth wire:</span>
+    <button type="button" data-e="1" aria-pressed="true">Connected</button>
+    <button type="button" data-e="0">Broken</button>
+  </div>
+  <div class="row" id="skinBtns" role="group" aria-label="Your skin">
+    <span class="small">Your hands:</span>
+    <button type="button" data-r="100000" aria-pressed="true">Dry</button>
+    <button type="button" data-r="5000">Damp</button>
+    <button type="button" data-r="1000">Wet</button>
+  </div>
+  <div class="row" id="rccbBtns" role="group" aria-label="RCCB">
+    <span class="small">RCCB in your board:</span>
+    <button type="button" data-c="0" aria-pressed="true">No</button>
+    <button type="button" data-c="1">Yes</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Current through you</div><div class="big" id="bodyA">0 mA</div></div>
+    <div class="tile"><div class="small">Phase out vs neutral back</div><div class="big" id="diffA">0 mA</div></div>
+  </div>
+  <div id="shockStatus" class="status ok"></div>
+  <p class="small">Current through you = 230 V &divide; your body's resistance. Dry skin is about 100,000 ohms, wet skin about 1,000 ohms. Real values vary a lot, so never test with your body.</p>
+  <p>How does an <b>RCCB</b> know? It counts the current going out on phase and coming back on neutral. In a healthy circuit they are exactly equal. If even <b>30 milliamps</b> is missing, it must be going somewhere else: maybe through a person. The RCCB switches off in a fraction of a second.</p>
+  <details>
+    <summary>Quick check: why is the earth pin longer and thicker?</summary>
+    <p>Longer, so it connects first and leaves last when you plug in or pull out. The metal body is never live without earth. Thicker, so you cannot push the plug in upside down.</p>
+  </details>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (ABOUT 12 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/gqEu9t8HwW0" title="Why Circuit Breakers DON'T Protect People (electric shocks), The Engineering Mindset" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=gqEu9t8HwW0" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Why Circuit Breakers DON'T Protect People</b><br><span style="color:#C3CAD1;font-size:.9rem">The Engineering Mindset, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 3. It uses American and British examples, but the physics is the same in India. Pause when the breaker is cut open and name each part from your 3D model. They say RCD or GFCI; in India we say RCCB.</span>
+  </a>
+</section>
+
+<!-- CHAPTER 4: BILL -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>What is one "unit" on your bill?</h2>
+  <p>Watts tell you how fast something uses energy. Your bill counts how much energy in total. That is watts multiplied by hours.</p>
+  <p class="note"><b>1 unit = 1 kilowatt-hour (kWh)</b> = 1,000 watts for 1 hour.<br>A 2000 W geyser for 30 minutes: 2 kW &times; 0.5 h = 1 unit. Every day for a month: 30 units.</p>
+  <p>Pick an appliance and set how long you use it each day:</p>
+  <div class="apps" id="billApps" role="group" aria-label="Appliance">
+    <button type="button" data-w="9" data-h="6">LED bulb<span class="w">9 W</span></button>
+    <button type="button" data-w="60" data-h="6">Old bulb<span class="w">60 W</span></button>
+    <button type="button" data-w="70" data-h="10">Old fan<span class="w">70 W</span></button>
+    <button type="button" data-w="30" data-h="10">BLDC fan<span class="w">30 W</span></button>
+    <button type="button" data-w="2000" data-h="0.5" aria-pressed="true">Geyser<span class="w">2000 W</span></button>
+    <button type="button" data-w="1000" data-h="0.5">Iron<span class="w">1000 W</span></button>
+    <button type="button" data-w="1500" data-h="8">1.5 ton AC<span class="w">1500 W</span></button>
+  </div>
+  <label for="hrs" class="ctrl">
+    <span><b>Hours a day:</b> <span id="hrsVal" class="mono">0.5</span> h</span>
+    <input id="hrs" type="range" min="0.25" max="12" step="0.25" value="0.5">
+  </label>
+  <label for="rate" class="ctrl">
+    <span><b>Price per unit:</b> &#8377;<span id="rateVal" class="mono">7</span> <span class="small">(check your own bill)</span></span>
+    <input id="rate" type="range" min="3" max="12" step="0.5" value="7">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Units per month</div><div class="big" id="units">30</div></div>
+    <div class="tile"><div class="small">Cost per month</div><div class="big" id="cost">&#8377;210</div></div>
+  </div>
+  <p id="billNote" class="small mono"></p>
+  <p>Notice two things. Heaters (geyser, iron, induction) use huge power but for short times. The AC uses less power, but for many hours, so in summer it is almost always the biggest part of the bill.</p>
+  <details>
+    <summary>Quick check: your meter is fine but the bill jumped in May. Why?</summary>
+    <p>Probably the AC and fridge. Both work harder in heat. And in many states the price per unit goes up in steps (slabs) as you use more, so the extra units cost more than the first ones.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 5: JOURNEY -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>How does the power reach your wall?</h2>
+  <p>Your electricity was made a moment ago, maybe hundreds of kilometres away. On the way, the voltage goes up, then down again. Follow it:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 110" role="img" aria-labelledby="jTitle">
+      <title id="jTitle">Six stops from power station to home, with the voltage at each stop</title>
+      <path d="M30,50 L330,50" stroke="var(--line)" stroke-width="6" stroke-linecap="round"/>
+      <path class="flow" d="M30,50 L330,50" stroke="var(--accent)" stroke-width="3"/>
+      <g id="nodes"></g>
+    </svg>
+  </div>
+  <div class="cap" id="jCap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="jPrev">Back</button>
+    <button type="button" id="jNext" class="primary">Next stop</button>
+  </div>
+  <h3>Why go up to 400,000 volts?</h3>
+  <p>Long wires waste energy as heat. The waste depends on current squared. So power companies send the same power with <b>high voltage and low current</b>. Send 100 MW (enough for a big town) over 200 km of line. Change the voltage:</p>
+  <label for="kv" class="ctrl">
+    <span><b>Line voltage:</b> <span id="kvVal" class="mono">400</span> kV</span>
+    <input id="kv" type="range" min="0" max="6" step="1" value="5">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Current = power &divide; volts</div><div class="big" id="lineA">250 A</div></div>
+    <div class="tile"><div class="small">Lost as heat</div><div class="big" id="lineLoss">0.4%</div></div>
+  </div>
+  <p id="lineNote" class="small"></p>
+  <p class="small">Simple model: one wire of 6 ohms (about 0.03 ohm per km), loss = current &times; current &times; resistance. Real lines use three wires and lose a few percent in total.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"If the MCB keeps tripping, put in a bigger one, like 32 A."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False, and dangerous. The MCB size is matched to the wire. A 32 A MCB on a 2.5 mm&sup2; wire lets the wire overheat before it trips. Spread the load, or get an electrician to run a thicker wire on its own MCB.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"The MCB protects you from electric shock."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The MCB trips at many amps. A shock that can kill is a few hundredths of an amp. The earth wire and an RCCB (30 mA) protect people.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Wearing rubber slippers makes it safe to touch a live wire."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Slippers block one path, through your feet. But if your other hand or shoulder touches a wall, a tap or the earthed body of a machine, current flows hand to hand, across your chest. Always switch off at the MCB first.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four checks in your own home</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Open the door of your distribution board (DB). Count the MCBs. Read the small print on each, like C16 or C6. Which one is the kitchen, the geyser, the AC?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Look for a wider switch with a small "T" or "Test" button. That is the RCCB. If you have none, ask an electrician about adding a 30 mA one.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>If you have an RCCB, warn your family and press "T" once. It should trip at once. Push it back up. Do this every month.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Find "units consumed" on your last bill. Work out roughly how many units your geyser or AC used, with the calculator above.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only. Never open the DB cover screws or touch bare wires. Looking at the switches is safe.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Your 1500 W heater is on a 230 V socket. How much current does it pull?</summary><p>1500 &divide; 230 = about 6.5 A. Amps = watts &divide; volts.</p></details>
+  <details><summary>2. What are the two ways an MCB trips, and which is faster?</summary><p>Slow: the bimetal strip heats up and bends when current is a bit too high for a while (overload). Fast: the magnetic coil pulls in its plunger in a few thousandths of a second when current is huge (short circuit).</p></details>
+  <details><summary>3. What does an RCCB measure?</summary><p>The difference between the current going out on phase and coming back on neutral. If 30 mA or more is missing, it may be flowing through a person, so it switches off.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 28, UPI):</b></p>
+  <details><summary>4. What is written inside a shop's UPI QR code?</summary><p>Plain text: "upi://pay?" with the shop's UPI ID, its name, and sometimes the amount. No secret, no money.</p></details>
+  <details><summary>5. Why do banks settle UPI only in cycles, not after every payment?</summary><p>Netting. Payments in both directions mostly cancel out, so only the difference moves between the banks' RBI accounts.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 22, How the internet works):</b></p>
+  <details><summary>6. You type irctc.co.in. What does DNS do?</summary><p>It turns the name into the number address (IP address) that computers use. It is the internet's contact list.</p></details>
+  <details><summary>7. Bengaluru to London is about 12,000 km of cable. What is the fastest a message can get there?</summary><p>12,000 &divide; 200 = 60 ms one way, because light in glass travels about 200 km per millisecond.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: volts and amps, why the MCB tripped, the two ways it trips, what the earth wire does, and what an RCCB does.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. The voltage at home is fixed at 230 V, so..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Days 6 and 26, batteries:</b> a battery gives steady DC. Your wall gives AC that flips direction 50 times a second. Your phone charger turns 230 V AC into about 5 to 20 V DC.</li>
+    <li><b>Day 25, CPU:</b> a CPU is billions of tiny switches. An MCB is one big switch that flips itself. Same idea: current flows only when a path is closed.</li>
+    <li><b>Day 19, heart:</b> your heart runs on tiny electrical signals. That is why a small current across the chest is so dangerous.</li>
+    <li><b>Tomorrow, heat and AC/fridges:</b> the AC is the biggest load in most homes. How does electricity move heat out of a hot room?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Typical appliances at 230 V</caption>
+        <thead><tr><th>Appliance</th><th>Watts</th><th>Amps</th></tr></thead>
+        <tbody>
+          <tr><td>LED bulb</td><td class="mono">9</td><td class="mono">0.04</td></tr>
+          <tr><td>Ceiling fan (old / BLDC)</td><td class="mono">70 / 30</td><td class="mono">0.3 / 0.13</td></tr>
+          <tr><td>Fridge (running)</td><td class="mono">150</td><td class="mono">0.65</td></tr>
+          <tr><td>Iron</td><td class="mono">1000</td><td class="mono">4.3</td></tr>
+          <tr><td>1.5 ton AC</td><td class="mono">about 1500</td><td class="mono">6.5</td></tr>
+          <tr><td>Geyser, induction</td><td class="mono">2000</td><td class="mono">8.7</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Supply in India:</b> 230 V between phase and neutral, 50 Hz. Three-phase homes get 400 to 415 V between phases.</li>
+      <li><b>MCB letters:</b> B trips fast at 3 to 5 times rating, C at 5 to 10 times (most homes), D at 10 to 20 times (motors).</li>
+      <li><b>Slow trip rule (IEC 60898):</b> will not trip at 1.13 times rating for an hour; will trip at 1.45 times within an hour.</li>
+      <li><b>Wires (copper, common practice):</b> 1.5 mm&sup2; for lights and fans, 2.5 mm&sup2; for 16 A sockets, 4 mm&sup2; for AC and geyser lines. Ask your electrician; it depends on length and how the wire runs.</li>
+      <li><b>Colours:</b> phase red or brown, neutral black or blue, earth green or green-yellow.</li>
+      <li><b>RCCB:</b> 30 mA for people. Also called RCD or ELCB. An RCBO is an MCB and RCCB in one.</li>
+      <li><b>Shock currents (rough):</b> 1 mA you feel it, about 10 mA you cannot let go, above about 50 mA the heart can go into a deadly rhythm.</li>
+      <li><b>1 unit</b> = 1 kWh. Grid voltages: 765, 400, 220, 132 kV for long lines; 66, 33, 11 kV in cities; 230 V at home.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://library.e.abb.com/public/b5acf03b2a1f42e3b08ed2fc27672c30/What%20you%20need%20to%20know%20about%20MCB%20trip%20curves.pdf">ABB: What you need to know about MCB trip curves</a> (B, C, D curves; 1.13 and 1.45 times rating)</li>
+      <li><a href="https://theengineeringmindset.com/circuit-breakers-mcbs">The Engineering Mindset: Circuit breakers (MCBs)</a></li>
+      <li><a href="https://theengineeringmindset.com/why-this-doesnt-make-you-safe/">The Engineering Mindset: RCDs and why they are needed</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Electrical_injury">Wikipedia: Electrical injury</a> (body resistance, effects of current)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Mains_electricity_by_country">Wikipedia: Mains electricity by country</a> (India 230 V, 50 Hz)</li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="028-upi-and-digital-payments.html">&larr; Day 28: UPI and digital payments</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 30, Heat and AC/fridges (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl29-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function pressOne(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessBtns = document.querySelectorAll('#guess button');
+  guessBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pressOne(guessBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      $('guessOut').hidden = false;
+      $('guessOut').innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'The voltage stayed at 230 V. The geyser and the induction together pulled about <b>17.4 A</b> through a wire built for 16 A. The MCB switched off to stop the wire from overheating. Five phone chargers pull less than half an amp. Chapter 1 lets you try it.';
+    });
+  });
+
+  // ---------- Chapter 1: circuit load ----------
+  var V = 230, appBtns = document.querySelectorAll('#apps button'), sizeBtns = document.querySelectorAll('#mcbSize button'), rating = 16;
+  appBtns.forEach(function (b) { b.addEventListener('click', function () { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); updateLoad(); }); });
+  sizeBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(sizeBtns, b); rating = +b.getAttribute('data-a'); updateLoad(); }); });
+  function updateLoad() {
+    var w = 0;
+    appBtns.forEach(function (b) { if (b.getAttribute('aria-pressed') === 'true') w += +b.getAttribute('data-w'); });
+    var a = w / V, r = a / rating;
+    $('totW').textContent = w.toLocaleString('en-IN');
+    $('totA').textContent = a < 1 ? a.toFixed(2) : a.toFixed(1);
+    $('heat').textContent = (r * r).toFixed(2);
+    var fill = $('meterFill');
+    fill.setAttribute('width', (Math.min(r / 2, 1) * 340).toFixed(1));
+    fill.setAttribute('fill', r <= 1 ? 'var(--good)' : (r < 1.45 ? 'var(--accent)' : 'var(--warn)'));
+    var st = $('loadStatus');
+    if (r <= 1) { st.className = 'status ok'; st.textContent = 'Fine. ' + a.toFixed(1) + ' A is within the ' + rating + ' A rating. The wire stays cool.'; }
+    else if (r < 1.45) { st.className = 'status bad'; st.textContent = 'Overload. The wire is warming up. The bimetal strip inside the MCB slowly bends. It may take minutes, or up to an hour, to trip.'; }
+    else { st.className = 'status bad'; st.textContent = 'Big overload: ' + (r * r).toFixed(1) + ' times the normal heat in the wire. The MCB trips quickly, in seconds to a minute. The bigger the overload, the faster.'; }
+  }
+  updateLoad();
+
+  // ---------- Chapter 2: 3D MCB ----------
+  var STEPS = [
+    { t: 'The case and the DIN rail', d: 'A plastic box that does not burn easily. It clips onto a metal rail (the DIN rail) inside your distribution board. All your MCBs sit side by side on it.', w: 'Without it: bare live metal in your wall, and sparks could start a fire.' },
+    { t: 'Terminals: wire in, wire out', d: 'Two brass clamps with screws. The wire from the main switch goes in at the top. The wire to your kitchen leaves at the bottom.', w: 'Without them: loose wires get hot at the joint. Loose screws are a common cause of burnt MCBs.' },
+    { t: 'Contacts: the actual switch', d: 'A fixed contact and a moving arm, both tipped with a silver mix. When they touch, current flows. When the arm drops, the circuit is broken.', w: 'Without silver tips: the contacts would burn and stick together after a few trips.' },
+    { t: 'Handle, latch and spring', d: 'You push the handle up. That closes the contacts and loads the green spring, which always wants to pull the arm open. A small latch holds it closed. Release the latch, and the spring snaps it open.', w: 'Without the spring: the arm would open slowly, and a slow opening makes a big, long spark.' },
+    { t: 'Bimetal strip: the slow trip', d: 'Two metals stuck together. Current heats it. One metal grows more than the other with heat, so the strip bends. Bend enough, and it pushes the latch. This catches overloads, like geyser plus induction.', w: 'Without it: a wire could carry 25 A for hours, get hot, and melt its plastic.' },
+    { t: 'Magnetic coil: the fast trip', d: 'A coil of thick wire around a steel plunger. Normal current does almost nothing. A short circuit sends hundreds of amps, and the magnet slams the plunger into the arm in a few thousandths of a second.', w: 'Without it: in a short circuit, the bimetal would be far too slow. Wires would burn first.' },
+    { t: 'Arc chute: kills the spark', d: 'A stack of steel plates. When the contacts open under load, a spark (an arc) jumps the gap. It is pulled into the plates, split into small pieces and cooled until it dies.', w: 'Without it: the arc keeps current flowing even after the contacts open, and melts the inside.' },
+    { t: 'The front cover', d: 'The other half of the case, with the rating printed on it. C16 means type C (the magnet trips at 5 to 10 times rating) and 16 amps. Slide "Close the case" to put it on.', w: '' }
+  ];
+  var INFO = {
+    case: ['Case', 'Fire resistant plastic. Clips on the DIN rail.'],
+    rail: ['DIN rail', 'A 35 mm metal rail. Every MCB in the board clips onto it.'],
+    term: ['Terminals', 'Brass clamps. Wire in at the top, wire out at the bottom.'],
+    contacts: ['Contacts', 'Fixed contact and moving arm. Touching = on.'],
+    handle: ['Handle, latch and spring', 'You close it; the spring opens it when the latch lets go.'],
+    bimetal: ['Bimetal strip', 'Bends when hot. Slow trip for overloads.'],
+    coil: ['Magnetic coil and plunger', 'Fast trip for short circuits.'],
+    chute: ['Arc chute', 'Steel plates that split and cool the spark.'],
+    cover: ['Front cover', 'Shows the rating, like C16.'],
+    wire: ['Wires', 'Red = phase. In from the main switch at the top, out to your room at the bottom.']
+  };
+  var NSTEP = STEPS.length, step = location.hash === '#full' ? NSTEP : 1, selected = null;
+  var stepbar = $('stepbar'), cap = $('cap');
+  for (var i = 0; i < NSTEP; i++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Now press the test buttons below, and watch the handle drop.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1;
+    $('nextBtn').disabled = step >= NSTEP;
+    var canTest = step >= 6;
+    $('olBtn').disabled = !canTest; $('scBtn').disabled = !canTest;
+  }
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    var LOOK = new THREE.Vector3(0.3, 0, 0);
+    camera.position.set(4.6, 2.8, 13.6); camera.lookAt(LOOK);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(5, 8, 9); scene.add(key);
+    var fillL = new THREE.DirectionalLight(0xffffff, 0.35); fillL.position.set(-6, -3, 6); scene.add(fillL);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var mcb = new THREE.Group(); pivot.add(mcb);
+    var baseY = -0.15; pivot.rotation.y = baseY;
+
+    // Units: 1 = 10 mm. x = depth (back -3.5, front +3.5), y = height (8.5), z = width (18 mm module).
+    var LAYERS = {
+      case:     { step: 1, col: 0xaebccb, real: 0xf1f0ea, metal: 0, rough: 0.8 },
+      rail:     { step: 1, col: 0x7d8a96, real: 0xaab2ba, metal: 0.3, rough: 0.5 },
+      term:     { step: 2, col: 0xe0a92a, real: 0xc9a55a, metal: 0.4, rough: 0.45 },
+      wire:     { step: 2, col: 0xd2453a, real: 0xc0392b, metal: 0, rough: 0.6 },
+      contacts: { step: 3, col: 0xe8763a, real: 0xb87333, metal: 0.4, rough: 0.35 },
+      handle:   { step: 4, col: 0x2d6e92, real: 0x2b2f36, metal: 0.1, rough: 0.6 },
+      bimetal:  { step: 5, col: 0xd64545, real: 0xa98a5a, metal: 0.6, rough: 0.4 },
+      coil:     { step: 6, col: 0x8e5cd6, real: 0xb87333, metal: 0.4, rough: 0.35 },
+      chute:    { step: 7, col: 0x3f8fc0, real: 0x7d858e, metal: 0.4, rough: 0.45 },
+      cover:    { step: 8, col: 0xdfe5ea, real: 0xf6f5f0, metal: 0, rough: 0.8 }
+    };
+    var EXTRA = { silver: { col: 0xf4f6f8, real: 0xd9dcdf, metal: 0.5, rough: 0.3 }, spring: { col: 0x5fb84f, real: 0x9aa3ad, metal: 0.4, rough: 0.35 }, bimetal2: { col: 0xffc04d, real: 0x8e979f, metal: 0.6, rough: 0.4 }, plunger: { col: 0xb8c0c9, real: 0x9aa3ad, metal: 0.4, rough: 0.35 } };
+    function mkMat(o) { return new THREE.MeshStandardMaterial({ color: o.col, metalness: o.metal, roughness: o.rough, side: THREE.DoubleSide }); }
+    Object.keys(LAYERS).forEach(function (k) { var l = LAYERS[k]; l.mat = mkMat(l); l.group = new THREE.Group(); mcb.add(l.group); });
+    Object.keys(EXTRA).forEach(function (k) { EXTRA[k].mat = mkMat(EXTRA[k]); });
+    var allMats = [];
+    Object.keys(LAYERS).forEach(function (k) { allMats.push(LAYERS[k]); });
+    Object.keys(EXTRA).forEach(function (k) { allMats.push(EXTRA[k]); });
+
+    function box(parent, keyName, mat, w, h, d, x, y, z) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z || 0); m.userData.key = keyName; parent.add(m); return m;
+    }
+    function cyl(parent, keyName, mat, r, h, x, y, z, rotX, rotZ) {
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat); m.position.set(x, y, z || 0);
+      if (rotX) m.rotation.x = rotX; if (rotZ) m.rotation.z = rotZ; m.userData.key = keyName; parent.add(m); return m;
+    }
+    function tube(parent, keyName, mat, pts, r) {
+      var c = new THREE.CatmullRomCurve3(pts.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2] || 0); }));
+      var m = new THREE.Mesh(new THREE.TubeGeometry(c, Math.max(20, pts.length * 12), r, 8, false), mat); m.userData.key = keyName; parent.add(m); return m;
+    }
+    function helix(x0, y0, z0, r, h, turns) {
+      var pts = []; for (var k = 0; k <= turns * 24; k++) { var t = k / (turns * 24), a = t * turns * Math.PI * 2; pts.push([x0 + r * Math.cos(a), y0 + t * h, z0 + r * Math.sin(a)]); } return pts;
+    }
+
+    // 1. Case (back half) and DIN rail
+    var C = LAYERS.case;
+    box(C.group, 'case', C.mat, 7, 8.5, 0.12, 0, 0, -0.86);
+    box(C.group, 'case', C.mat, 7, 0.14, 0.9, 0, 4.18, -0.45);
+    box(C.group, 'case', C.mat, 7, 0.14, 0.9, 0, -4.18, -0.45);
+    box(C.group, 'case', C.mat, 0.14, 8.5, 0.9, -3.43, 0, -0.45);
+    box(C.group, 'case', C.mat, 0.14, 3.0, 0.9, 3.43, 2.75, -0.45);
+    box(C.group, 'case', C.mat, 0.14, 3.6, 0.9, 3.43, -2.45, -0.45);
+    var R = LAYERS.rail;
+    box(R.group, 'rail', R.mat, 0.12, 2.7, 5, -4.25, 0, 0);
+    box(R.group, 'rail', R.mat, 0.6, 0.1, 5, -3.95, 1.35, 0);
+    box(R.group, 'rail', R.mat, 0.6, 0.1, 5, -3.95, -1.35, 0);
+    box(R.group, 'rail', R.mat, 0.1, 0.55, 5, -3.65, 1.6, 0);
+    box(R.group, 'rail', R.mat, 0.1, 0.55, 5, -3.65, -1.6, 0);
+
+    // 2. Terminals and wires
+    var T = LAYERS.term, W = LAYERS.wire;
+    [3.3, -3.3].forEach(function (y) {
+      box(T.group, 'term', T.mat, 1.7, 0.9, 1.2, 0.9, y, 0);
+      cyl(T.group, 'term', T.mat, 0.28, 1.1, 1.35, y + (y > 0 ? 0.7 : -0.7), 0);
+      box(T.group, 'term', EXTRA.silver.mat, 0.5, 0.06, 0.12, 1.35, y + (y > 0 ? 1.26 : -1.26), 0).userData.key = 'term';
+      cyl(W.group, 'wire', W.mat, 0.2, 2.0, 0.4, y + (y > 0 ? 1.3 : -1.3), 0);
+    });
+
+    // 3. Contacts: fixed contact under the coil, moving arm on a pivot
+    var K = LAYERS.contacts;
+    box(K.group, 'contacts', K.mat, 0.5, 0.12, 0.6, -1.0, 0.86, 0);
+    box(K.group, 'contacts', EXTRA.silver.mat, 0.32, 0.1, 0.4, -1.0, 0.76, 0).userData.key = 'contacts';
+    box(K.group, 'contacts', K.mat, 0.7, 0.12, 0.6, -1.6, 0.86, 0); // arc runner to chute
+    var armPivot = new THREE.Group(); armPivot.position.set(1.2, 0.3, 0); K.group.add(armPivot);
+    box(armPivot, 'contacts', K.mat, 2.3, 0.22, 0.6, -1.1, 0, 0);
+    box(armPivot, 'contacts', EXTRA.silver.mat, 0.4, 0.12, 0.5, -2.2, 0.15, 0).userData.key = 'contacts';
+    cyl(armPivot, 'contacts', EXTRA.silver.mat, 0.12, 0.8, 0, 0, 0, Math.PI / 2);
+    var ARM_ON = -0.16, ARM_OFF = 0.32;
+
+    // 4. Handle, link, latch, spring
+    var H = LAYERS.handle;
+    var handlePivot = new THREE.Group(); handlePivot.position.set(3.0, 0.9, 0); H.group.add(handlePivot);
+    box(handlePivot, 'handle', H.mat, 1.9, 0.55, 0.75, 0.95, 0, 0);
+    box(handlePivot, 'handle', H.mat, 0.4, 0.8, 0.75, 1.8, 0, 0);
+    cyl(handlePivot, 'handle', H.mat, 0.45, 0.8, 0, 0, 0, Math.PI / 2);
+    var HANDLE_ON = 0.38, HANDLE_OFF = -0.38;
+    var link = box(H.group, 'handle', EXTRA.plunger.mat, 1.7, 0.08, 0.1, 2.1, 0.62, 0.3); link.userData.key = 'handle';
+    var latch = box(H.group, 'handle', H.mat, 1.0, 0.22, 0.5, 2.0, -0.35, 0);
+    var springG = new THREE.Group(); springG.position.set(0.1, -1.5, 0); H.group.add(springG);
+    var springMesh = tube(springG, 'handle', EXTRA.spring.mat, helix(0, 0, 0, 0.18, 1.9, 9), 0.035);
+    var SPRING_LEN = 1.9;
+
+    // 5. Bimetal strip, braid and strap
+    var B = LAYERS.bimetal;
+    var biPivot = new THREE.Group(); biPivot.position.set(2.35, -2.8, 0); B.group.add(biPivot);
+    box(biPivot, 'bimetal', B.mat, 0.09, 2.2, 0.7, -0.05, 1.1, 0);
+    box(biPivot, 'bimetal', EXTRA.bimetal2.mat, 0.09, 2.2, 0.7, 0.05, 1.1, 0).userData.key = 'bimetal';
+    tube(B.group, 'bimetal', K.mat, [[1.2, 0.3, 0.25], [1.7, 0.0, 0.35], [2.1, -0.4, 0.3], [2.35, -0.62, 0.2]], 0.07);
+    box(B.group, 'bimetal', K.mat, 1.5, 0.12, 0.5, 1.6, -2.8, 0);
+    box(B.group, 'bimetal', K.mat, 0.12, 0.5, 0.5, 0.9, -3.0, 0);
+
+    // 6. Coil and plunger
+    var CO = LAYERS.coil;
+    tube(CO.group, 'coil', CO.mat, helix(-1.0, 1.0, 0, 0.5, 1.8, 7), 0.075);
+    tube(CO.group, 'coil', CO.mat, [[-1.0, 2.85, 0.5], [-0.4, 3.05, 0.3], [0.1, 3.3, 0]], 0.08);
+    var plunger = cyl(CO.group, 'coil', EXTRA.plunger.mat, 0.22, 2.1, -1.0, 1.95, 0);
+    var PL_Y = 1.95;
+
+    // 7. Arc chute
+    var CH = LAYERS.chute;
+    for (var p = 0; p < 7; p++) box(CH.group, 'chute', CH.mat, 1.4, 0.06, 1.3, -2.55, -0.55 + p * 0.27, 0);
+    box(CH.group, 'chute', CH.mat, 1.4, 0.06, 1.3, -2.55, -0.75, 0);
+
+    // 8. Front cover with printed label
+    var CV = LAYERS.cover;
+    CV.mat.transparent = true;
+    box(CV.group, 'cover', CV.mat, 7, 8.5, 0.12, 0, 0, 0.86);
+    box(CV.group, 'cover', CV.mat, 7, 0.14, 0.9, 0, 4.18, 0.45);
+    box(CV.group, 'cover', CV.mat, 7, 0.14, 0.9, 0, -4.18, 0.45);
+    box(CV.group, 'cover', CV.mat, 0.14, 8.5, 0.9, -3.43, 0, 0.45);
+    box(CV.group, 'cover', CV.mat, 0.14, 3.0, 0.9, 3.43, 2.75, 0.45);
+    box(CV.group, 'cover', CV.mat, 0.14, 3.6, 0.9, 3.43, -2.45, 0.45);
+    var cnv = document.createElement('canvas'); cnv.width = 256; cnv.height = 320;
+    var g = cnv.getContext('2d');
+    g.fillStyle = '#1c1f23'; g.font = 'bold 84px Arial'; g.textAlign = 'center'; g.fillText('C16', 128, 120);
+    g.font = '36px Arial'; g.fillText('230 V ~', 128, 185); g.fillText('ON  I', 128, 245); g.fillText('OFF  O', 128, 295);
+    var labelMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cnv), transparent: true });
+    var label = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.25), labelMat); label.position.set(-0.6, -1.4, 0.93); label.userData.key = 'cover'; CV.group.add(label);
+
+    // Current flow dots along the path
+    var path = new THREE.CurvePath();
+    var PTS = [[0.4, 5.0], [0.4, 3.3], [0.1, 3.3], [-1.0, 2.9], [-1.0, 0.86], [-1.0, 0.62], [1.2, 0.3], [2.3, -0.62], [2.3, -2.8], [0.9, -2.8], [0.9, -3.3], [0.4, -3.3], [0.4, -5.0]];
+    for (var q = 0; q < PTS.length - 1; q++) path.add(new THREE.LineCurve3(new THREE.Vector3(PTS[q][0], PTS[q][1], 0.62), new THREE.Vector3(PTS[q + 1][0], PTS[q + 1][1], 0.62)));
+    var dotMat = new THREE.MeshBasicMaterial({ color: 0xffd54a });
+    var dots = [], NDOT = 14;
+    for (var d = 0; d < NDOT; d++) { var dm = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), dotMat); dm.userData.key = 'dot'; mcb.add(dm); dots.push(dm); }
+    var spark = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.9 }));
+    spark.visible = false; mcb.add(spark);
+
+    // State
+    var armA = ARM_ON, handleA = HANDLE_ON, plY = PL_Y, bend = 0, heat = 0, tripped = false, mode = null, modeStart = 0, flowOn = !reduced;
+    var flowBtn = $('flowBtn');
+    flowBtn.setAttribute('aria-pressed', flowOn ? 'true' : 'false'); flowBtn.textContent = 'Current flow: ' + (flowOn ? 'on' : 'off');
+    var tripMsg = $('tripMsg');
+    var real = false, coverOpen = 1;
+
+    function applyStep(animate) {
+      Object.keys(LAYERS).forEach(function (k) { var l = LAYERS[k]; l.group.visible = l.step <= step; });
+      allMats.forEach(function (m) { m.mat.emissive.setHex(0x000000); });
+      fade = null;
+      if (animate && !reduced) { fade = { layer: null, t0: performance.now() }; Object.keys(LAYERS).forEach(function (k) { if (LAYERS[k].step === step) fade.layer = fade.layer || []; if (LAYERS[k].step === step) fade.layer.push(LAYERS[k]); }); }
+      selected = null; showCaption();
+    }
+    var fade = null;
+    function setColours() { allMats.forEach(function (m) { m.mat.color.setHex(real ? m.real : m.col); }); }
+    function setCover() {
+      CV.group.position.z = coverOpen * 2.5;
+      CV.group.children.forEach(function (m) { m.visible = coverOpen < 0.97; });
+      CV.mat.opacity = 1 - coverOpen; labelMat.opacity = 1 - coverOpen;
+      CV.mat.depthWrite = coverOpen < 0.05;
+    }
+    setCover();
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(480, Math.max(300, w * 0.95)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = w / h < 1.1 ? 40 : 36; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === el) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function isShown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(mcb.children, true).filter(function (h) { return h.object.userData.key && h.object.userData.key !== 'dot' && isShown(h.object); });
+      if (coverOpen > 0.3) hits = hits.filter(function (h) { return h.object.userData.key !== 'cover'; });
+      allMats.forEach(function (m) { m.mat.emissive.setHex(0x000000); });
+      if (!hits.length) { selected = null; showCaption(); return; }
+      selected = hits[0].object.userData.key;
+      var L = LAYERS[selected]; if (L) L.mat.emissive.setHex(0x5a3a00);
+      showCaption();
+    }
+
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; applyStep(true); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = $('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var coverIn = $('cover');
+    coverIn.addEventListener('input', function () { $('coverVal').textContent = coverIn.value; coverOpen = 1 - coverIn.value / 100; setCover(); });
+
+    function startMode(m) {
+      if (tripped || mode) return;
+      mode = m; modeStart = performance.now();
+      if (coverOpen < 0.6) { coverOpen = 1; coverIn.value = 0; $('coverVal').textContent = '0'; setCover(); }
+      tripMsg.textContent = m === 'ol' ? 'Overload: about 17 A in a 16 A breaker. Watch the red strip warm up and bend. (Real life: minutes. Here: sped up.)' : 'Short circuit: hundreds of amps. The magnet fires the plunger. (Real life: about 5 thousandths of a second. Here: slowed down.)';
+    }
+    $('olBtn').addEventListener('click', function () { startMode('ol'); });
+    $('scBtn').addEventListener('click', function () { startMode('sc'); });
+    $('resetBtn').addEventListener('click', function () {
+      if (!tripped) return;
+      tripped = false; mode = null;
+      tripMsg.textContent = 'Back on. The spring is loaded again, and the latch holds the arm closed.';
+    });
+    flowBtn.addEventListener('click', function () { flowOn = !flowOn; flowBtn.setAttribute('aria-pressed', flowOn ? 'true' : 'false'); flowBtn.textContent = 'Current flow: ' + (flowOn ? 'on' : 'off'); });
+
+    function doTrip(t) {
+      tripped = true; mode = null; sparkT = t;
+      tripMsg.textContent = 'Tripped. The latch let go, the spring snapped the arm open, the spark died in the arc chute, and the handle dropped to OFF. Fix the cause, then press "Push handle up".';
+    }
+    var sparkT = -1e9, tmp = new THREE.Vector3();
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    var last = performance.now();
+    function approach(cur, target, rate, dt) { var k = 1 - Math.exp(-rate * dt); return cur + (target - cur) * k; }
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.22;
+      // Trip logic
+      if (mode === 'ol') {
+        heat = Math.min(1, heat + dt / 2.6);
+        bend = heat * 0.16;
+        if (heat >= 1) doTrip(t);
+      } else if (mode === 'sc') {
+        var k = (t - modeStart) / 450;
+        plY = PL_Y - Math.min(1, k) * 0.45;
+        if (k >= 1) doTrip(t);
+      } else {
+        heat = Math.max(0, heat - dt / 6); bend = heat * 0.16;
+        plY = approach(plY, PL_Y, 6, dt);
+      }
+      var fast = reduced ? 1 : dt;
+      var armT = tripped ? ARM_OFF : ARM_ON, hT = tripped ? HANDLE_OFF : HANDLE_ON;
+      armA = reduced ? armT : approach(armA, armT, tripped ? 30 : 8, fast);
+      handleA = reduced ? hT : approach(handleA, hT, tripped ? 20 : 8, fast);
+      armPivot.rotation.z = armA; handlePivot.rotation.z = handleA; plunger.position.y = plY;
+      biPivot.rotation.z = bend;
+      latch.position.x = 2.0 - (tripped ? 0.25 : 0);
+      link.rotation.z = (handleA - HANDLE_ON) * 0.5;
+      // spring follows the arm
+      var sx2 = 1.2 + (-1.1) * Math.cos(armA), sy2 = 0.3 + (-1.1) * Math.sin(armA);
+      springG.scale.y = Math.max(0.3, (sy2 - springG.position.y) / SPRING_LEN);
+      // heat glow on bimetal
+      if (!real) B.mat.emissive.setRGB(0.6 * heat, 0.12 * heat, 0); else B.mat.emissive.setRGB(0.5 * heat, 0.08 * heat, 0);
+      // spark
+      var sk = (t - sparkT) / 500;
+      if (sk >= 0 && sk < 1 && LAYERS.chute.group.visible) {
+        spark.visible = true; spark.position.set(-1.1 - sk * 1.5, 0.6 - sk * 0.1, 0); spark.material.opacity = 0.9 * (1 - sk); spark.scale.setScalar(1 - sk * 0.5);
+      } else spark.visible = false;
+      // flow dots
+      var showDots = flowOn && !tripped && step >= 6;
+      for (var i2 = 0; i2 < dots.length; i2++) {
+        dots[i2].visible = showDots;
+        if (showDots) { var u = ((t / (mode ? 2200 : 6000)) + i2 / dots.length) % 1; dots[i2].position.copy(path.getPointAt(u, tmp) || tmp); }
+      }
+      if (fade) {
+        var f = Math.min(1, (t - fade.t0) / 1400), glow = Math.sin(f * Math.PI);
+        fade.layer.forEach(function (l) { l.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0); });
+        if (f >= 1) { fade.layer.forEach(function (l) { l.mat.emissive.setHex(0x000000); }); fade = null; }
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = $('stage');
+    stage.innerHTML = '<div class="fail">The 3D MCB could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['cover', 'realBtn', 'olBtn', 'scBtn', 'resetBtn', 'flowBtn'].forEach(function (id) { $(id).disabled = true; });
+    $('tripMsg').textContent = 'Overload: the bimetal strip heats and bends, pushes the latch, and the spring snaps the contacts open. Short circuit: the magnetic coil fires its plunger into the arm in a few thousandths of a second.';
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+    $('olBtn').disabled = true; $('scBtn').disabled = true;
+  }
+  init3D();
+
+  // ---------- Chapter 3: shock ----------
+  var earth = 1, skin = 100000, rccb = 0;
+  var eBtns = document.querySelectorAll('#earthBtns button'), sBtns = document.querySelectorAll('#skinBtns button'), cBtns = document.querySelectorAll('#rccbBtns button');
+  eBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(eBtns, b); earth = +b.getAttribute('data-e'); updateShock(); }); });
+  sBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(sBtns, b); skin = +b.getAttribute('data-r'); updateShock(); }); });
+  cBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(cBtns, b); rccb = +b.getAttribute('data-c'); updateShock(); }); });
+  function updateShock() {
+    var st = $('shockStatus'), mA, leakmA, msg, ok;
+    $('earthWire').style.display = earth ? '' : 'none';
+    $('earthBroken').style.display = earth ? 'none' : '';
+    if (earth) {
+      // Fault current goes down the earth wire: about 230 V / 4 ohm loop = about 57 A.
+      leakmA = 57000; mA = 0;
+      if (rccb) { msg = 'Safe. The fault current rushes down the green earth wire. The RCCB sees amps missing from neutral and switches off at once. You barely notice.'; }
+      else { msg = 'Safe for now. About 57 A rushes down the earth wire, so the metal body stays near 0 V. That big current trips the MCB within seconds. The earth wire did its job.'; }
+      ok = true;
+    } else {
+      mA = 230 / skin * 1000; leakmA = mA;
+      if (rccb && mA >= 30) { msg = 'Saved by the RCCB. ' + Math.round(mA) + ' mA through you is missing from the neutral. The RCCB switches off in a fraction of a second, before your heart is harmed. It still hurts.'; ok = true; }
+      else if (mA < 5) { msg = 'A tingle. With dry hands only about ' + mA.toFixed(1) + ' mA flows. But skin resistance drops fast once a shock starts, and nothing will switch this fault off. The next person may have wet hands.'; ok = false; }
+      else if (mA < 50) { msg = 'Dangerous. ' + Math.round(mA) + ' mA: your muscles lock and you may not be able to let go. Nothing switches off: the MCB is waiting for 16,000 mA.'; ok = false; }
+      else { msg = 'Deadly. ' + Math.round(mA) + ' mA across your chest can throw the heart out of rhythm. The MCB does nothing, because this is far below 16 A.'; ok = false; }
+    }
+    var off = (earth && rccb) || (!earth && rccb && mA >= 30);
+    $('bodyA').textContent = (earth ? 'about 0' : (mA < 10 ? mA.toFixed(1) : Math.round(mA))) + ' mA';
+    $('bodyLabel').textContent = (earth ? '~0' : (mA < 10 ? mA.toFixed(1) : Math.round(mA))) + ' mA';
+    $('diffA').textContent = earth ? 'about 57 A' : (leakmA < 10 ? leakmA.toFixed(1) : Math.round(leakmA)) + ' mA';
+    $('rccbState').textContent = rccb ? (off ? 'TRIPPED' : 'on, waiting') : 'none';
+    $('bodyFlow').style.display = (!earth && !off) ? '' : 'none';
+    $('earthFlow').style.display = earth ? '' : 'none';
+    $('zapMark').style.opacity = off ? 0.2 : 1;
+    st.className = 'status ' + (ok ? 'ok' : 'bad'); st.textContent = msg;
+  }
+  updateShock();
+
+  // ---------- Chapter 4: bill ----------
+  var billBtns = document.querySelectorAll('#billApps button'), hrs = $('hrs'), rate = $('rate'), billW = 2000, billName = 'Geyser';
+  billBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pressOne(billBtns, b); billW = +b.getAttribute('data-w'); billName = b.firstChild.textContent;
+      hrs.value = b.getAttribute('data-h'); updateBill();
+    });
+  });
+  hrs.addEventListener('input', updateBill); rate.addEventListener('input', updateBill);
+  function updateBill() {
+    var h = +hrs.value, r = +rate.value, units = billW * h * 30 / 1000;
+    $('hrsVal').textContent = h; $('rateVal').textContent = r;
+    $('units').textContent = units < 10 ? units.toFixed(1) : Math.round(units);
+    $('cost').textContent = '\u20B9' + Math.round(units * r).toLocaleString('en-IN');
+    $('billNote').textContent = billName + ': ' + (billW / 1000) + ' kW \u00D7 ' + h + ' h \u00D7 30 days = ' + (units < 10 ? units.toFixed(1) : Math.round(units)) + ' units';
+  }
+  updateBill();
+
+  // ---------- Chapter 5: journey ----------
+  var STOPS = [
+    ['Power station', 'About 11 to 25 kV', 'A coal, hydro or nuclear plant spins a giant magnet inside coils of wire. Solar farms make DC and convert it. Out comes AC at a few tens of thousands of volts.'],
+    ['Step-up transformer', 'Up to 220, 400 or 765 kV', 'A transformer raises the voltage hugely. Same power, much less current. Without it: long lines would turn most of the power into heat.'],
+    ['Tall towers', '400 kV for hundreds of km', 'The giant steel towers you see from the highway. The wires are bare metal; the long glass or ceramic insulators keep them away from the tower.'],
+    ['Substation', 'Down to 66 or 33, then 11 kV', 'Fenced yards near towns. Transformers step the voltage down in stages, and big breakers protect each line.'],
+    ['Transformer near you', '11 kV down to 230 V', 'The grey box on a pole or on the ground in your street. It feeds perhaps 50 to 200 homes. Without it: 11,000 V would reach your plug.'],
+    ['Your meter and DB', '230 V, 50 Hz', 'The service wire reaches your meter, which counts units. Then the main switch, the RCCB, and one MCB per circuit. Then the wire in your wall, and your plug.']
+  ];
+  var LABELS = ['Plant', 'Step up', 'Towers', 'Substn', 'Street', 'Home'];
+  var nodesG = $('nodes'), jIdx = 0, NS = 'http://www.w3.org/2000/svg';
+  STOPS.forEach(function (s, i) {
+    var x = 30 + i * 60, gEl = document.createElementNS(NS, 'g'); gEl.setAttribute('class', 'node');
+    var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', 50); c.setAttribute('r', 10);
+    c.setAttribute('stroke', 'var(--ink)'); c.setAttribute('stroke-width', '1.5');
+    var n = document.createElementNS(NS, 'text'); n.setAttribute('x', x); n.setAttribute('y', 54); n.setAttribute('text-anchor', 'middle'); n.setAttribute('class', 'svlab'); n.textContent = i + 1;
+    var l = document.createElementNS(NS, 'text'); l.setAttribute('x', x); l.setAttribute('y', 82); l.setAttribute('text-anchor', 'middle'); l.setAttribute('class', 'plotlab'); l.textContent = LABELS[i];
+    var vlt = document.createElementNS(NS, 'text'); vlt.setAttribute('x', x); vlt.setAttribute('y', 24); vlt.setAttribute('text-anchor', 'middle'); vlt.setAttribute('class', 'plotlab');
+    vlt.textContent = ['25 kV', '400 kV', '400 kV', '11 kV', '230 V', '230 V'][i];
+    gEl.appendChild(c); gEl.appendChild(n); gEl.appendChild(l); gEl.appendChild(vlt); gEl.style.cursor = 'pointer';
+    gEl.addEventListener('click', function () { jIdx = i; showStop(); });
+    nodesG.appendChild(gEl);
+  });
+  function showStop() {
+    nodesG.querySelectorAll('g').forEach(function (gEl, i) {
+      var c = gEl.querySelector('circle');
+      c.setAttribute('r', i === jIdx ? 14 : 10);
+      c.setAttribute('fill', i === jIdx ? 'var(--accent)' : (i < jIdx ? 'var(--accent-soft)' : 'var(--surface)'));
+    });
+    var s = STOPS[jIdx];
+    $('jCap').innerHTML = '<span class="small">Stop ' + (jIdx + 1) + ' of 6</span><span class="t">' + s[0] + '</span><span class="mono">' + s[1] + '</span><span>' + s[2] + '</span>';
+    $('jPrev').disabled = jIdx === 0; $('jNext').disabled = jIdx === STOPS.length - 1;
+  }
+  $('jNext').addEventListener('click', function () { if (jIdx < 5) { jIdx++; showStop(); } });
+  $('jPrev').addEventListener('click', function () { if (jIdx > 0) { jIdx--; showStop(); } });
+  showStop();
+
+  var KV = [11, 33, 66, 132, 220, 400, 765], kv = $('kv');
+  function updateLine() {
+    var v = KV[+kv.value], I = 100e6 / (v * 1000), loss = I * I * 6, pct = loss / 100e6 * 100;
+    $('kvVal').textContent = v;
+    $('lineA').textContent = Math.round(I).toLocaleString('en-IN') + ' A';
+    $('lineLoss').textContent = pct >= 100 ? 'all of it' : (pct < 1 ? pct.toFixed(2) : pct.toFixed(1)) + '%';
+    $('lineNote').textContent = pct >= 100 ? 'At ' + v + ' kV the heat loss would be bigger than the power you send. Impossible. This is why towns do not get power straight from the plant at low voltage.'
+      : (pct > 5 ? 'Too wasteful: ' + Math.round(loss / 1e6) + ' MW turns into heat in the wire.' : 'Good: only ' + (loss / 1e6 < 1 ? Math.round(loss / 1e3) + ' kW' : (loss / 1e6).toFixed(1) + ' MW') + ' is lost as heat.');
+  }
+  kv.addEventListener('input', updateLine); updateLine();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
