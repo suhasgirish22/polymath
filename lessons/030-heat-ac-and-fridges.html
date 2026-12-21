@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 30: Heat, ACs and fridges</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.code { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.code button { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; padding: 6px 10px; background: var(--rubber); color: #E9ECEF; border-color: var(--rubber); }
+.code button[aria-pressed="true"] { background: var(--accent); color: #1C1F23; border-color: var(--accent); }
+.explain { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 5.5em; }
+input[type="text"] { font-family: var(--font-mono); font-size: 1.2rem; width: 7ch; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 30 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.flow { stroke-dasharray: 6 8; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.exam .row button { font-size: 0.85rem; padding: 6px 10px; }
+#examList { display: grid; gap: 8px; }
+.score { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 30 of 365</span>
+    <span class="chip">Week 5: Physics of daily life</span>
+    <span class="chip">About 15 min</span>
+    <span class="chip">Monthly exam today</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Can you cool the kitchen by leaving the fridge open?</h1>
+  <p class="lead">Today you will find out why steel feels cold, make a liquid boil at minus 52 degrees, and build a split AC part by part.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">It is a hot May afternoon. The AC is dead. You shut the kitchen door and windows. Then you open the fridge and sit in front of it.</p>
+  <p class="say">The cold air feels lovely. You leave the fridge open and running for three hours.</p>
+  <p class="say"><b>After three hours, the kitchen as a whole is...</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Cooler. The fridge makes cold, and the cold spreads.</button>
+    <button type="button" data-a="0">The same. The fridge can only cool itself.</button>
+    <button type="button" data-a="1">Hotter than when you started.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>There is no such thing as cold</h2>
+  <p>Touch a steel glass. Then touch a wooden table in the same room. The steel feels colder. But a thermometer says both are the same temperature. How?</p>
+  <p>Heat is real. It is the jiggling of tiny particles. It always flows from hot to cold by itself, like water going downhill. "Cold" is only what you feel when <b>heat leaves your skin</b>.</p>
+  <p>Steel pulls heat out of your hand fast. Wood pulls it slowly. So your skin at the touching point drops to a different temperature. Try it, and then make the room very hot:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 150" role="img" aria-labelledby="cTitle">
+      <title id="cTitle">A hand touching an object. The arrow shows which way heat flows and how strongly.</title>
+      <rect x="10" y="40" width="130" height="80" rx="24" fill="#D9A07A"/>
+      <text x="75" y="76" text-anchor="middle" font-family="var(--font-display)" font-size="13" font-weight="800" fill="#1C1F23">YOUR SKIN</text>
+      <text x="75" y="96" text-anchor="middle" font-family="var(--font-mono)" font-size="14" fill="#1C1F23">33 &deg;C</text>
+      <rect id="objRect" x="220" y="40" width="130" height="80" rx="8" fill="var(--steel)"/>
+      <text id="objName" x="285" y="76" text-anchor="middle" font-family="var(--font-display)" font-size="13" font-weight="800" fill="#1C1F23">STEEL</text>
+      <text id="objT" x="285" y="96" text-anchor="middle" font-family="var(--font-mono)" font-size="14" fill="#1C1F23">25 &deg;C</text>
+      <g id="heatArrow" transform="translate(180,80)"><path id="heatPath" fill="var(--warn)"/></g>
+      <text id="heatLab" x="180" y="24" text-anchor="middle" class="svlab">heat leaves you fast</text>
+      <text x="180" y="143" text-anchor="middle" class="plotlab">thick arrow = more heat per second</text>
+    </svg>
+  </div>
+  <div class="row" id="matBtns" role="group" aria-label="What you touch">
+    <button type="button" data-e="8000" data-n="STEEL" data-c="#A9B3BE" aria-pressed="true">Steel glass</button>
+    <button type="button" data-e="2600" data-n="STONE" data-c="#B9B4AA">Granite floor</button>
+    <button type="button" data-e="400" data-n="WOOD" data-c="#C99A5B">Wooden table</button>
+  </div>
+  <label for="roomT" class="ctrl">
+    <span><b>Room temperature:</b> <span id="roomTVal" class="mono">25</span> &deg;C</span>
+    <input id="roomT" type="range" min="10" max="48" step="1" value="25">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">The object is at</div><div class="big"><span id="oT">25</span> &deg;C</div></div>
+    <div class="tile"><div class="small">Your skin feels</div><div class="big"><span id="touchT">26.1</span> &deg;C</div></div>
+  </div>
+  <div id="touchStatus" class="status ok"></div>
+  <p class="note"><b>Keep this for the whole lesson:</b> nothing can add cold. You can only take heat away, and that heat must go somewhere.</p>
+  <details>
+    <summary>Quick check: does a blanket make heat?</summary>
+    <p>No. Your body makes about 100 watts of heat. The blanket only slows down how fast it leaves. Wrap the same blanket around an ice block, and it melts more slowly.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>How do you make heat go uphill?</h2>
+  <p>Your room is 27 &deg;C. The street is 40 &deg;C. Heat wants to come <b>in</b>. An AC must push it <b>out</b>. It uses two tricks.</p>
+  <h3>Trick 1: boiling steals heat</h3>
+  <p>Put sanitiser on your hand. It feels cold. The liquid turns to gas, and it takes heat from your skin to do that. Sweat works the same way. So does a matka.</p>
+  <p>The amount is huge. Heating 1 litre of water from 25 to 100 &deg;C takes about 314 kJ. Turning it all to steam takes about 2,260 kJ more. 2,260 &divide; 314 = about <b>7 times</b>.</p>
+  <p>And it works backwards. When a gas turns to liquid, it <b>gives back</b> all that heat.</p>
+  <h3>Trick 2: pressure moves the boiling point</h3>
+  <p>In a pressure cooker, water boils near 120 &deg;C, not 100. More pressure, higher boiling point.</p>
+  <p>AC makers use a special liquid called a <b>refrigerant</b>. In most new Indian ACs it is R-32. In open air it boils at <b>minus 52 &deg;C</b>. Squeeze it and watch the yellow marker:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 128" role="img" aria-labelledby="bTitle">
+      <title id="bTitle">Temperature line from minus 60 to 70 degrees showing the room, the street and the boiling point of R-32</title>
+      <defs><linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#3F8FC0"/><stop offset=".62" stop-color="#B9C6CC"/><stop offset="1" stop-color="#C9503A"/></linearGradient></defs>
+      <rect x="20" y="62" width="320" height="12" rx="6" fill="url(#tg)"/>
+      <g id="ticks"></g>
+      <line x1="234.2" x2="234.2" y1="44" y2="80" stroke="var(--water)" stroke-width="3"/>
+      <text x="230" y="40" text-anchor="end" class="svlab">ROOM 27&deg;</text>
+      <line x1="266.2" x2="266.2" y1="44" y2="80" stroke="var(--warn)" stroke-width="3"/>
+      <text x="270" y="40" class="svlab">STREET 40&deg;</text>
+      <g id="bpMark"><path d="M0,60 L-8,46 L8,46 Z" fill="var(--accent)" stroke="var(--ink)" stroke-width="1"/><circle cx="0" cy="68" r="5" fill="var(--accent)" stroke="var(--ink)"/></g>
+      <text id="bpLab" x="180" y="16" text-anchor="middle" class="svlab"></text>
+      <text x="180" y="122" text-anchor="middle" class="plotlab">temperature in &deg;C</text>
+    </svg>
+  </div>
+  <label for="press" class="ctrl">
+    <span><b>Pressure on the R-32:</b> <span id="pressVal" class="mono">1</span> bar <span class="small">(1 bar = normal air)</span></span>
+    <input id="press" type="range" min="1" max="38" step="0.5" value="1">
+  </label>
+  <div class="row" id="pBtns">
+    <button type="button" data-p="1">Open air</button>
+    <button type="button" data-p="10">Indoor pipe: 10 bar</button>
+    <button type="button" data-p="30">Outdoor pipe: 30 bar</button>
+  </div>
+  <div id="pStatus" class="status ok" aria-live="polite"></div>
+  <p>Now you have the whole idea. Low pressure indoors: the liquid boils and <b>steals</b> heat. High pressure outdoors: the gas turns to liquid and <b>dumps</b> it. Then go round again.</p>
+</section>
+
+<!-- CHAPTER 3: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Build a split AC, part by part</h2>
+  <p>The left side is your room. The right side is the street. Press <b>Next</b> to add one part. <b>Drag sideways</b> to turn it. Tap a part to name it.</p>
+  <div class="stage" id="stage"><span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span></div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+    <button type="button" id="playBtn" aria-pressed="true">Pause</button>
+  </div>
+  <label for="cover" class="ctrl">
+    <span class="small">Close the covers (after part 8): <span id="coverVal" class="mono">25</span>%</span>
+    <input id="cover" type="range" min="0" max="100" step="5" value="25">
+  </label>
+  <p class="small">Dot colours: <b>red</b> = hot gas, <b>orange</b> = warm liquid, <b>dark blue</b> = very cold mix, <b>light blue</b> = cool gas. The colours are only for learning. Sizes are simplified.</p>
+  <h3>Your fridge is the same machine</h3>
+  <p>Only the "room" is smaller. It is a box with thick foam walls. The cold coil hides behind the freezer panel. The hot coil is the black grid at the back, or pipes inside the side walls. That is why the sides feel warm.</p>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (ABOUT 4 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/nVo0GuNm3Ek" title="How Air Conditioning Works, by Matt Rittman" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=nVo0GuNm3Ek" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>How Air Conditioning Works</b><br><span style="color:#C3CAD1;font-size:.9rem">Matt Rittman, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 3. Each time a new part appears, pause. Say its name, and say whether it is hot or cold there, before he does.</span>
+  </a>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>How can 1 unit of power move 3 or 4 units of heat?</h2>
+  <p>A room heater turns 1 unit of electricity into 1 unit of heat. That is the limit. But an AC does not <b>make</b> anything. It only <b>carries</b> heat. Carrying is cheaper than making.</p>
+  <p>Think of a coolie at the station. He does not make your bags. He carries them up the stairs. The higher the stairs, the more tired he gets. For an AC, the "stairs" are the gap between the room and the street.</p>
+  <label for="outT" class="ctrl">
+    <span><b>Street:</b> <span id="outTVal" class="mono">38</span> &deg;C</span>
+    <input id="outT" type="range" min="30" max="46" step="1" value="38">
+  </label>
+  <label for="setT" class="ctrl">
+    <span><b>Your AC is set to:</b> <span id="setTVal" class="mono">24</span> &deg;C</span>
+    <input id="setT" type="range" min="16" max="28" step="1" value="24">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 126" role="img" aria-labelledby="eTitle">
+      <title id="eTitle">Bars: heat taken from the room plus electricity equals heat dumped outside</title>
+      <text x="10" y="16" class="plotlab">Taken from room + electricity used</text>
+      <rect id="bRoom" x="10" y="22" height="24" width="100" fill="var(--water)"/>
+      <rect id="bElec" x="110" y="22" height="24" width="40" fill="var(--accent)"/>
+      <text x="10" y="72" class="plotlab">= heat dumped on the street</text>
+      <rect id="bOut" x="10" y="78" height="24" width="140" fill="var(--warn)"/>
+      <text x="10" y="120" class="plotlab"><tspan fill="var(--water)">&#9632;</tspan> room heat &#160; <tspan fill="var(--accent)">&#9632;</tspan> electricity &#160; <tspan fill="var(--warn)">&#9632;</tspan> dumped outside</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Heat carried per 1 unit of power</div><div class="big" id="cop">3.5</div></div>
+    <div class="tile"><div class="small">Power used</div><div class="big" id="acW">900 W</div></div>
+    <div class="tile"><div class="small">8 hours at &#8377;7 a unit</div><div class="big" id="acCost">&#8377;50</div></div>
+    <div class="tile"><div class="small">Compared to 24 &deg;C</div><div class="big" id="acCmp">same</div></div>
+  </div>
+  <p class="small" id="acCalc"></p>
+  <p class="small">Simple model of one mid-size bedroom: 1,800 W of heat from sun, people and fresh air, plus 100 W for each degree of gap. The machine reaches half of the best that physics allows. Your room will differ.</p>
+  <p class="note"><b>What is a "1.5 ton" AC?</b> Not its weight. One ton is the cooling you get by melting one (American) ton of ice, 907 kg, in 24 hours. 907 &times; 334 kJ &divide; 86,400 seconds = about 3.5 kW. So 1.5 ton moves about <b>5.3 kW</b> of heat.</p>
+  <details>
+    <summary>Quick check: why should the outdoor unit not sit in a closed balcony?</summary>
+    <p>It breathes in its own hot air. The "street" around it may become 50 &deg;C. The stairs get taller, so it uses more power and cools less.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Back to the open fridge</h2>
+  <p>Now you can solve the puzzle by counting heat. Where does it come from, and where does it go? Pick a setup:</p>
+  <div class="row" id="setupBtns" role="group" aria-label="Setup">
+    <button type="button" data-k="open" aria-pressed="true">Fridge door open</button>
+    <button type="button" data-k="shut">Fridge door shut</button>
+    <button type="button" data-k="inside">Whole AC inside the room</button>
+    <button type="button" data-k="split">Split AC, fitted properly</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="rTitle">
+      <title id="rTitle">A closed room with a cooling machine. Arrows show heat pulled in at the front and pushed out at the back.</title>
+      <rect x="10" y="26" width="240" height="126" rx="4" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/>
+      <text x="20" y="18" class="svlab">CLOSED ROOM</text><text x="350" y="18" text-anchor="end" class="svlab">STREET</text>
+      <g id="mach"><rect x="120" y="52" width="60" height="78" rx="6" fill="var(--steel)" stroke="var(--ink)" stroke-width="1.5"/><text x="150" y="100" text-anchor="middle" font-family="var(--font-display)" font-size="11" font-weight="800" fill="#1C1F23" id="machT">FRIDGE</text></g>
+      <path class="flow" id="inFlow" d="M36,100 L112,100" stroke="var(--water)" stroke-width="7" fill="none"/>
+      <text id="inLab" x="70" y="84" text-anchor="middle" class="svlab"></text>
+      <path class="flow" id="outFlow" d="M186,100 L238,100" stroke="var(--warn)" stroke-width="9" fill="none"/>
+      <text id="outLab" x="212" y="84" text-anchor="middle" class="svlab"></text>
+      <text id="elLab" x="150" y="148" text-anchor="middle" class="plotlab"></text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Pulled out of the room</div><div class="big" id="sIn"></div></div>
+    <div class="tile"><div class="small">Put back into the room</div><div class="big" id="sOut"></div></div>
+    <div class="tile"><div class="small">Net for the room</div><div class="big" id="sNet"></div></div>
+  </div>
+  <div id="sStatus" class="status bad" aria-live="polite"></div>
+  <p class="small">Typical round numbers, only to compare the setups.</p>
+  <p>So the outdoor unit is not an extra. It is the whole point. <b>An AC without an "outside" is only a heater.</b></p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Set the AC to 16 and the room reaches 24 faster."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">Mostly false. In a hot room the AC already works near full power to reach 24. The number only says when to slow down or stop. At 16 it simply does not stop, so you freeze and pay more.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"A ceiling fan cools the room."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Its motor adds a little heat to the room. The fan cools <b>you</b>, by blowing away warm air and helping sweat dry. So switch it off when you leave.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"An air cooler works as well in Chennai as in Jaipur."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. A cooler works by drying water into the air. Jaipur's dry summer air drinks it up fast. Chennai's air is already full of water, so little dries and little heat is taken.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four checks in your own home</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Touch the outer sides of your fridge while it hums. Find the warm place. That heat came from your vegetables, plus the electricity.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Shut the fridge door on a sheet of paper. Pull. If it slides out easily, the rubber seal is weak and heat is leaking in.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Find the star label on your AC or fridge. Read the year. Stars get stricter, so an old 5 star is not a new 5 star.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Open the front flap of the indoor unit and look at the filter. If it is grey, switch off the power, wash it, and dry it. Dust blocks the air and wastes power.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only. Do not open pipes or the outdoor unit. The gas is under high pressure, and R-32 can burn.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Steel and wood are both at 25 &deg;C. Why does steel feel colder?</summary><p>Steel pulls heat out of your hand much faster. You feel heat leaving, not the temperature of the object.</p></details>
+  <details><summary>2. Name the four main parts of the loop, starting at the compressor. What does each do?</summary><p>Compressor: squeezes the gas, so it gets hot. Condenser: dumps heat outside, gas turns to liquid. Expansion valve: drops the pressure, so it gets very cold. Evaporator: the liquid boils and steals heat from the room.</p></details>
+  <details><summary>3. An AC uses 1 kW and pulls 3.5 kW out of the room. How much heat comes out on the street?</summary><p>3.5 + 1 = 4.5 kW. The electricity becomes heat too.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 29, Electricity at home):</b></p>
+  <details><summary>4. Your AC pulls 1,500 W at 230 V. How many amps?</summary><p>1500 &divide; 230 = about 6.5 A.</p></details>
+  <details><summary>5. The MCB protects the wire. What protects you from a shock?</summary><p>The earth wire and the RCCB. The RCCB trips when about 30 mA goes out on phase but does not come back on neutral.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 23, Mobile networks):</b></p>
+  <details><summary>6. Why does 700 MHz reach your basement better than 3500 MHz?</summary><p>Low frequency means long waves. They pass through walls better and lose less strength over distance.</p></details>
+  <details><summary>7. Why does one tower have three groups of antennas?</summary><p>Each group covers one 120&deg; slice. Three slices can serve about three times as many people.</p></details>
+</section>
+
+<!-- MONTHLY EXAM -->
+<section class="card exam">
+  <span class="num">MONTHLY EXAM: DAYS 1 TO 30</span>
+  <h2>Fifteen questions across your first month</h2>
+  <p>You finished 30 lessons. Now see what stayed. Say your answer out loud first. Then open it, and be honest: tap "Got it" or "Missed it". Close enough is not "Got it".</p>
+  <div id="examList"></div>
+  <p class="score" id="examScore" aria-live="polite">Score: 0 / 15</p>
+  <p class="small" id="examNote"></p>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what cold really is, why boiling steals heat, what pressure changes, where the heat goes, and why the open fridge fails.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Cold is not a thing. It is..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 4, petrol engine:</b> an engine lets heat flow from hot to cold and gets movement from it. An AC is the reverse. It spends movement to push heat from cold to hot.</li>
+    <li><b>Day 2, brakes:</b> energy never disappears. Brakes turn speed into heat. The AC's electricity ends as heat on the street.</li>
+    <li><b>Day 29, electricity:</b> the compressor is the big load. That is why the AC gets its own MCB and thick wire.</li>
+    <li><b>Tomorrow, light and colour:</b> hot things glow. Why is a tawa red, a bulb yellow and the sky blue?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">R-32 around the loop (typical, rounded)</caption>
+        <thead><tr><th>Place</th><th>Pressure</th><th>State</th><th>Temp</th></tr></thead>
+        <tbody>
+          <tr><td>After compressor</td><td class="mono">30 bar</td><td>hot gas</td><td class="mono">70 to 90&deg;</td></tr>
+          <tr><td>After condenser</td><td class="mono">30 bar</td><td>warm liquid</td><td class="mono">40 to 45&deg;</td></tr>
+          <tr><td>After valve</td><td class="mono">10 bar</td><td>cold mix</td><td class="mono">about 7&deg;</td></tr>
+          <tr><td>After evaporator</td><td class="mono">10 bar</td><td>cool gas</td><td class="mono">10 to 15&deg;</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Split AC star label, 2026 (minimum ISEER)</caption>
+        <thead><tr><th>Stars</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+        <tbody><tr><td>ISEER</td><td class="mono">3.50</td><td class="mono">3.80</td><td class="mono">4.30</td><td class="mono">5.00</td><td class="mono">5.60</td></tr></tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>ISEER:</b> units of heat moved per unit of electricity, averaged over an Indian summer. These limits come from maker and shop pages, so check the label itself.</li>
+      <li><b>Three ways heat travels:</b> touch (conduction), moving air or water (convection), and rays (radiation, like sunlight).</li>
+      <li><b>Inverter AC:</b> the compressor slows down instead of switching on and off. Slow and steady uses less power.</li>
+      <li><b>Setting:</b> each degree higher saves roughly 3% to 6%. 25 or 26 with a slow fan feels fine to most people.</li>
+      <li><b>20 to 28 &deg;C limit:</b> the government proposed this range for new ACs in June 2025. I could not confirm that it is in force.</li>
+      <li><b>Gases:</b> R-32 warms the planet about 677 times as much as the same weight of CO&#8322; over 100 years. Never let a mechanic release it into the air. Many home fridges use R-600a (isobutane).</li>
+      <li><b>Water dripping from an AC:</b> it is water from your room's air, like drops on a cold glass.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://en.wikipedia.org/wiki/Difluoromethane">Wikipedia: Difluoromethane (R-32)</a> (boiling point, warming effect)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Ton_of_refrigeration">Wikipedia: Ton of refrigeration</a></li>
+      <li><a href="https://teriin.org/article/indias-new-ac-set-point-rule-small-tweak-big-implications">TERI: India's AC set point rule</a> (up to 6% per degree)</li>
+      <li><a href="https://theprint.in/environment/india-ac-temp-is-24c-net-zero-mission/2743491">ThePrint: AC temperature and savings</a> (3% to 6% per degree)</li>
+      <li><a href="https://www.lg.com/in/magazine/what-star-ratings-really-mean-when-buying-an-ac-in-india/">LG India: star ratings and ISEER</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="029-electricity-at-home.html">&larr; Day 29: Electricity at home</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 31, Light and colour (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl30-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function pressOne(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessBtns = all('#guess button');
+  guessBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pressOne(guessBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      $('guessOut').hidden = false;
+      $('guessOut').innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'The kitchen gets <b>hotter</b>. The fridge only carries heat from its front to its back, and both are in the same kitchen. On top of that, its motor adds heat. Chapter 5 does the counting.';
+    });
+  });
+
+  // ---------- Chapter 1: contact temperature = (e1 T1 + e2 T2) / (e1 + e2) ----------
+  var SKIN_T = 33, SKIN_E = 1300, matBtns = all('#matBtns button'), mat = matBtns[0], roomT = $('roomT');
+  matBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(matBtns, b); mat = b; updateTouch(); }); });
+  roomT.addEventListener('input', updateTouch);
+  function updateTouch() {
+    var T = +roomT.value, e = +mat.getAttribute('data-e');
+    var tc = (SKIN_E * SKIN_T + e * T) / (SKIN_E + e), drop = SKIN_T - tc, mag = Math.abs(drop);
+    $('roomTVal').textContent = T; $('oT').textContent = T; $('touchT').textContent = tc.toFixed(1);
+    $('objT').textContent = T + ' \u00B0C'; $('objName').textContent = mat.getAttribute('data-n');
+    $('objRect').setAttribute('fill', mat.getAttribute('data-c'));
+    var h = mag < 0.05 ? 0 : 3 + Math.min(22, mag * 1.5), d = drop >= 0 ? 1 : -1;
+    $('heatPath').setAttribute('d', h ? 'M' + (-34 * d) + ',' + (-h / 2) + ' L' + (12 * d) + ',' + (-h / 2) + ' L' + (12 * d) + ',' + (-h / 2 - 7) + ' L' + (35 * d) + ',0 L' + (12 * d) + ',' + (h / 2 + 7) + ' L' + (12 * d) + ',' + (h / 2) + ' L' + (-34 * d) + ',' + (h / 2) + ' Z' : '');
+    $('heatLab').textContent = mag < 0.05 ? 'no heat flows' : (drop > 0 ? 'heat leaves you' : 'heat enters you') + (mag > 4 ? ' fast' : ' slowly');
+    var st = $('touchStatus'), name = mat.textContent.toLowerCase();
+    st.className = 'status ' + (drop < -4 ? 'bad' : 'ok');
+    st.textContent = mag < 0.05 ? 'Same temperature as your skin. No heat flows. It feels like nothing.' :
+      drop > 0 ? (mag > 4 ? 'The ' + name + ' feels cold. It pulls heat out of you quickly.' : 'The ' + name + ' feels almost neutral. It is at ' + T + ' \u00B0C, but it takes your heat only slowly.') :
+      (mag > 4 ? 'Now the ' + name + ' feels hot! Same material, but the heat flows into you. Think of a steel seat belt buckle in May.' : 'A little warm. Heat flows into you, but slowly.');
+  }
+  updateTouch();
+
+  // ---------- Chapter 2: R-32 boiling point against pressure ----------
+  // Saturation data for R-32, absolute pressure in bar
+  var SAT = [[1, -52], [1.77, -40], [2.73, -30], [4.06, -20], [5.83, -10], [8.13, 0], [11.07, 10], [14.75, 20], [19.28, 30], [24.78, 40], [31.41, 50], [39.33, 60]];
+  function boil(p) {
+    for (var i = 1; i < SAT.length; i++) if (p <= SAT[i][0]) {
+      var a = SAT[i - 1], b = SAT[i], k = Math.log(p / a[0]) / Math.log(b[0] / a[0]);
+      return a[1] + k * (b[1] - a[1]);
+    }
+    return 60;
+  }
+  function tx(t) { return 20 + (t + 60) / 130 * 320; }
+  var NS = 'http://www.w3.org/2000/svg';
+  [-60, -40, -20, 0, 20, 40, 60].forEach(function (t) {
+    var e = document.createElementNS(NS, 'text'); e.setAttribute('x', tx(t)); e.setAttribute('y', 98); e.setAttribute('text-anchor', 'middle'); e.setAttribute('class', 'plotlab'); e.textContent = t; $('ticks').appendChild(e);
+  });
+  var press = $('press'), pBtns = all('#pBtns button');
+  function updatePress() {
+    var p = +press.value, t = boil(p), st = $('pStatus');
+    $('pressVal').textContent = p;
+    $('bpMark').setAttribute('transform', 'translate(' + tx(t).toFixed(1) + ',0)');
+    $('bpLab').textContent = 'R-32 boils at ' + Math.round(t) + ' \u00B0C';
+    pBtns.forEach(function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-p') === p ? 'true' : 'false'); });
+    if (t < 20) { st.className = 'status ok'; st.textContent = 'Boiling point is below room temperature. Put this pipe in your room, and the room\'s own heat boils the liquid. The room loses heat.'; }
+    else if (t <= 45) { st.className = 'status bad'; st.textContent = 'Not useful. Too close to the room or the street, so heat hardly moves. Push the pressure lower or higher.'; }
+    else { st.className = 'status ok'; st.textContent = 'Boiling point is above the street. Put this pipe outside. Even 40 \u00B0C air is "cool" for it, so the gas turns to liquid and dumps its heat.'; }
+  }
+  press.addEventListener('input', updatePress);
+  pBtns.forEach(function (b) { b.addEventListener('click', function () { press.value = b.getAttribute('data-p'); updatePress(); }); });
+  updatePress();
+
+  // ---------- Chapter 3: 3D split AC ----------
+  var STEPS = [
+    { t: 'The wall', d: 'On the left is your room, at 27 \u00B0C. On the right is the street, at 40 \u00B0C. Our job is to carry heat from left to right.', w: 'Without a wall: the heat you push out would come straight back.' },
+    { t: 'Evaporator: the cold coil', d: 'A long copper pipe, folded many times, with thin metal fins. Cold liquid boils inside it at about 7 \u00B0C and steals heat from the room air.', w: 'Without it: nothing would touch your room\'s heat. The fins give more area, like villi in your gut (Day 15).' },
+    { t: 'Compressor: the pump', d: 'The heart of the machine, and the part you hear. It sucks in cool gas and squeezes it to about 30 bar. Squeezed gas gets very hot, like a cycle pump. It uses most of the electricity.', w: 'Without it: the refrigerant would never get hotter than the street, so it could not dump its heat there.' },
+    { t: 'Condenser: the hot coil', d: 'The same kind of coil, but outside. The hot gas is hotter than the street, so heat flows out of it. The gas cools and turns back into liquid.', w: 'Without it: the heat from your room would be stuck in the pipe.' },
+    { t: 'Expansion valve: the narrow gap', d: 'A tiny opening. High pressure liquid goes in. On the other side the pressure is low, so some of it boils at once, and it drops to about 7 \u00B0C.', w: 'Without it: both sides would have the same pressure, so there would be no cold side.' },
+    { t: 'Copper pipes: the loop', d: 'Two pipes go through a hole in the wall and join everything in a circle. Watch the dots. The same refrigerant goes round for years.', w: 'Without a sealed loop: the gas leaks out and the AC blows plain air. "Gas filling" means there was a leak.' },
+    { t: 'Two fans', d: 'The long blower indoors pushes room air over the cold coil. The big fan outside pushes street air over the hot coil.', w: 'Without them: the indoor coil would turn to ice, and the outdoor coil would overheat.' },
+    { t: 'Covers and drain pipe', d: 'The white boxes you know. Under the cold coil is a tray and a thin pipe. Water from your room\'s air collects on the cold coil and drips out here.', w: 'Without the drain: water would run down your bedroom wall. That is what a blocked drain does.' }
+  ];
+  var INFO = {
+    wall: ['Wall', 'Keeps room heat and street heat apart.'],
+    evap: ['Evaporator (cold coil)', 'Liquid boils here and takes heat from the room.'],
+    comp: ['Compressor', 'Squeezes the gas. High pressure, high temperature.'],
+    cond: ['Condenser (hot coil)', 'Gas turns to liquid here and dumps heat on the street.'],
+    valve: ['Expansion valve', 'Drops the pressure, so the refrigerant gets cold.'],
+    pipe: ['Copper pipes', 'Join the four parts in a sealed loop.'],
+    fan: ['Fan', 'Pushes air over the coil, so heat moves faster.'],
+    cover: ['Cover', 'Guides the air and protects the parts.'],
+    drain: ['Drain pipe', 'Carries away water that forms on the cold coil.']
+  };
+  var NSTEP = STEPS.length, step = location.hash === '#full' ? NSTEP : 1, selected = null;
+  var stepbar = $('stepbar'), cap = $('cap');
+  for (var i = 0; i < NSTEP; i++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span><span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Follow one dot around the loop and say what happens at each part.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    all('i', stepbar).forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= NSTEP;
+    $('cover').disabled = step < NSTEP;
+  }
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.8); key.position.set(4, 8, 9); scene.add(key);
+    var fillL = new THREE.DirectionalLight(0xffffff, 0.3); fillL.position.set(-6, -2, 6); scene.add(fillL);
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var baseY = -0.12; pivot.rotation.y = baseY;
+
+    // Units: 1 = about 25 cm. x < 0 is the room, x > 0 is the street.
+    var L = {
+      wall:  { step: 1, col: 0xa8927a, real: 0xb3aea4, metal: 0, rough: 0.95 },
+      evap:  { step: 2, col: 0x2f8fd0, real: 0xb87333, metal: 0.3, rough: 0.4 },
+      comp:  { step: 3, col: 0xe89a2c, real: 0x26282b, metal: 0.2, rough: 0.5 },
+      cond:  { step: 4, col: 0xd2453a, real: 0xb87333, metal: 0.3, rough: 0.4 },
+      valve: { step: 5, col: 0x8e5cd6, real: 0xc9a55a, metal: 0.4, rough: 0.4 },
+      pipe:  { step: 6, col: 0xc98a5a, real: 0xb87333, metal: 0.3, rough: 0.4 },
+      fan:   { step: 7, col: 0x4fae7a, real: 0x3a3d42, metal: 0, rough: 0.7 },
+      cover: { step: 8, col: 0xf4f6f8, real: 0xffffff, metal: 0, rough: 0.7 },
+      drain: { step: 8, col: 0x5f7382, real: 0xd8d8d2, metal: 0, rough: 0.8 }
+    };
+    Object.keys(L).forEach(function (k) {
+      var l = L[k];
+      l.mat = new THREE.MeshStandardMaterial({ color: l.col, metalness: l.metal, roughness: l.rough, side: THREE.DoubleSide });
+      l.g = new THREE.Group(); pivot.add(l.g);
+    });
+    var finMat = new THREE.MeshStandardMaterial({ color: 0xc3ccd4, metalness: 0.2, roughness: 0.5, transparent: true, opacity: 0.75 });
+    function add(k, geo, x, y, z, m) { var o = new THREE.Mesh(geo, m || L[k].mat); o.position.set(x, y, z); o.userData.key = k; L[k].g.add(o); return o; }
+    function box(k, w, h, d, x, y, z, m) { return add(k, new THREE.BoxGeometry(w, h, d), x, y, z, m); }
+    function curve(pts) { return new THREE.CatmullRomCurve3(pts.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }), false, 'centripetal'); }
+    function tube(k, c, r) { return add(k, new THREE.TubeGeometry(c, 260, r, 8, false), 0, 0, 0); }
+    // Folded pipe: starts at the right end, goes back and forth
+    function snake(xl, xr, y0, y1, rows, z) {
+      var a = [];
+      for (var r = 0; r < rows; r++) {
+        var y = y0 + (y1 - y0) * r / (rows - 1), s = r % 2 ? xl : xr, e = r % 2 ? xr : xl;
+        a.push([s, y, z], [s + (e - s) * 0.5, y, z], [e, y, z]);
+        if (r < rows - 1) a.push([e + (e > s ? 0.1 : -0.1), y + (y1 - y0) / (rows - 1) / 2, z]);
+      }
+      return a;
+    }
+
+    // 1. Walls
+    box('wall', 0.3, 5, 2.2, 0, 0, 0);
+    box('wall', 4.4, 5, 0.12, -2.35, 0, -1.04);
+    box('wall', 4.4, 0.12, 2.2, -2.35, -2.44, 0);
+    box('wall', 3.9, 0.16, 1.7, 2.1, -2.2, 0);
+    function label(txt, col, x, y) {
+      var c = document.createElement('canvas'); c.width = 512; c.height = 96;
+      var g = c.getContext('2d'); g.font = 'bold 58px Arial'; g.textAlign = 'center'; g.fillStyle = col; g.fillText(txt, 256, 66);
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); s.scale.set(3.2, 0.6, 1); s.position.set(x, y, 0.9); pivot.add(s);
+    }
+    label('ROOM 27\u00B0C', '#0d3f60', -2.3, -1.7); label('STREET 40\u00B0C', '#c0452f', 2.2, 1.9);
+
+    // 2. Evaporator
+    var evPts = snake(-3.85, -0.9, 1.1, 1.75, 4, -0.1), evC = curve(evPts); tube('evap', evC, 0.07);
+    for (var f = 0; f < 30; f++) box('evap', 0.015, 0.95, 0.34, -3.78 + f * 0.0965, 1.42, -0.1, finMat);
+    // 3. Compressor
+    add('comp', new THREE.CylinderGeometry(0.42, 0.42, 1.0, 32), 3.3, -1.45, 0);
+    var dome = new THREE.SphereGeometry(0.42, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    add('comp', dome, 3.3, -0.95, 0).scale.y = 0.5;
+    var db = add('comp', dome, 3.3, -1.95, 0); db.rotation.x = Math.PI; db.scale.y = 0.3;
+    add('comp', new THREE.CylinderGeometry(0.15, 0.15, 0.7, 18), 2.78, -1.5, 0.25);
+    // 4. Condenser
+    var coPts = snake(0.95, 2.6, 0.05, -1.7, 7, -0.4), coC = curve(coPts); tube('cond', coC, 0.07);
+    for (f = 0; f < 22; f++) box('cond', 0.015, 2.0, 0.3, 1.0 + f * 0.074, -0.83, -0.4, finMat);
+    // 5. Valve
+    var vb = add('valve', new THREE.CylinderGeometry(0.15, 0.15, 0.45, 20), 0.72, -1.7, 0.2); vb.rotation.z = Math.PI / 2;
+    add('valve', new THREE.CylinderGeometry(0.1, 0.17, 0.3, 20), 0.72, -1.45, 0.2);
+    add('valve', new THREE.SphereGeometry(0.13, 16, 12), 0.72, -1.27, 0.2);
+
+    // 6. Loop pipes
+    var hotC = curve([[3.3, -0.75, 0], [3.3, -0.35, -0.05], [3.2, 0.02, -0.25], [2.9, 0.08, -0.4], [2.6, 0.05, -0.4]]);
+    var liqC = curve([[0.95, -1.7, -0.4], [0.8, -1.76, -0.2], [0.98, -1.74, 0.1], [0.94, -1.7, 0.2], [0.72, -1.7, 0.2]]);
+    var coldC = curve([[0.72, -1.7, 0.2], [0.42, -1.68, 0.2], [0.33, -1.4, 0.2], [0.33, 0.2, 0.2], [0.25, 0.5, 0.2], [-0.25, 0.55, 0.2], [-0.5, 0.75, 0.1], [-0.6, 1.05, -0.05], [-0.9, 1.1, -0.1]]);
+    var sucC = curve([[-0.9, 1.75, -0.1], [-0.5, 1.65, 0.1], [-0.38, 1.2, 0.4], [-0.3, 0.8, 0.5], [0.1, 0.72, 0.5], [0.5, 0.6, 0.5], [0.62, 0.3, 0.5], [0.9, 0.14, 0.45], [2.5, 0.14, 0.45], [2.75, 0.0, 0.4], [2.78, -0.4, 0.3], [2.78, -1.2, 0.25]]);
+    [hotC, liqC, coldC, sucC].forEach(function (c, n) { tube('pipe', c, n === 1 || n === 2 ? 0.05 : 0.075); });
+
+    // Refrigerant dots: colour and size show the state
+    var SEG = [[hotC, 0xff3b2f, 0.13], [coC, 0xff7a2f, 0.12], [liqC, 0xffa62b, 0.09], [coldC, 0x1f5fff, 0.09], [evC, 0x3f9bff, 0.11], [sucC, 0x9fdcff, 0.13]];
+    var total = 0; SEG.forEach(function (s) { s.len = s[0].getLength(); s.start = total; total += s.len; s.mat = new THREE.MeshBasicMaterial({ color: s[1] }); });
+    var dots = [], dotG = new THREE.SphereGeometry(1, 12, 10);
+    for (var d = 0; d < 64; d++) { var m = new THREE.Mesh(dotG, SEG[0].mat); pivot.add(m); dots.push(m); }
+
+    // 7. Fans
+    var ofan = new THREE.Group(); ofan.position.set(1.72, -0.85, 0.3); L.fan.g.add(ofan);
+    var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.18, 20), L.fan.mat); hub.rotation.x = Math.PI / 2; hub.userData.key = 'fan'; ofan.add(hub);
+    for (f = 0; f < 3; f++) {
+      var arm = new THREE.Group(); arm.rotation.z = f * Math.PI * 2 / 3; ofan.add(arm);
+      var sh = new THREE.Shape(); sh.moveTo(0.1, -0.08); sh.quadraticCurveTo(0.45, -0.35, 0.78, -0.22); sh.quadraticCurveTo(0.84, 0.1, 0.7, 0.32); sh.quadraticCurveTo(0.4, 0.2, 0.1, 0.1);
+      var bl = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), L.fan.mat); bl.rotation.x = 0.3; bl.userData.key = 'fan'; arm.add(bl);
+    }
+    var blower = new THREE.Group(); blower.position.set(-2.35, 0.78, 0.22); L.fan.g.add(blower);
+    for (f = 0; f < 12; f++) { var a = f / 12 * Math.PI * 2, bb = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.09, 0.025), L.fan.mat); bb.position.set(0, Math.cos(a) * 0.17, Math.sin(a) * 0.17); bb.rotation.x = a + 0.5; bb.userData.key = 'fan'; blower.add(bb); }
+    [-1.45, 0, 1.45].forEach(function (x) { var r = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.03, 24), L.fan.mat); r.rotation.z = Math.PI / 2; r.position.x = x; r.userData.key = 'fan'; blower.add(r); });
+    // Air arrows
+    var airs = [], coneG = new THREE.ConeGeometry(0.11, 0.3, 12);
+    [-3.4, -2.35, -1.3].forEach(function (x, n) { airs.push({ from: [x, 0.5, 0.5], to: [x, -0.6, 1.3], off: n / 3, c: 0x3f9bff }); });
+    [[1.2, -0.5], [2.2, -0.5], [1.72, -1.4]].forEach(function (p, n) { airs.push({ from: [p[0], p[1], 0.7], to: [p[0], p[1], 2.2], off: n / 3, c: 0xe2553f }); });
+    airs.forEach(function (o) {
+      o.m = new THREE.Mesh(coneG, new THREE.MeshBasicMaterial({ color: o.c, transparent: true }));
+      o.a = new THREE.Vector3().fromArray(o.from); o.b = new THREE.Vector3().fromArray(o.to);
+      o.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), o.b.clone().sub(o.a).normalize()); L.fan.g.add(o.m);
+    });
+
+    // 8. Covers and drain
+    var CM = L.cover.mat; CM.transparent = true;
+    var trim = new THREE.MeshStandardMaterial({ color: 0x4a525a, transparent: true, roughness: 0.8 });
+    box('cover', 3.5, 1.4, 1.05, -2.37, 1.35, 0.02);
+    box('cover', 3.0, 0.1, 0.5, -2.37, 0.64, 0.33, trim);
+    box('cover', 3.55, 2.35, 1.35, 2.25, -0.92, 0);
+    for (f = 1; f <= 5; f++) add('cover', new THREE.TorusGeometry(f * 0.17, 0.018, 8, 40), 1.72, -0.85, 0.7, trim);
+    [0, Math.PI / 2].forEach(function (r) { box('cover', 1.7, 0.03, 0.03, 1.72, -0.85, 0.7, trim).rotation.z = r; });
+    box('drain', 3.1, 0.07, 0.45, -2.37, 0.87, -0.2);
+    tube('drain', curve([[-0.85, 0.86, -0.2], [-0.5, 0.6, -0.2], [-0.2, 0.35, -0.2], [0.2, 0.28, -0.2], [0.27, 0.0, -0.2], [0.27, -1.9, -0.2]]), 0.05);
+    var drop = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), new THREE.MeshBasicMaterial({ color: 0x3f9bff })); L.drain.g.add(drop);
+
+    var coverV = 0.25, real = false, playing = !reduced, clock = 0;
+    function setCover() {
+      CM.opacity = coverV; trim.opacity = coverV; CM.depthWrite = trim.depthWrite = coverV > 0.97;
+      L.cover.g.visible = step >= 8 && coverV > 0.01;
+    }
+    var fade = null;
+    function applyStep(animate) {
+      Object.keys(L).forEach(function (k) { L[k].g.visible = L[k].step <= step; L[k].mat.emissive.setHex(0); });
+      fade = animate && !reduced ? performance.now() : null;
+      setCover(); selected = null; showCaption();
+    }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(300, w * 0.86)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      var dist = Math.max(5.9 / Math.tan(18 * Math.PI / 180) * 0.62, 4.75 / Math.tan(18 * Math.PI / 180) / camera.aspect);
+      camera.position.set(0.5, dist * 0.16, dist); camera.lookAt(-0.12, 0, 0); camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === el) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function shown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(Object.keys(L).map(function (k) { return L[k].g; }), true).filter(function (h) { return h.object.userData.key && shown(h.object) && (coverV > 0.6 || h.object.userData.key !== 'cover'); });
+      Object.keys(L).forEach(function (k) { L[k].mat.emissive.setHex(0); });
+      fade = null;
+      selected = hits.length ? hits[0].object.userData.key : null;
+      if (selected) L[selected].mat.emissive.setHex(0x4a3000);
+      showCaption();
+    }
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; applyStep(true); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    $('realBtn').addEventListener('click', function () {
+      real = !real; this.setAttribute('aria-pressed', real ? 'true' : 'false');
+      Object.keys(L).forEach(function (k) { L[k].mat.color.setHex(real ? L[k].real : L[k].col); });
+    });
+    var playBtn = $('playBtn');
+    function showPlay() { playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false'); }
+    playBtn.addEventListener('click', function () { playing = !playing; showPlay(); }); showPlay();
+    $('cover').addEventListener('input', function () { coverV = this.value / 100; $('coverVal').textContent = this.value; setCover(); });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    var last = performance.now(), tmp = new THREE.Vector3();
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!visible) return;
+      if (playing) clock += dt;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.2;
+      ofan.rotation.z = -clock * 7; blower.rotation.x = clock * 7;
+      dots.forEach(function (m, n) {
+        m.visible = step >= 6; if (!m.visible) return;
+        var s = (clock * 1.3 + n / dots.length * total) % total, k = SEG.length - 1;
+        while (SEG[k].start > s) k--;
+        SEG[k][0].getPointAt(Math.min(1, (s - SEG[k].start) / SEG[k].len), tmp);
+        m.position.copy(tmp); m.material = SEG[k].mat; m.scale.setScalar(SEG[k][2]);
+      });
+      airs.forEach(function (o) { var u = (clock * 0.6 + o.off) % 1; o.m.position.lerpVectors(o.a, o.b, u); o.m.material.opacity = Math.sin(u * Math.PI); });
+      drop.position.set(0.27, -1.9 - ((clock * 0.8) % 1) * 0.25, -0.2);
+      if (fade !== null) {
+        var q = Math.min(1, (t - fade) / 1400), glow = Math.sin(q * Math.PI);
+        Object.keys(L).forEach(function (k) { if (L[k].step === step) L[k].mat.emissive.setRGB(0.4 * glow, 0.27 * glow, 0); });
+        if (q >= 1) fade = null;
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false); requestAnimationFrame(loop);
+  }
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D model could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['realBtn', 'playBtn'].forEach(function (id) { $(id).disabled = true; });
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); $('cover').disabled = true; } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); $('cover').disabled = true; } });
+    showCaption(); $('cover').disabled = true;
+  }
+  init3D();
+
+  // ---------- Chapter 4: heat pump model ----------
+  // Cold coil = set - 15, hot coil = street + 12. COP = half of the ideal (Carnot) value.
+  function ac(out, set) {
+    var load = 1800 + 100 * (out - set), tc = set - 15 + 273, th = out + 12 + 273, cop = 0.5 * tc / (th - tc);
+    return { load: load, cop: cop, w: load / cop };
+  }
+  var outT = $('outT'), setT = $('setT');
+  function updateAC() {
+    var o = +outT.value, s = +setT.value, r = ac(o, s), ref = ac(o, 24), units = r.w * 8 / 1000;
+    $('outTVal').textContent = o; $('setTVal').textContent = s;
+    var k = 340 / 7000, a = r.load * k, b = r.w * k;
+    $('bRoom').setAttribute('width', a.toFixed(1)); $('bElec').setAttribute('x', (10 + a).toFixed(1)); $('bElec').setAttribute('width', b.toFixed(1)); $('bOut').setAttribute('width', (a + b).toFixed(1));
+    $('cop').textContent = r.cop.toFixed(1); $('acW').textContent = Math.round(r.w / 10) * 10 + ' W';
+    $('acCost').textContent = '\u20B9' + Math.round(units * 7);
+    var pc = Math.round((r.w / ref.w - 1) * 100);
+    $('acCmp').textContent = pc === 0 ? 'same' : (pc > 0 ? '+' + pc + '%' : '\u2212' + (-pc) + '%');
+    $('acCalc').textContent = 'Heat to carry: ' + r.load + ' W. ' + r.load + ' \u00F7 ' + r.cop.toFixed(1) + ' = about ' + Math.round(r.w / 10) * 10 + ' W of electricity. Dumped outside: about ' + Math.round((r.load + r.w) / 10) * 10 + ' W.';
+  }
+  outT.addEventListener('input', updateAC); setT.addEventListener('input', updateAC); updateAC();
+
+  // ---------- Chapter 5: heat count ----------
+  var SET = {
+    open: ['FRIDGE', 300, 120, false, 'The kitchen gains 120 W, nonstop. It is like leaving two old 60 W bulbs on. The front feels cool, but the back gives out more heat than the front takes.'],
+    shut: ['FRIDGE', 60, 40, false, 'Normal life. A little heat leaks into the fridge, and the fridge pumps it back out, plus its own power. So even a closed fridge warms the kitchen slightly.'],
+    inside: ['AC', 3500, 900, false, 'A very expensive heater. The cold side and the hot side are in the same room. The room gains 900 W, as if you had a room heater on.'],
+    split: ['AC', 3500, 900, true, 'Now it works. The hot side is on the street, so none of the heat comes back. The room loses 3,500 W and the street gets 4,400 W.']
+  };
+  var setupBtns = all('#setupBtns button');
+  function fmt(n) { return Math.abs(n).toLocaleString('en-IN') + ' W'; }
+  function showSetup(k) {
+    var s = SET[k], out = s[1] + s[2], back = s[3] ? 0 : out, net = back - s[1];
+    $('machT').textContent = s[0]; $('mach').setAttribute('transform', s[3] ? 'translate(100,0)' : '');
+    $('inFlow').setAttribute('d', s[3] ? 'M60,100 L210,100' : 'M36,100 L112,100');
+    $('outFlow').setAttribute('d', s[3] ? 'M286,100 L346,100' : 'M186,100 L238,100');
+    $('inLab').setAttribute('x', s[3] ? 130 : 70); $('outLab').setAttribute('x', s[3] ? 318 : 214);
+    $('elLab').setAttribute('x', s[3] ? 250 : 150); $('elLab').setAttribute('y', s[3] ? 166 : 144);
+    $('inLab').textContent = fmt(s[1]); $('outLab').textContent = fmt(out); $('elLab').textContent = '+ ' + s[2] + ' W power';
+    $('sIn').textContent = fmt(s[1]); $('sOut').textContent = fmt(back); $('sNet').textContent = (net > 0 ? '+' : '\u2212') + fmt(net);
+    $('sStatus').className = 'status ' + (net > 0 ? 'bad' : 'ok'); $('sStatus').textContent = s[4];
+  }
+  setupBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(setupBtns, b); showSetup(b.getAttribute('data-k')); }); });
+  showSetup('open');
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal'), btns = all('button', tf);
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pressOne(btns, b);
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // ---------- Monthly exam ----------
+  var EXAM = [
+    ['Tyres, Day 1', 'One wheel carries 350 kg and the air pushes 2.3 kg on each square cm. How big is the flat patch?', '350 \u00F7 2.3 = about 150 cm\u00B2, the size of a postcard. The tyre squashes until the patch is big enough.'],
+    ['Brakes, Day 2', 'You go from 40 to 80 km/h. How much longer is your braking distance?', '4 times. It grows with speed times speed. All that movement energy must become heat in the discs.'],
+    ['Engine, Day 4', 'Name the four strokes. Which one gives power?', 'Suck, squeeze, bang, blow. Only the bang pushes the piston.'],
+    ['EVs, Day 6', 'You must add 31.5 kWh and the charger gives 6 kW. How long does it take?', '31.5 \u00F7 6 = about 5 hours. kWh is the size of the bucket. kW is the speed of the tap.'],
+    ['Safety, Day 7', 'Why is a car that crumples safer than one that stays stiff?', 'Crushing makes the stop take longer. A longer stop means a smaller force on your body.'],
+    ['Money, Day 8', 'A bank gives a \u20B96 lakh loan. Whose savings did it use?', 'Nobody\'s. The bank creates a new deposit and a new loan at the same moment. Paying the loan back destroys that money.'],
+    ['Inflation, Day 9', 'At 6% inflation, how long until prices double?', 'About 12 years. Rule of 72: 72 \u00F7 6 = 12.'],
+    ['Funds, Day 12', 'Why do most expert-run funds lose to a simple index fund over 10 years?', 'Together the experts are the market, so before fees they earn the average. After higher fees, most end up below it.'],
+    ['Insurance, Day 13', 'Why does an insurer need lakhs of buyers, not ten?', 'With many buyers, bad luck averages out and the total claims become predictable. That is the law of large numbers.'],
+    ['Sleep, Day 16', 'Which two forces make you sleepy?', 'Sleep pressure (adenosine builds up while you are awake) and the body clock.'],
+    ['Immunity, Day 18', 'Why are you sick for a week the first time, but not the second?', 'The first time, only a few B cells fit the germ and they need days to multiply. Later, memory cells are ready.'],
+    ['Heart, Day 19', 'Why is the left side of the heart thicker than the right?', 'The left side pushes blood around the whole body. The right side only sends it to the lungs next door.'],
+    ['GPS, Day 24', 'Why does your phone need four satellites, not three?', 'Three for your position, and one more to fix the error of your phone\'s cheap clock.'],
+    ['UPI, Day 28', 'In the two seconds after you pay \u20B910 by UPI, who is holding the money?', 'Nobody in between. Your bank subtracts, the shop\'s bank adds, and the banks settle the difference later.'],
+    ['Join three days', 'Brakes (2), petrol engine (4) and AC (30). What happens to the energy at the end, in all three?', 'It becomes heat in the surroundings. Energy is never lost. It only spreads out as heat, which is much harder to use again.']
+  ];
+  var N = EXAM.length;
+  EXAM.forEach(function (q, n) {
+    var d = document.createElement('details'); d.setAttribute('data-q', 'e' + (n + 1));
+    d.innerHTML = '<summary>' + (n + 1) + '. (' + q[0] + ') ' + q[1] + '</summary><p>' + q[2] + '</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div>';
+    all('button', d).forEach(function (b) { b.addEventListener('click', function () { store.set(P + 'e' + (n + 1), b.getAttribute('data-r')); marks[n] = b.getAttribute('data-r'); examScore(); }); });
+    $('examList').appendChild(d);
+  });
+  var marks = EXAM.map(function (q, n) { return store.get(P + 'e' + (n + 1)); });
+  function examScore() {
+    var got = 0, done = 0;
+    all('#examList details').forEach(function (d, n) {
+      all('button', d).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-r') === marks[n] ? 'true' : 'false'); });
+      if (marks[n] === '0' || marks[n] === '1') { done++; if (marks[n] === '1') got++; }
+    });
+    $('examScore').textContent = 'Score: ' + got + ' / ' + N;
+    $('examNote').textContent = done < N ? (N - done) + ' still to mark.' :
+      got >= 13 ? 'Strong. The first month is in your head, not only on this site.' :
+      got >= 9 ? 'Decent, with holes. Redo the recall quiz of each lesson you missed. Do it this week, not someday.' :
+      'Be honest with yourself: you read a lot and kept little. Skip nothing new, but redo two old recall quizzes a day until you have caught up.';
+  }
+  examScore();
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
