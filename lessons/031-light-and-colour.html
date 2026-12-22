@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 31: Light and colour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 31 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.mix circle { mix-blend-mode: screen; transition: opacity .3s; }
+.mix.paint circle { mix-blend-mode: multiply; }
+.mix g { isolation: isolate; }
+.swatch { width: 100%; height: 64px; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; font-weight: 700; transition: background .3s; }
+@media (prefers-reduced-motion: reduce) { .mix circle, .swatch { transition: none; } }
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 31 of 365</span>
+    <span class="chip">Week 5: Physics of daily life</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why does a red kurta look black under green light?</h1>
+  <p class="lead">Today you will split sunlight inside a raindrop, mix colours the way your phone screen does, and find out why the sky is blue but the sunset is orange.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You are at a sangeet. Your friend wears a bright red kurta. The DJ switches every light in the hall to pure green.</p>
+  <p class="say"><b>What colour does the kurta look now?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Still red. Red is the colour of the cloth.</button>
+    <button type="button" data-a="0">Green, like the light.</button>
+    <button type="button" data-a="1">Almost black.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Light is a wave. Colour is its size.</h2>
+  <p>Drop a stone in a pond. Rings of waves spread out. Light also travels as waves, but tiny ones, and very fast: about <b>3 lakh km every second</b>.</p>
+  <p>The gap from one wave top to the next is the <b>wavelength</b>. For light it is about 400 to 700 <b>nanometres</b> (nm). A nanometre is a millionth of a millimetre.</p>
+  <p>Your hair is about 70,000 nm thick. 70,000 &divide; 550 = about 127. So over a hundred light waves fit across one hair.</p>
+  <p>Here is the key idea: <b>your eye turns wavelength into colour</b>. Long waves look red. Short waves look violet. Slide and watch:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 160" role="img" aria-labelledby="wTitle">
+      <title id="wTitle">A light wave whose length changes with the slider, and a rainbow bar showing where that wavelength sits</title>
+      <defs><linearGradient id="specGrad" x1="0" x2="1"></linearGradient></defs>
+      <path id="wave" d="" fill="none" stroke-width="4" stroke-linecap="round"/>
+      <line id="wlA" x1="0" x2="0" y1="18" y2="28" stroke="var(--ink)" stroke-width="1.5"/>
+      <line id="wlB" x1="0" x2="0" y1="18" y2="28" stroke="var(--ink)" stroke-width="1.5"/>
+      <line id="wlM" x1="0" x2="0" y1="23" y2="23" stroke="var(--ink)" stroke-width="1.5"/>
+      <text id="wlLab" x="180" y="14" text-anchor="middle" class="plotlab">one wavelength</text>
+      <rect x="20" y="108" width="320" height="14" rx="3" fill="var(--line)"/>
+      <rect id="specBar" x="20" y="108" width="320" height="14" rx="3" fill="url(#specGrad)"/>
+      <g id="wlMark"><path d="M0,104 L-6,96 L6,96 Z" fill="var(--ink)"/></g>
+      <text x="20" y="138" class="plotlab">300 nm</text>
+      <text x="340" y="138" text-anchor="end" class="plotlab">1000 nm</text>
+      <text x="51" y="154" text-anchor="middle" class="plotlab">UV</text>
+      <text x="270" y="154" text-anchor="middle" class="plotlab">infrared</text>
+    </svg>
+  </div>
+  <label for="wl" class="ctrl">
+    <span><b>Wavelength:</b> <span id="wlVal" class="mono">550</span> nm</span>
+    <input id="wl" type="range" min="300" max="1000" step="5" value="550">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Your eye sees</div><div class="big" id="wlName">Green</div></div>
+    <div class="tile"><div class="small">Waves across one hair</div><div class="big" id="wlHair">127</div></div>
+    <div class="tile"><div class="small">Wiggles per second</div><div class="big" id="wlFreq">545 lakh crore</div></div>
+  </div>
+  <div id="wlStatus" class="status ok"></div>
+  <p>Your eye has only three kinds of colour sensors, called <b>cones</b>. One kind likes long waves (red). One likes middle waves (green). One likes short waves (blue). Every colour you see is your brain comparing those three. Your camera copies this with red, green and blue filters (Day 27).</p>
+  <details>
+    <summary>Quick check: what colour is sunlight?</summary>
+    <p>All of them at once. Mixed together, they look white. In 1666 Isaac Newton split sunlight with a glass prism, and then joined the colours back into white with a second prism.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Colour is what is left over</h2>
+  <p>A red kurta does not make red light. Its dye <b>eats</b> (absorbs) most colours and turns them into a little heat. It <b>throws back</b> (reflects) only the red part. That red reaches your eye.</p>
+  <p>So the colour is not only in the cloth. It needs the right light too. Pick a light and a thing:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="oTitle">
+      <title id="oTitle">A lamp shines on an object. Bars show which colours arrive and which colours bounce back to your eye.</title>
+      <circle id="lamp" cx="80" cy="22" r="14" stroke="var(--ink)" stroke-width="1.5"/>
+      <path id="beam" d="M68,30 L20,150 L140,150 L92,30 Z" opacity="0.28"/>
+      <path id="obj" d="M50,95 L65,88 L72,96 L88,96 L95,88 L110,95 L118,112 L106,118 L104,170 L56,170 L54,118 L42,112 Z" stroke="var(--ink)" stroke-width="1.5"/>
+      <text id="objLab" x="80" y="190" text-anchor="middle" class="svlab">RED KURTA</text>
+      <text x="200" y="22" class="svlab">LIGHT ARRIVING</text>
+      <g id="barsIn"></g>
+      <text x="200" y="112" class="svlab">BOUNCES TO YOUR EYE</text>
+      <g id="barsOut"></g>
+    </svg>
+  </div>
+  <div class="row" id="lightBtns" role="group" aria-label="Light">
+    <button type="button" data-l="1,1,1" data-c="#FFFFFF" aria-pressed="true">White light</button>
+    <button type="button" data-l="1,0,0" data-c="#FF2A2A">Red</button>
+    <button type="button" data-l="0,1,0" data-c="#2ADF4A">Green</button>
+    <button type="button" data-l="0,0,1" data-c="#3A5BFF">Blue</button>
+    <button type="button" data-l="1,0.55,0" data-c="#FF9A1F">Orange street lamp</button>
+  </div>
+  <div class="row" id="thingBtns" role="group" aria-label="Thing">
+    <button type="button" data-r="0.85,0.06,0.05" data-n="RED KURTA" aria-pressed="true">Red kurta</button>
+    <button type="button" data-r="0.08,0.55,0.1" data-n="GREEN LEAF">Green leaf</button>
+    <button type="button" data-r="0.9,0.9,0.88" data-n="WHITE PAPER">White paper</button>
+    <button type="button" data-r="0.07,0.15,0.6" data-n="BLUE JEANS">Blue jeans</button>
+    <button type="button" data-r="0.9,0.8,0.08" data-n="YELLOW BANANA">Banana</button>
+  </div>
+  <div id="oStatus" class="status ok" aria-live="polite"></div>
+  <p>White paper is "white" because it throws back almost everything. Black cloth is "black" because it eats almost everything. That eaten light becomes heat, so a black shirt gets hotter in the sun.</p>
+  <h3>Your phone screen does it the other way round</h3>
+  <p>A screen does not throw light back. It <b>makes</b> light. Every dot has three tiny lamps: red, green and blue. It mixes them by <b>adding</b> light. Paint and printer ink do the opposite. Each ink <b>takes away</b> some colours. Tap the colours:</p>
+  <div class="fig">
+    <svg class="mix" id="mix" viewBox="0 0 300 190" role="img" aria-labelledby="mTitle">
+      <title id="mTitle">Three overlapping circles. On a screen they add light. As paint they take light away.</title>
+      <rect id="mixBg" x="0" y="0" width="300" height="190" rx="12" fill="#000"/>
+      <g>
+        <circle id="m0" cx="150" cy="68" r="52"/>
+        <circle id="m1" cx="118" cy="122" r="52"/>
+        <circle id="m2" cx="182" cy="122" r="52"/>
+      </g>
+    </svg>
+  </div>
+  <div class="row" id="mixMode" role="group" aria-label="Mixing">
+    <button type="button" data-m="screen" aria-pressed="true">Screen (adds light)</button>
+    <button type="button" data-m="paint">Paint (takes light away)</button>
+  </div>
+  <div class="row" id="mixBtns" role="group" aria-label="Colours"></div>
+  <p class="note" id="mixNote"></p>
+</section>
+
+<!-- CHAPTER 3: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>How does one raindrop split sunlight?</h2>
+  <p>To see a rainbow, the sun must be <b>behind</b> you and the rain in <b>front</b>. Each drop is a tiny glass ball. Light goes in, bounces off the back, and comes out towards you.</p>
+  <p>Press <b>Next</b> to add one part. <b>Drag sideways</b> to turn it. Tap a part to name it. The sun is far away on the right.</p>
+  <div class="stage" id="stage"><span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span></div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+    <button type="button" id="playBtn" aria-pressed="true">Pause</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Cut the drop open: <span id="cutVal" class="mono">0</span>&deg;</span>
+    <input id="cut" type="range" min="0" max="180" step="5" value="0">
+  </label>
+  <p class="small">Teaching colours spread the colours 4 times wider, so you can see them. "Real colours" shows the true spread: less than 2&deg;. A real drop is 1 to 2 mm wide, and you stand many metres away.</p>
+  <h3>Why exactly 42&deg;?</h3>
+  <p>Sunlight hits each drop all over its face. Move the point where the light hits, and watch the angle it comes back at. These numbers come from the real bending rule (Snell's law) for water:</p>
+  <label for="hit" class="ctrl">
+    <span><b>Sunlight hits the drop</b> <span id="hitVal" class="mono">86</span>% of the way from the centre to the edge</span>
+    <input id="hit" type="range" min="0" max="99" step="1" value="86">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Red comes back at</div><div class="big"><span id="aRed">42.4</span>&deg;</div></div>
+    <div class="tile"><div class="small">Violet comes back at</div><div class="big"><span id="aVio">40.6</span>&deg;</div></div>
+  </div>
+  <div id="hitStatus" class="status ok" aria-live="polite"></div>
+  <p>The angle never goes above about 42&deg; for red. Light from many hit points piles up just below that limit, like cars bunching at a speed breaker. So that angle is bright. That bright ring of angles is the rainbow.</p>
+  <details>
+    <summary>Quick check: why is a rainbow a curve, not a straight band?</summary>
+    <p>Every drop that sits 42&deg; away from the point straight opposite the sun sends you red. All such drops make a circle around that point. The ground cuts off the bottom, so you see an arc. From a plane you can sometimes see the full circle.</p>
+  </details>
+</section>
+
+<!-- WATCH 1 -->
+<section class="card">
+  <span class="num">WATCH (27 MIN, FOR THE WEEKEND)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/24GfgNtnjXc" title="What They (Probably) Don't Teach You About Rainbows At School, by Veritasium" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=24GfgNtnjXc" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>What They (Probably) Don't Teach You About Rainbows At School</b><br><span style="color:#C3CAD1;font-size:.9rem">Veritasium, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Long, so save it for a free evening. Each time he asks a question, pause and answer it with what you learned in Chapter 3.</span>
+  </a>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Why is the sky blue, but the sunset orange?</h2>
+  <p>Air is made of tiny molecules. They are much smaller than a light wave. When light hits one, the molecule shakes and throws the light off in a new direction. This is called <b>scattering</b>.</p>
+  <p>Short waves get thrown much more. The rule is 1 &divide; wavelength<sup>4</sup>. Blue at 450 nm against red at 650 nm: (650 &divide; 450)<sup>4</sup> = about <b>4.4 times</b> more scattering for blue.</p>
+  <p>Think of a crowded railway platform. Small children (blue) get pushed sideways easily. Big adults (red) push straight through. A short walk: most people get through. A long walk: mostly adults arrive.</p>
+  <p>Now move the sun down to the horizon:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 210" role="img" aria-labelledby="sTitle">
+      <title id="sTitle">The sun at the chosen height. The sky colour and the sun's colour change as the light crosses more air.</title>
+      <defs><linearGradient id="skyGrad" x1="0" x2="0" y1="0" y2="1"><stop id="skyTop" offset="0" stop-color="#3E80D6"/><stop id="skyLow" offset="1" stop-color="#AACDF0"/></linearGradient></defs>
+      <rect id="skyRect" x="0" y="0" width="360" height="180" rx="10" fill="url(#skyGrad)"/>
+      <path id="airPath" d="" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 5" fill="none" opacity="0.6"/>
+      <circle id="sunDisk" cx="180" cy="40" r="15" stroke="rgba(0,0,0,.25)" stroke-width="1"/>
+      <rect x="0" y="170" width="360" height="40" rx="6" fill="#4C5B3C"/>
+      <circle cx="180" cy="172" r="5" fill="#1C1F23"/>
+      <text x="188" y="194" class="svlab" fill="#F3F4F1" style="fill:#F3F4F1">YOU</text>
+      <text id="airLab" x="12" y="20" class="svlab" style="fill:#F3F4F1"></text>
+    </svg>
+  </div>
+  <label for="sunH" class="ctrl">
+    <span><b>Sun height above the horizon:</b> <span id="sunHVal" class="mono">60</span>&deg;</span>
+    <input id="sunH" type="range" min="0" max="90" step="1" value="60">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Air crossed, compared to noon overhead</div><div class="big"><span id="am">1.2</span> &times;</div></div>
+    <div class="tile"><div class="small">Blue that gets through</div><div class="big"><span id="tB">78</span>%</div></div>
+    <div class="tile"><div class="small">Red that gets through</div><div class="big"><span id="tR">94</span>%</div></div>
+  </div>
+  <div id="sunStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Model: clean air only, using the 1 &divide; wavelength<sup>4</sup> rule and the standard formula for the air path. Dust and smoke make real Indian sunsets redder and the noon sky paler.</p>
+  <details>
+    <summary>Quick check: then why are clouds white?</summary>
+    <p>Cloud droplets are much bigger than a light wave. Big things scatter all colours about equally. All colours together look white. Thick smog makes the sky pale and white-grey for the same reason.</p>
+  </details>
+  <details>
+    <summary>Quick check: violet waves are even shorter. Why is the sky not violet?</summary>
+    <p>Sunlight has less violet than blue to begin with, and your eyes are weak at seeing violet. Your brain mixes the scattered light and calls it sky blue.</p>
+  </details>
+</section>
+
+<!-- WATCH 2 -->
+<section class="card">
+  <span class="num">WATCH (2 MIN)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/NafbGOQBlQs" title="Why is the Sun Yellow and the Sky Blue?, by minutephysics" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=NafbGOQBlQs" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Why is the Sun Yellow and the Sky Blue?</b><br><span style="color:#C3CAD1;font-size:.9rem">minutephysics, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch now, right after Chapter 4. It is fast. Watch it twice. The second time, pause and say what happens to the blue before he does.</span>
+  </a>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why does a hot tawa glow red, but the sun white?</h2>
+  <p>Everything warm gives off light. Even you, at 37 &deg;C. But your glow is <b>infrared</b>: waves too long for your eyes. A thermal camera can see it.</p>
+  <p>Heat something more, and two things happen. It gives off much more light. And the waves get <b>shorter</b>. The peak wavelength follows a simple rule:</p>
+  <p class="note"><b>Peak wavelength (nm) = 2,898,000 &divide; temperature in kelvin.</b> Kelvin = &deg;C + 273. The sun's surface is about 5,772 K. 2,898,000 &divide; 5,772 = about 500 nm. Right in the middle of what your eye sees.</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="gTitle">
+      <title id="gTitle">The glow curve of a hot object. The coloured band is the light your eye can see.</title>
+      <rect id="visBand" x="0" y="20" width="10" height="120" fill="url(#specGrad)" opacity="0.55"/>
+      <path id="planck" d="" fill="var(--warn)" fill-opacity="0.18" stroke="var(--warn)" stroke-width="2"/>
+      <line id="peakLine" x1="0" x2="0" y1="20" y2="140" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <text id="peakLab" x="0" y="14" text-anchor="middle" class="plotlab">peak</text>
+      <line x1="20" x2="340" y1="140" y2="140" stroke="var(--muted)"/>
+      <text x="20" y="156" class="plotlab">0</text>
+      <text x="126" y="156" text-anchor="middle" class="plotlab">1000 nm</text>
+      <text x="233" y="156" text-anchor="middle" class="plotlab">2000 nm</text>
+      <text x="340" y="156" text-anchor="end" class="plotlab">3000 nm</text>
+    </svg>
+  </div>
+  <div class="swatch" id="glow">Glow colour</div>
+  <label for="temp" class="ctrl">
+    <span><b>Temperature:</b> <span id="tempVal" class="mono">2700</span> K <span class="small">(<span id="tempC">2427</span> &deg;C)</span></span>
+    <input id="temp" type="range" min="300" max="7000" step="10" value="2700">
+  </label>
+  <div class="row" id="tBtns">
+    <button type="button" data-t="310">Your body</button>
+    <button type="button" data-t="900">Red-hot tawa</button>
+    <button type="button" data-t="2700">Old bulb filament</button>
+    <button type="button" data-t="5772">Sun's surface</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Peak wavelength</div><div class="big"><span id="peak">1073</span> nm</div></div>
+    <div class="tile"><div class="small">Share that is visible light</div><div class="big"><span id="visPct">7</span>%</div></div>
+  </div>
+  <div id="tStatus" class="status ok" aria-live="polite"></div>
+  <p>Now you see why old yellow bulbs wasted so much power. At 2,700 K only about 7% of the glow is light you can see. The rest is heat. An LED makes light without getting that hot, so about 8 to 9 W gives the light an old 60 W bulb gave.</p>
+  <p>The "2700K" or "6500K" on an LED box borrows this idea. 2700K means "the colour of something glowing at 2,700 K": warm and yellow. 6500K means a bluish daylight white. The LED itself is not that hot.</p>
+  <details>
+    <summary>Quick check: artists call red "warm" and blue "cool". Does physics agree?</summary>
+    <p>No, the opposite. Red glow means "only a few hundred degrees". Blue-white means very hot. The hottest stars look blue.</p>
+  </details>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Mix all the paint colours together and you get white."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Each paint eats some colours. Mix them all, and almost every colour is eaten. You get a muddy brown-black. Mixing <b>light</b> gives white.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"The sky is blue because it reflects the sea."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The sky over the Thar desert is just as blue. The air itself scatters blue light. If anything, the sea looks blue partly because it reflects the sky.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"A black shirt gets hotter in the sun than a white one."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="t">True. Black eats nearly all the light and turns it into heat. White throws most of it back. That is why cricket whites and white kurtas make sense in May.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four things to try at home</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Open a white page on your phone. Put one small drop of water on the screen and look closely. The drop works like a lens. Find the red, green and blue dots.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Make a rainbow. On a sunny morning or evening, stand with the sun behind you and spray a fine mist from a hose or spray bottle. Your shadow's head points at the rainbow's centre.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Find an LED bulb box or the label on the bulb. Read the "K" number. Which rooms in your home have warm light and which have cool light?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Watch one sunset from start to end. Note the sun's colour 30 minutes before it sets, and again at the horizon. Do not look straight at the sun when it is high.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why does a red kurta look black in green light?</summary><p>The dye throws back only red, and the green light has no red in it. The green is eaten. Almost nothing bounces back to your eye.</p></details>
+  <details><summary>2. Why is red always on the outside of a rainbow?</summary><p>Water bends violet a little more. Red comes back at about 42&deg;, violet at about 40&deg;. So the drops that send red to your eye sit a little higher in the sky.</p></details>
+  <details><summary>3. Why is the sun orange at sunset?</summary><p>Its light crosses far more air. Air scatters short blue waves much more (1 &divide; wavelength<sup>4</sup>), so most blue is thrown away on the way. Mostly orange and red reach you.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 30, Heat and AC/fridges):</b></p>
+  <details><summary>4. Why does an open fridge make a closed kitchen hotter?</summary><p>It only carries heat from its front to its back, and both are in the kitchen. Its motor adds heat on top. An AC needs its hot side outside.</p></details>
+  <details><summary>5. What does the expansion valve do?</summary><p>It is a narrow gap that drops the pressure. The liquid partly boils at once and becomes very cold, about 7 &deg;C, ready to take heat from the room.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 24, GPS):</b></p>
+  <details><summary>6. A satellite signal arrives 70 ms late. How far away is the satellite?</summary><p>Light goes about 300 km in 1 ms. 70 &times; 300 = about 21,000 km. (Same light speed as today: 3 lakh km a second.)</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 1, Tyres):</b></p>
+  <details><summary>7. Where do you find your car's correct tyre pressure? Why not on the tyre?</summary><p>On the sticker inside the driver's door frame. The number on the tyre is the most it can safely hold, not the right pressure for your car.</p></details>
+  <details><summary>8. At what groove depth is a car tyre finished? When do experts suggest changing it if you drive a lot in heavy rain?</summary><p>1.6 mm is the legal end. For lots of monsoon driving, many experts say about 3 mm.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what colour is, why things have colour, how a raindrop splits light, why the sky is blue and the sunset orange, and why hot things glow.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Light is a wave, and colour is..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 23, mobile networks:</b> radio is the same kind of wave as light, only much longer. A 1800 MHz 4G wave: 300,000,000 &divide; 1,800,000,000 = about 17 cm.</li>
+    <li><b>Day 27, cameras:</b> the red, green and blue filters on each pixel copy the three cones in your eye.</li>
+    <li><b>Day 30, heat:</b> "radiation", the third way heat travels, is the infrared glow from Chapter 5. It is how the sun warms you across empty space.</li>
+    <li><b>Tomorrow, sound:</b> also a wave, but a push through air. Unlike light, it cannot cross empty space. Why do you see lightning before you hear thunder?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Colours and wavelengths (rough borders)</caption>
+        <thead><tr><th>Colour</th><th>Wavelength</th></tr></thead>
+        <tbody>
+          <tr><td>Violet</td><td class="mono">380 to 450 nm</td></tr>
+          <tr><td>Blue</td><td class="mono">450 to 495 nm</td></tr>
+          <tr><td>Green</td><td class="mono">495 to 570 nm</td></tr>
+          <tr><td>Yellow</td><td class="mono">570 to 590 nm</td></tr>
+          <tr><td>Orange</td><td class="mono">590 to 620 nm</td></tr>
+          <tr><td>Red</td><td class="mono">620 to 750 nm</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">How hot, what glow (rounded)</caption>
+        <thead><tr><th>Thing</th><th>Temperature</th><th>Looks</th></tr></thead>
+        <tbody>
+          <tr><td>Your body</td><td class="mono">310 K</td><td>no visible glow</td></tr>
+          <tr><td>Iron just starting to glow</td><td class="mono">about 800 K</td><td>dull red</td></tr>
+          <tr><td>Candle flame</td><td class="mono">about 1,900 K</td><td>orange-yellow</td></tr>
+          <tr><td>Old bulb filament</td><td class="mono">about 2,700 K</td><td>warm yellow-white</td></tr>
+          <tr><td>Sun's surface</td><td class="mono">about 5,772 K</td><td>white</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Speed of light:</b> about 3,00,000 km per second in air. In water it slows to about 3/4 of that. The ratio (1.33 for water, about 1.5 for glass, 2.42 for diamond) is called the refractive index.</li>
+      <li><b>Bending (refraction):</b> light turns when it enters something at a slant and slows down. Short waves turn a little more. That splitting is called dispersion.</li>
+      <li><b>Rainbow:</b> red at about 42&deg;, violet at about 40&deg; from the point opposite the sun. A fainter second bow sits near 51&deg; with the colours flipped (two bounces inside the drop).</li>
+      <li><b>Screen colours (adding):</b> red, green, blue. Red + green = yellow. All three = white.</li>
+      <li><b>Ink colours (taking away):</b> cyan, magenta, yellow, plus black (CMYK in a printer).</li>
+      <li><b>Infrared:</b> longer than red. TV remotes, thermal cameras, heat from a tawa. <b>Ultraviolet:</b> shorter than violet. Causes sunburn.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://en.wikipedia.org/wiki/Rayleigh_scattering">Wikipedia: Rayleigh scattering</a> (1 &divide; wavelength<sup>4</sup>)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Air_mass_(astronomy)">Wikipedia: Air mass</a> (Kasten and Young formula)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Wien%27s_displacement_law">Wikipedia: Wien's displacement law</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Rainbow">Wikipedia: Rainbow</a> (42&deg; and 40&deg; angles)</li>
+      <li><a href="https://metoffice.gov.uk/learning/optics/rainbows/how-are-rainbows-formed">Met Office: How are rainbows formed?</a></li>
+      <li><a href="https://spaceplace.nasa.gov/blue-sky/">NASA Space Place: Why is the sky blue?</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="030-heat-ac-and-fridges.html">&larr; Day 30: Heat and AC/fridges</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 32, Sound (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl31-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function pressOne(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+  var NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessBtns = all('#guess button');
+  guessBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pressOne(guessBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      $('guessOut').hidden = false;
+      $('guessOut').innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'It looks <b>almost black</b>. The cloth can only throw back red light. Green light has no red in it, so nothing comes back to your eye. Chapter 2 lets you try it.';
+    });
+  });
+
+  // ---------- Wavelength to colour (Bruton's approximation) ----------
+  function wlRGB(l) {
+    var r = 0, g = 0, b = 0;
+    if (l >= 380 && l < 440) { r = (440 - l) / 60; b = 1; }
+    else if (l < 490 && l >= 440) { g = (l - 440) / 50; b = 1; }
+    else if (l < 510 && l >= 490) { g = 1; b = (510 - l) / 20; }
+    else if (l < 580 && l >= 510) { r = (l - 510) / 70; g = 1; }
+    else if (l < 645 && l >= 580) { r = 1; g = (645 - l) / 65; }
+    else if (l <= 750 && l >= 645) { r = 1; }
+    var f = 0;
+    if (l >= 380 && l < 420) f = 0.3 + 0.7 * (l - 380) / 40;
+    else if (l >= 420 && l <= 700) f = 1;
+    else if (l > 700 && l <= 750) f = 0.3 + 0.7 * (750 - l) / 50;
+    function c(v) { return Math.round(255 * Math.pow(v * f, 0.8)); }
+    return [c(r), c(g), c(b)];
+  }
+  function rgbStr(a) { return 'rgb(' + a[0] + ',' + a[1] + ',' + a[2] + ')'; }
+  // Spectrum gradient, shared by chapter 1 (300 to 1000 nm across the bar)
+  var sg = $('specGrad');
+  for (var l = 300; l <= 1000; l += 10) {
+    var col = (l < 380 || l > 750) ? 'rgba(0,0,0,0)' : rgbStr(wlRGB(l));
+    sg.appendChild(svgEl('stop', { offset: ((l - 300) / 700).toFixed(3), 'stop-color': col }));
+  }
+  function colourName(l) {
+    if (l < 380) return 'Nothing'; if (l < 450) return 'Violet'; if (l < 495) return 'Blue'; if (l < 570) return 'Green';
+    if (l < 590) return 'Yellow'; if (l < 620) return 'Orange'; if (l <= 750) return 'Red'; return 'Nothing';
+  }
+  var wl = $('wl');
+  function updateWl() {
+    var L = +wl.value, px = L / 10, invisible = L < 380 || L > 750;
+    $('wlVal').textContent = L;
+    var d = 'M20,60';
+    for (var x = 20; x <= 340; x += 2) d += ' L' + x + ',' + (60 - 26 * Math.sin((x - 20) / px * Math.PI * 2)).toFixed(1);
+    var w = $('wave'); w.setAttribute('d', d);
+    w.setAttribute('stroke', invisible ? 'var(--muted)' : rgbStr(wlRGB(L)));
+    w.setAttribute('stroke-dasharray', invisible ? '4 6' : 'none');
+    // one wavelength bracket: from first crest to the next
+    var x0 = 20 + px / 4, x1 = x0 + px;
+    $('wlA').setAttribute('x1', x0); $('wlA').setAttribute('x2', x0);
+    $('wlB').setAttribute('x1', x1); $('wlB').setAttribute('x2', x1);
+    $('wlM').setAttribute('x1', x0); $('wlM').setAttribute('x2', x1);
+    $('wlLab').setAttribute('text-anchor', 'start'); $('wlLab').setAttribute('x', (x1 + 6).toFixed(1)); $('wlLab').setAttribute('y', 27);
+    $('wlMark').setAttribute('transform', 'translate(' + (20 + (L - 300) / 700 * 320).toFixed(1) + ',0)');
+    $('wlName').textContent = invisible ? 'Nothing' : colourName(L);
+    $('wlHair').textContent = Math.round(70000 / L);
+    var thz = 299792 / L; // terahertz
+    $('wlFreq').textContent = Math.round(thz) + ' lakh crore';
+    var st = $('wlStatus');
+    if (L < 380) { st.className = 'status bad'; st.textContent = 'Ultraviolet. Too short for your eyes. It still reaches your skin, and it causes sunburn.'; }
+    else if (L > 750) { st.className = 'status bad'; st.textContent = 'Infrared. Too long for your eyes. You feel it as heat from a tawa or the sun. Your TV remote uses it too.'; }
+    else { st.className = 'status ok'; st.textContent = colourName(L) + '. Your eye can see this. ' + (L < 500 ? 'Short waves: the blue-violet end.' : L > 600 ? 'Long waves: the red end.' : 'Middle waves: the eye is most sensitive here.'); }
+  }
+  wl.addEventListener('input', updateWl); updateWl();
+
+  // ---------- Chapter 2: seen colour = light x reflectance ----------
+  var lightBtns = all('#lightBtns button'), thingBtns = all('#thingBtns button'), lightB = lightBtns[0], thingB = thingBtns[0];
+  function nums(s) { return s.split(',').map(Number); }
+  var BARC = ['#E5372B', '#2FB54A', '#3A5BFF'], BARN = ['Red', 'Green', 'Blue'];
+  function drawBars(g, vals, y0) {
+    while (g.firstChild) g.removeChild(g.firstChild);
+    vals.forEach(function (v, i) {
+      var y = y0 + i * 24;
+      g.appendChild(svgEl('rect', { x: 248, y: y, width: 100, height: 16, rx: 3, fill: 'var(--line)' }));
+      if (v > 0.005) g.appendChild(svgEl('rect', { x: 248, y: y, width: (100 * v).toFixed(1), height: 16, rx: 3, fill: BARC[i] }));
+      var t = svgEl('text', { x: 200, y: y + 12, 'class': 'plotlab' }); t.textContent = BARN[i]; g.appendChild(t);
+    });
+  }
+  function updateObj() {
+    var Lc = nums(lightB.getAttribute('data-l')), R = nums(thingB.getAttribute('data-r'));
+    var out = Lc.map(function (v, i) { return v * R[i]; });
+    $('lamp').setAttribute('fill', lightB.getAttribute('data-c'));
+    $('beam').setAttribute('fill', lightB.getAttribute('data-c'));
+    $('obj').setAttribute('fill', rgbStr(out.map(function (v) { return Math.round(255 * Math.pow(v, 0.7)); })));
+    $('objLab').textContent = thingB.getAttribute('data-n');
+    drawBars($('barsIn'), Lc, 32); drawBars($('barsOut'), out, 122);
+    var tot = out[0] + out[1] + out[2], inTot = Lc[0] + Lc[1] + Lc[2], pct = Math.round(tot / inTot * 100);
+    var st = $('oStatus'), name = thingB.textContent.toLowerCase();
+    if (pct < 10) { st.className = 'status bad'; st.textContent = 'Almost black. Only ' + pct + '% bounces back. The ' + name + ' eats this light because the colour it can throw back is not in the lamp.'; }
+    else { st.className = 'status ok'; st.textContent = pct + '% of the light bounces back. The ' + name + ' throws back the colours shown in the lower bars. That mix is the colour you see.'; }
+  }
+  lightBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(lightBtns, b); lightB = b; updateObj(); }); });
+  thingBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(thingBtns, b); thingB = b; updateObj(); }); });
+  updateObj();
+
+  // Mixing circles
+  var MODES = {
+    screen: { bg: '#000000', cols: ['#FF0000', '#00FF00', '#0000FF'], names: ['Red', 'Green', 'Blue'] },
+    paint: { bg: '#FFFFFF', cols: ['#00FFFF', '#FF00FF', '#FFFF00'], names: ['Cyan', 'Magenta', 'Yellow'] }
+  };
+  var mode = 'screen', on = [true, true, true];
+  var modeBtns = all('#mixMode button');
+  function mixNote() {
+    var n = on.filter(Boolean).length, m = MODES[mode], s = on.map(function (v, i) { return v ? m.names[i] : null; }).filter(Boolean);
+    var txt;
+    if (mode === 'screen') {
+      txt = n === 0 ? 'All lamps off: black. A screen showing black is just off.' :
+        n === 3 ? 'Red + green + blue = <b>white</b>. Where all three lamps overlap, every cone in your eye fires. Your phone shows white this way.' :
+        n === 2 ? s.join(' + ') + ' light. Look where they overlap. Red + green makes <b>yellow</b>, though no yellow lamp exists. Your brain is fooled.' :
+        'Only ' + s[0].toLowerCase() + ' light.';
+    } else {
+      txt = n === 0 ? 'No ink: white paper, which throws back everything.' :
+        n === 3 ? 'All three inks: almost <b>black</b>. Each ink eats one colour, so together they eat nearly everything. Printers add real black ink to save colour ink.' :
+        n === 2 ? s.join(' + ') + ' ink. Each one eats a colour. What is left in the overlap is the only colour neither ink eats.' :
+        'Only ' + s[0].toLowerCase() + ' ink. It eats one colour and throws back the rest.';
+    }
+    $('mixNote').innerHTML = txt;
+  }
+  function drawMix() {
+    var m = MODES[mode];
+    $('mix').classList.toggle('paint', mode === 'paint');
+    $('mixBg').setAttribute('fill', m.bg);
+    [0, 1, 2].forEach(function (i) { var c = $('m' + i); c.setAttribute('fill', m.cols[i]); c.style.opacity = on[i] ? 1 : 0; });
+    var box = $('mixBtns'); box.innerHTML = '';
+    m.names.forEach(function (nm, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = nm; b.setAttribute('aria-pressed', on[i] ? 'true' : 'false');
+      b.addEventListener('click', function () { on[i] = !on[i]; drawMix(); }); box.appendChild(b);
+    });
+    mixNote();
+  }
+  modeBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(modeBtns, b); mode = b.getAttribute('data-m'); on = [true, true, true]; drawMix(); }); });
+  drawMix();
+
+  // ---------- Chapter 3: raindrop physics (2D, unit circle, light travels towards -x) ----------
+  function refract(d, N, eta) {
+    var c = -(d[0] * N[0] + d[1] * N[1]), k = 1 - eta * eta * (1 - c * c);
+    if (k < 0) return null;
+    var f = eta * c - Math.sqrt(k); return [eta * d[0] + f * N[0], eta * d[1] + f * N[1]];
+  }
+  function dropPath(b, n) {
+    var P1 = [Math.sqrt(1 - b * b), b], d1 = refract([-1, 0], P1, 1 / n);
+    var t = -2 * (P1[0] * d1[0] + P1[1] * d1[1]), P2 = [P1[0] + t * d1[0], P1[1] + t * d1[1]];
+    var dt = d1[0] * P2[0] + d1[1] * P2[1], d2 = [d1[0] - 2 * dt * P2[0], d1[1] - 2 * dt * P2[1]];
+    t = -2 * (P2[0] * d2[0] + P2[1] * d2[1]); var P3 = [P2[0] + t * d2[0], P2[1] + t * d2[1]];
+    var d3 = refract(d2, [-P3[0], -P3[1]], n);
+    return { P1: P1, P2: P2, P3: P3, d3: d3, angle: Math.atan2(-d3[1], d3[0]) * 180 / Math.PI };
+  }
+  var N_RED = 1.331, N_GRN = 1.335, N_VIO = 1.343;
+  var hit = $('hit');
+  function updateHit() {
+    var b = +hit.value / 100, r = dropPath(b, N_RED), v = dropPath(b, N_VIO);
+    $('hitVal').textContent = hit.value;
+    $('aRed').textContent = r.angle.toFixed(1); $('aVio').textContent = v.angle.toFixed(1);
+    var st = $('hitStatus');
+    if (r.angle > 41.6) { st.className = 'status ok'; st.textContent = 'Rainbow zone. Near this hit point, the angle hardly changes, so light from a wide band of the drop comes out together. Bright.'; }
+    else { st.className = 'status bad'; st.textContent = 'Here the light comes back at ' + r.angle.toFixed(0) + '\u00B0, and the angle changes fast as you move. The light spreads thin. Too faint to see a colour band.'; }
+    if (window.__setHit) window.__setHit(b);
+  }
+  hit.addEventListener('input', updateHit);
+
+  var STEPS = [
+    { t: 'Sunlight', d: 'Sunlight comes from behind you. It is white: every colour mixed together. Its rays arrive almost parallel, because the sun is so far away.', w: 'Without the sun low behind you: no rainbow. At noon the bow would be below the ground. That is why rainbows come in the morning or evening.' },
+    { t: 'The raindrop', d: 'A falling drop is nearly a perfect ball of water, 1 to 2 mm wide. Big drops get a little flat at the bottom, like a bun.', w: 'Without drops: sunlight goes straight on. Nothing splits it.' },
+    { t: 'Bending in', d: 'Light slows down in water, to about 3/4 of its speed. Entering at a slant, it turns. Violet slows a tiny bit more, so it turns a tiny bit more. The colours start to separate.', w: 'Without this bending: all colours would stay together, as white.' },
+    { t: 'Bounce off the back', d: 'At the back wall of the drop, some light bounces, like off a mirror. Now it heads back towards the sun side, where you are standing.', w: 'Without the bounce: the light would carry on away from you. You would need to stand on the far side of the rain.' },
+    { t: 'Bending out', d: 'Leaving the drop, the light turns again. The colours spread even more. Red comes out at about 42\u00B0 from the sunlight line. Violet at about 40\u00B0.', w: 'Without this second bend: the colours would be too close together to tell apart.' },
+    { t: 'Your eye', d: 'One drop sends only one colour to your eye. Here, the green ray hits you. A drop a little higher sends you red. A drop a little lower sends violet.', w: 'This is why red is always on the outside of the bow and violet on the inside.' },
+    { t: 'The rainbow angle', d: 'The dashed line goes from your eye straight away from the sun. Every drop at about 42\u00B0 from this line sends you red. All those drops form a circle around it.', w: 'Without the ground in the way, you would see a full circle. From a plane, you sometimes do.' }
+  ];
+  var INFO = {
+    sun: ['Sunlight', 'White light: all colours mixed. Comes from behind you.'],
+    drop: ['Raindrop', 'A tiny ball of water that bends and bounces the light.'],
+    red: ['Red ray', 'Bends the least. Comes back at about 42\u00B0.'],
+    green: ['Green ray', 'In between. Comes back at about 41\u00B0.'],
+    violet: ['Violet ray', 'Bends the most. Comes back at about 40\u00B0.'],
+    eye: ['Your eye', 'Gets one colour from each drop. Drops at different heights send different colours.'],
+    angle: ['Rainbow angle', 'Measured from the line pointing straight away from the sun.']
+  };
+  var NSTEP = STEPS.length, step = location.hash === '#full' ? NSTEP : 1, selected = null;
+  var stepbar = $('stepbar'), cap = $('cap');
+  for (var i = 0; i < NSTEP; i++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span><span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Now move the "hit" slider below and watch the rays miss or hit your eye.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    all('i', stepbar).forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= NSTEP;
+  }
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.9));
+    var key = new THREE.DirectionalLight(0xffffff, 0.8); key.position.set(4, 8, 9); scene.add(key);
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var world = new THREE.Group(); world.position.set(-2.2, 1.65, 0); pivot.add(world);
+    var baseY = -0.15; pivot.rotation.y = baseY;
+
+    var real = false, playing = !reduced, clock = 0, cut = 0, b = 0.86;
+    var G = {}; ['sun', 'drop', 'in', 'bounce', 'out', 'eye', 'angle'].forEach(function (k, n) { G[k] = new THREE.Group(); G[k].userData.step = n + 1; world.add(G[k]); });
+    var RAYS = [
+      { key: 'red', n: N_RED, col: 0xff2b2b },
+      { key: 'green', n: N_GRN, col: 0x22c24a },
+      { key: 'violet', n: N_VIO, col: 0x8a3cff }
+    ];
+    RAYS.forEach(function (r) { r.mat = new THREE.MeshBasicMaterial({ color: r.col }); });
+    var sunMat = new THREE.MeshBasicMaterial({ color: 0xf0b020 });
+    var dropMat = new THREE.MeshStandardMaterial({ color: 0x7fc4ec, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+    var eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    var irisMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.4 });
+    var lineMat = new THREE.MeshBasicMaterial({ color: 0x1c1f23 });
+
+    function clear(g) { while (g.children.length) { var c = g.children.pop(); if (c.geometry) c.geometry.dispose(); } }
+    var up = new THREE.Vector3(0, 1, 0);
+    function seg(g, a, c, r, mat, keyName) {
+      var A = new THREE.Vector3(a[0], a[1], 0), C = new THREE.Vector3(c[0], c[1], 0), dir = C.clone().sub(A), len = dir.length();
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat);
+      m.position.copy(A).add(C).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(up, dir.normalize());
+      m.userData.key = keyName; g.add(m); return m;
+    }
+    function sprite(txt, col, x, y, w) {
+      var c = document.createElement('canvas'); c.width = 512; c.height = 96;
+      var g = c.getContext('2d'); g.font = 'bold 60px Arial'; g.textAlign = 'center'; g.fillStyle = col; g.fillText(txt, 256, 68);
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      s.scale.set(w || 2.4, (w || 2.4) * 96 / 512, 1); s.position.set(x, y, 0.3); s.userData.canvas = c; return s;
+    }
+    function setSprite(s, txt, col) {
+      var c = s.userData.canvas, g = c.getContext('2d'); g.clearRect(0, 0, 512, 96);
+      g.font = 'bold 60px Arial'; g.textAlign = 'center'; g.fillStyle = col; g.fillText(txt, 256, 68); s.material.map.needsUpdate = true;
+    }
+
+    // Drop (with cut-away)
+    function buildDrop() {
+      clear(G.drop);
+      var start = Math.PI / 2 + cut / 2, len = Math.PI * 2 - cut;
+      var m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32, cut > 0.01 ? start : 0, cut > 0.01 ? len : Math.PI * 2), dropMat);
+      m.userData.key = 'drop'; m.renderOrder = 2; G.drop.add(m);
+    }
+    // Eye: fixed where the green ray lands for the default hit point (teaching spread)
+    function nUse(n) { return real ? n : N_RED + (n - N_RED) * 4; }
+    var EYE = null;
+    function eyePos() { var p = dropPath(0.86, nUse(N_GRN)); return [p.P3[0] + 4.6 * p.d3[0], p.P3[1] + 4.6 * p.d3[1], p.d3]; }
+    var eyeG = new THREE.Group(); G.eye.add(eyeG);
+    var eb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), eyeMat); eb.userData.key = 'eye'; eyeG.add(eb);
+    var iris = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), irisMat); iris.userData.key = 'eye'; eyeG.add(iris);
+    var youLab = sprite('YOU', '#1C1F23', 0, 0, 2.2); G.eye.add(youLab);
+    var sunLab = sprite('SUNLIGHT', '#9a6a00', 4.6, 0, 2.8); G.sun.add(sunLab);
+    var angLab = sprite('42\u00B0', '#1C1F23', 0, 0, 2.6); G.angle.add(angLab);
+
+    var paths = [];
+    function buildRays() {
+      clear(G.in); clear(G.bounce); clear(G.out);
+      G.sun.children.slice().forEach(function (c) { if (c !== sunLab) { G.sun.remove(c); if (c.geometry) c.geometry.dispose(); } });
+      var e = eyePos(); EYE = e;
+      eyeG.position.set(e[0], e[1], 0);
+      iris.position.set(-e[2][0] * 0.22, -e[2][1] * 0.22, 0);
+      youLab.position.set(e[0] + 0.95, e[1] + 0.05, 0.3);
+      var P1 = [Math.sqrt(1 - b * b), b], start = [5.6, b];
+      seg(G.sun, start, P1, 0.06, sunMat, 'sun');
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 14), sunMat); cone.rotation.z = Math.PI / 2; cone.position.set(3.6, b, 0); cone.userData.key = 'sun'; G.sun.add(cone);
+      sunLab.position.set(4.4, b + 0.5, 0.3);
+      paths = [];
+      RAYS.forEach(function (r) {
+        var p = dropPath(b, nUse(r.n)), end = [p.P3[0] + 5.0 * p.d3[0], p.P3[1] + 5.0 * p.d3[1]];
+        seg(G.in, p.P1, p.P2, 0.035, r.mat, r.key);
+        seg(G.bounce, p.P2, p.P3, 0.035, r.mat, r.key);
+        seg(G.out, p.P3, end, 0.04, r.mat, r.key);
+        paths.push({ pts: [start, p.P1, p.P2, p.P3, end], mat: r.mat, angle: p.angle });
+      });
+      // Angle marker at the eye: dashed line pointing away from the sun (towards -x), and an arc
+      clear(G.angle); G.angle.add(angLab);
+      for (var x = e[0] - 0.4; x > e[0] - 4.6; x -= 0.5) seg(G.angle, [x, e[1]], [x - 0.28, e[1]], 0.018, lineMat, 'angle');
+      var aG = paths[1].angle * Math.PI / 180;
+      var arc = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.21, 32, 1, Math.PI - aG, aG), lineMat);
+      // The drop is up and to the left of the eye, at angle (180 - a) degrees; the dashed line is at 180 degrees
+      arc.position.set(e[0], e[1], 0); arc.userData.key = 'angle'; G.angle.add(arc);
+      setSprite(angLab, 'about ' + Math.round(dropPath(b, N_GRN).angle) + '\u00B0', '#1C1F23');
+      angLab.position.set(e[0] - 1.9, e[1] + 0.5, 0.3);
+    }
+    function setColours() {
+      sunMat.color.setHex(real ? 0xfff2b0 : 0xf0b020);
+      dropMat.color.setHex(real ? 0xe8f4ff : 0x7fc4ec); dropMat.opacity = real ? 0.18 : 0.32;
+    }
+    buildDrop(); buildRays();
+
+    // Pulses running along each ray
+    var pulses = RAYS.map(function (r) { var m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), r.mat); world.add(m); return m; });
+    function pointOn(pts, maxSeg, u) {
+      var lens = [], tot = 0;
+      for (var k = 0; k < maxSeg; k++) { var l = Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]); lens.push(l); tot += l; }
+      var s = u * tot;
+      for (k = 0; k < maxSeg; k++) { if (s <= lens[k] || k === maxSeg - 1) { var f = Math.min(1, s / lens[k]); return [pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f, k]; } s -= lens[k]; }
+    }
+
+    function applyStep() {
+      Object.keys(G).forEach(function (k) { G[k].visible = G[k].userData.step <= step; });
+      dropMat.emissive.setHex(0); eyeMat.emissive.setHex(0);
+      selected = null; showCaption();
+    }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(300, w * 0.86)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      var t = Math.tan(18 * Math.PI / 180), dist = Math.max(3.1 / t, 4.0 / t / camera.aspect) * 1.03;
+      camera.position.set(0, dist * 0.12, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === el) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function shown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(Object.keys(G).map(function (k) { return G[k]; }), true).filter(function (h) { return h.object.userData.key && shown(h.object); });
+      var nonDrop = hits.filter(function (h) { return h.object.userData.key !== 'drop'; });
+      var h = nonDrop[0] || hits[0];
+      dropMat.emissive.setHex(0); eyeMat.emissive.setHex(0);
+      selected = h ? h.object.userData.key : null;
+      if (selected === 'drop') dropMat.emissive.setHex(0x334455);
+      if (selected === 'eye') eyeMat.emissive.setHex(0x4a3000);
+      showCaption();
+    }
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; applyStep(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(); } });
+    $('realBtn').addEventListener('click', function () { real = !real; this.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); buildRays(); applyStep(); });
+    var playBtn = $('playBtn');
+    function showPlay() { playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false'); }
+    playBtn.addEventListener('click', function () { playing = !playing; showPlay(); }); showPlay();
+    $('cut').addEventListener('input', function () { $('cutVal').textContent = this.value; cut = this.value * Math.PI / 180; buildDrop(); });
+    window.__setHit = function (nb) { b = nb; buildRays(); applyStep(); };
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    var last = performance.now();
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!visible) return;
+      if (playing) clock += dt;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.22;
+      var maxSeg = step >= 5 ? 4 : step >= 4 ? 3 : step >= 3 ? 2 : 1;
+      var u = (clock * 0.32) % 1;
+      pulses.forEach(function (m, n) {
+        m.visible = step >= 1;
+        var p = pointOn(paths[n].pts, maxSeg, u);
+        m.position.set(p[0], p[1], 0);
+        m.material = p[2] === 0 ? sunMat : paths[n].mat;
+      });
+      renderer.render(scene, camera);
+    }
+    applyStep(); requestAnimationFrame(loop);
+  }
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D raindrop could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['realBtn', 'playBtn', 'cut'].forEach(function (id) { $(id).disabled = true; });
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+  updateHit();
+
+  // ---------- Chapter 4: Rayleigh scattering along the air path ----------
+  var TAU = { b: 0.097 * Math.pow(550 / 450, 4), g: 0.097, r: 0.097 * Math.pow(550 / 650, 4) };
+  function airMass(h) { return 1 / (Math.sin(h * Math.PI / 180) + 0.50572 * Math.pow(h + 6.07995, -1.6364)); }
+  var sunH = $('sunH');
+  function updateSun() {
+    var h = +sunH.value, am = airMass(h);
+    var T = { r: Math.exp(-TAU.r * am), g: Math.exp(-TAU.g * am), b: Math.exp(-TAU.b * am) };
+    $('sunHVal').textContent = h; $('am').textContent = am < 10 ? am.toFixed(1) : Math.round(am);
+    function pct(x) { return x >= 0.1 ? Math.round(x * 100) : x >= 0.001 ? (x * 100).toFixed(1) : (x * 100).toFixed(2); }
+    $('tB').textContent = pct(T.b); $('tR').textContent = pct(T.r);
+    // Sun disc colour: sunlight that survives, scaled so the brightest channel is 255
+    var mx = Math.max(T.r, T.g, T.b);
+    var sun = [T.r, T.g * 0.97, T.b * 0.92].map(function (v) { return Math.round(255 * Math.pow(v / mx, 0.6)); });
+    // Sky colour: blue when the sun is high; near the horizon the sky turns orange low down and darker blue above
+    var k = Math.max(0, Math.min(1, h / 20));
+    function mixC(a, c) { return a.map(function (v, i) { return Math.round(v + (c[i] - v) * k); }); }
+    $('skyTop').setAttribute('stop-color', rgbStr(mixC([46, 62, 112], [62, 128, 214])));
+    $('skyLow').setAttribute('stop-color', rgbStr(mixC([240, 140, 80], [170, 205, 240])));
+    var x = 180 - 150 * Math.cos(h * Math.PI / 180), y = 172 - 150 * Math.sin(h * Math.PI / 180);
+    $('sunDisk').setAttribute('cx', x.toFixed(1)); $('sunDisk').setAttribute('cy', Math.min(y, 160).toFixed(1));
+    $('sunDisk').setAttribute('fill', rgbStr(sun));
+    $('airPath').setAttribute('d', 'M' + x.toFixed(1) + ',' + Math.min(y, 160).toFixed(1) + ' L180,172');
+    $('airLab').textContent = h >= 30 ? '' : 'Long path through air';
+    var st = $('sunStatus');
+    if (h >= 30) { st.className = 'status ok'; st.textContent = 'Short path. Most colours get through, so the sun looks white. The blue that is thrown sideways fills the whole sky: blue sky.'; }
+    else if (h >= 6) { st.className = 'status ok'; st.textContent = 'Longer path. More blue is thrown away before it reaches you. The sun turns yellow, the sky goes paler.'; }
+    else { st.className = 'status bad'; st.textContent = 'Sunset. The light crosses ' + Math.round(am) + ' times more air than at noon overhead. Only ' + pct(T.b) + '% of the blue survives, but ' + pct(T.r) + '% of the red. Orange-red sun.'; }
+  }
+  sunH.addEventListener('input', updateSun); updateSun();
+
+  // ---------- Chapter 5: Planck glow and Wien's law ----------
+  var C2 = 1.4388e7; // nm K
+  function planck(l, T) { return Math.pow(l, -5) / (Math.exp(C2 / (l * T)) - 1); }
+  function visShare(T) {
+    var s = 0; for (var l = 380; l < 750; l++) s += planck(l, T);
+    return s / (Math.pow(T / C2, 4) * Math.pow(Math.PI, 4) / 15);
+  }
+  function bbRGB(T) { // Tanner Helland's fit
+    var t = T / 100, r, g, b;
+    r = t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.1332);
+    g = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755);
+    b = t >= 66 ? 255 : (t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04);
+    return [r, g, b].map(function (v) { return Math.max(0, Math.min(255, Math.round(v))); });
+  }
+  function xnm(l) { return 20 + l / 3000 * 320; }
+  $('visBand').setAttribute('x', xnm(380).toFixed(1)); $('visBand').setAttribute('width', (xnm(750) - xnm(380)).toFixed(1));
+  // The visible band uses the spectrum gradient made for 300 to 1000 nm; give it its own gradient instead
+  var vg = svgEl('linearGradient', { id: 'visGrad', x1: '0', x2: '1' });
+  for (var vl = 380; vl <= 750; vl += 10) vg.appendChild(svgEl('stop', { offset: ((vl - 380) / 370).toFixed(3), 'stop-color': rgbStr(wlRGB(vl)) }));
+  sg.parentNode.appendChild(vg); $('visBand').setAttribute('fill', 'url(#visGrad)');
+  var temp = $('temp'), tBtns = all('#tBtns button');
+  function updateTemp() {
+    var T = +temp.value, peak = 2898000 / T, pk = planck(Math.min(peak, 3000), T);
+    $('tempVal').textContent = T; $('tempC').textContent = (T - 273).toLocaleString('en-IN');
+    var d = 'M20,140';
+    for (var l = 20; l <= 3000; l += 20) d += ' L' + xnm(l).toFixed(1) + ',' + (140 - 115 * planck(l, T) / pk).toFixed(1);
+    d += ' L340,140 Z';
+    $('planck').setAttribute('d', d);
+    var px = xnm(Math.min(peak, 3000));
+    $('peakLine').setAttribute('x1', px.toFixed(1)); $('peakLine').setAttribute('x2', px.toFixed(1));
+    $('peakLab').setAttribute('x', Math.min(320, px).toFixed(1));
+    $('peakLab').textContent = peak > 3000 ? 'peak is far right (' + Math.round(peak).toLocaleString('en-IN') + ' nm)' : 'peak';
+    $('peak').textContent = Math.round(peak).toLocaleString('en-IN');
+    var vs = visShare(T) * 100;
+    $('visPct').textContent = vs >= 1 ? Math.round(vs) : vs >= 0.01 ? vs.toFixed(2) : (vs > 0 ? 'under 0.01' : '0');
+    var c = bbRGB(T), k = T < 750 ? 0 : Math.min(1, (T - 750) / 900);
+    var glow = $('glow');
+    glow.style.background = 'rgb(' + c.map(function (v) { return Math.round(20 + (v - 20) * k); }).join(',') + ')';
+    glow.style.color = k > 0.6 ? '#1C1F23' : '#C3CAD1';
+    glow.textContent = k === 0 ? 'No glow your eye can see (infrared only)' : 'Glow colour at ' + T.toLocaleString('en-IN') + ' K';
+    tBtns.forEach(function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-t') === T ? 'true' : 'false'); });
+    var st = $('tStatus');
+    if (T < 750) { st.className = 'status bad'; st.textContent = 'All infrared. You feel it as warmth, but you see nothing. In a dark room, this object is invisible.'; }
+    else if (T < 1500) { st.className = 'status ok'; st.textContent = 'Just the long red end reaches into what you can see. Dull red, like a red-hot tawa or iron in a blacksmith\'s fire.'; }
+    else if (T < 4000) { st.className = 'status ok'; st.textContent = 'Yellow-white. More colours now, but the peak is still in the infrared. Most of the energy leaves as heat.'; }
+    else { st.className = 'status ok'; st.textContent = 'White. The peak sits inside the visible band, so all colours come out strongly together.'; }
+  }
+  temp.addEventListener('input', updateTemp);
+  tBtns.forEach(function (b) { b.addEventListener('click', function () { temp.value = b.getAttribute('data-t'); updateTemp(); }); });
+  updateTemp();
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal'), btns = all('button', tf);
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pressOne(btns, b);
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
