@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 32: Sound</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 32 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.flash { opacity: 0; }
+.warnbox { border-left: 4px solid var(--warn); }
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 32 of 365</span>
+    <span class="chip">Week 5: Physics of daily life</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why do you see lightning before you hear thunder?</h1>
+  <p class="lead">Today you will watch air pass a push along, build your ear bone by bone, test the highest note you can hear, and hear an ambulance change its pitch.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">A monsoon storm. You see a flash of lightning over the city. You start counting. At <b>6 seconds</b>, the thunder booms.</p>
+  <p class="say"><b>How far away did the lightning strike?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">About 60 metres. Thunder is just slow to start.</button>
+    <button type="button" data-a="1">About 2 kilometres.</button>
+    <button type="button" data-a="0">About 20 kilometres.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Sound is a push passed along</h2>
+  <p>Think of a long queue at a railway ticket counter. Someone at the back pushes. Each person bumps the next one, then steps back. The <b>push</b> travels to the front. No person walks to the front.</p>
+  <p>Sound is the same. A speaker, a drum or your throat pushes the air next to it. That air pushes the next air. Squashed air (a <b>squeeze</b>) and loose air (a <b>stretch</b>) move outward, one after the other. That moving pattern is a <b>sound wave</b>.</p>
+  <p>Watch the red dot. It only wiggles back and forth. The squeeze moves on.</p>
+  <div class="fig">
+    <svg id="air" viewBox="0 0 360 150" role="img" aria-labelledby="airTitle">
+      <title id="airTitle">A speaker pushes rows of air molecules. Bunched-up squeezes travel to the right, while each molecule only wiggles in place.</title>
+      <rect id="spk" x="14" y="22" width="12" height="106" rx="3" fill="var(--rubber)"/>
+      <g id="dots"></g>
+      <text x="200" y="146" text-anchor="middle" class="plotlab">the squeezes move this way &rarr;  each dot stays near home</text>
+    </svg>
+  </div>
+  <div class="row">
+    <button type="button" id="airPlay" aria-pressed="true">Pause</button>
+  </div>
+  <p>Light needs nothing to travel in. Sound needs something to push: air, water, wood or steel. In empty space there is nothing to push, so there is no sound.</p>
+  <p>Passing a push from molecule to molecule is slow. In air, sound goes about <b>343 metres every second</b>. Light goes about <b>3 lakh km</b> every second (Day 31). That is almost a million times faster.</p>
+  <p>So the flash reaches you almost at once. The thunder walks. 343 &times; 6 = <b>2,058 m</b>. Roughly <b>3 seconds = 1 km</b>. Try it:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="ltTitle">
+      <title id="ltTitle">A storm cloud on the left, you on the right. After a flash, the sound wave spreads out and reaches you later.</title>
+      <rect x="0" y="0" width="360" height="150" rx="10" fill="var(--stage)"/>
+      <ellipse cx="60" cy="30" rx="50" ry="18" fill="var(--steel)"/>
+      <ellipse cx="90" cy="24" rx="34" ry="14" fill="var(--steel)"/>
+      <path id="bolt" class="flash" d="M64,44 L52,84 L66,84 L50,138 L82,74 L66,74 L78,44 Z" fill="var(--accent)"/>
+      <circle id="boom" cx="58" cy="138" r="0" fill="none" stroke="var(--water)" stroke-width="3" opacity="0"/>
+      <rect x="0" y="138" width="360" height="12" fill="#4C5B3C"/>
+      <circle cx="320" cy="124" r="6" fill="var(--ink)"/>
+      <rect x="316" y="129" width="8" height="10" rx="2" fill="var(--ink)"/>
+      <text x="320" y="112" text-anchor="middle" class="svlab">YOU</text>
+      <text id="ltCount" x="200" y="24" text-anchor="middle" class="svlab"></text>
+      <text id="ltDist" x="190" y="166" text-anchor="middle" class="plotlab">distance</text>
+    </svg>
+  </div>
+  <label for="secs" class="ctrl">
+    <span><b>Seconds from flash to thunder:</b> <span id="secsVal" class="mono">6</span> s</span>
+    <input id="secs" type="range" min="1" max="20" step="1" value="6">
+  </label>
+  <label for="airT" class="ctrl">
+    <span><b>Air temperature:</b> <span id="airTVal" class="mono">25</span> &deg;C</span>
+    <input id="airT" type="range" min="0" max="45" step="1" value="25">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Speed of sound</div><div class="big"><span id="vSnd">346</span> m/s</div></div>
+    <div class="tile"><div class="small">Lightning is</div><div class="big"><span id="ltKm">2.1</span> km away</div></div>
+    <div class="tile"><div class="small">Light took</div><div class="big"><span id="ltUs">7</span> &micro;s</div></div>
+  </div>
+  <div class="row"><button type="button" id="strike" class="primary">Strike!</button><span class="small">The wave is shown 4 times faster than real.</span></div>
+  <div id="ltStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Formula: speed = 331 + 0.6 &times; temperature in &deg;C. Warm air molecules already move faster, so they pass the push on sooner.</p>
+  <details>
+    <summary>Quick check: is sound faster in water or in air?</summary>
+    <p>Water, about 1,480 m/s. That is over 4 times faster. Water molecules are packed close and spring back hard. In steel, sound goes about 5,900 m/s. Put your ear on a railway track (only in a safe place) and you hear a train long before the air brings the sound.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>High or low? Loud or soft?</h2>
+  <p>A sound wave has two dials. Turn each one and listen.</p>
+  <p><b>Pitch</b> is how many squeezes reach your ear each second. We count it in <b>hertz</b> (Hz). A big ceiling fan's hum is low, around 50 to 100 Hz. A pressure cooker whistle is high, a few thousand Hz. Young ears hear from about 20 Hz up to about 20,000 Hz.</p>
+  <p><b>Loudness</b> is how hard each squeeze pushes. We count it in <b>decibels</b> (dB).</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 150" role="img" aria-labelledby="pwTitle">
+      <title id="pwTitle">The pressure wave for the chosen pitch and loudness. Taller means louder. More waves means higher pitch.</title>
+      <line x1="10" x2="350" y1="70" y2="70" stroke="var(--line)" stroke-width="1.5"/>
+      <path id="pw" d="" fill="none" stroke="var(--water)" stroke-width="3" stroke-linejoin="round"/>
+      <text x="12" y="14" class="plotlab">squeeze</text>
+      <text x="12" y="138" class="plotlab">stretch</text>
+      <text id="pwLab" x="348" y="146" text-anchor="end" class="plotlab"></text>
+    </svg>
+  </div>
+  <label for="freq" class="ctrl">
+    <span><b>Pitch:</b> <span id="freqVal" class="mono">440</span> Hz</span>
+    <input id="freq" type="range" min="0" max="1000" step="1" value="456">
+  </label>
+  <label for="db" class="ctrl">
+    <span><b>Loudness:</b> <span id="dbVal" class="mono">60</span> dB <span class="small" id="dbLike">(normal talking)</span></span>
+    <input id="db" type="range" min="0" max="140" step="1" value="60">
+  </label>
+  <div class="row">
+    <button type="button" id="toneBtn" class="primary">Play tone</button>
+    <span class="small">Start with your phone volume low. The tone always plays softly; the loudness slider only changes the numbers.</span>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">One wave is</div><div class="big" id="wlen">78 cm</div></div>
+    <div class="tile"><div class="small">Energy, compared to 60 dB</div><div class="big" id="eRel">1 &times;</div></div>
+    <div class="tile"><div class="small">Safe time per day</div><div class="big" id="safe">no limit</div></div>
+  </div>
+  <div id="dbStatus" class="status ok" aria-live="polite"></div>
+  <p>Decibels are not like kilograms. <b>Every 10 dB more means 10 times more energy.</b> Your ear hears that as about twice as loud. And every 3 dB more means double the energy.</p>
+  <p>That is why the safe time halves every 3 dB. A worker can take 85 dB for 8 hours. At 88 dB, only 4 hours. At 100 dB, 8 &divide; 32 = 15 minutes. (This is the NIOSH rule used for factory workers.)</p>
+  <details>
+    <summary>Quick check: why is a low note "longer" than a high note?</summary>
+    <p>Each wave travels at 343 m/s. More waves each second means each wave must be shorter. Length = 343 &divide; pitch. At 20 Hz: 343 &divide; 20 = 17 m, longer than a bus. At 20,000 Hz: 1.7 cm, about a fingernail. Long waves bend around walls easily. That is why you hear only the bass from a wedding next door.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 3: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Build your ear, part by part</h2>
+  <p>The wave is now at your ear. It is a tiny push in the air. How does it become "that is my mother calling"?</p>
+  <p>Press <b>Next</b> to add one part. <b>Drag sideways</b> to turn it. Tap a part to name it. The camera moves closer as the parts get smaller.</p>
+  <div class="stage" id="stage"><span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span></div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="playBtn" aria-pressed="true">Pause</button>
+    <button type="button" id="viewBtn" aria-pressed="false">Whole ear</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="explode" class="ctrl">
+    <span class="small">Pull the parts apart: <span id="explodeVal" class="mono">0</span>%</span>
+    <input id="explode" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small">Sizes are true to life: the canal is about 2.5 cm, the stirrup about 3 mm. The movement is made much bigger so you can see it. For a quiet sound, the eardrum moves less than the width of an atom.</p>
+  <h3>Why do we need three tiny bones?</h3>
+  <p>Your cochlea is full of <b>liquid</b>. Air is thin. Liquid is heavy. When sound in air hits water, about 99.9% of it bounces off. That is why you cannot hear people talking at the poolside when you are under water.</p>
+  <p>The bones fix this. The eardrum is about <b>20 times bigger</b> than the stirrup's footplate. The same push on a 20 times smaller area makes 20 times more pressure. It is like a stiletto heel on a soft floor: same weight, much deeper dent. The hammer also works as a lever, about 1.3 times. 20 &times; 1.3 = about <b>26 times</b> more pressure in theory.</p>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (SHORT, AFTER CHAPTER 3)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/LkGOGzpbrCk" title="The science of hearing, by Douglas L. Oliver, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=LkGOGzpbrCk" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The science of hearing</b><br><span style="color:#C3CAD1;font-size:.9rem">Douglas L. Oliver, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch it now, after you built the ear. Pause when the wave reaches the eardrum, and name the next three parts before the video does.</span>
+  </a>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>How does your ear know high from low?</h2>
+  <p>Imagine the cochlea unrolled. It becomes a tube about <b>35 mm long</b>, as long as your thumb. Along it runs a soft strip, the <b>basilar membrane</b>. About 15,000 <b>hair cells</b> sit on it, like a row of tiny brushes.</p>
+  <p>The strip is narrow and stiff near the stirrup. It is wide and floppy at the far end. Think of a veena: thin tight strings ring high, thick loose strings ring low. So each pitch shakes one spot most. High notes shake the start. Low notes travel to the end.</p>
+  <p>Your brain reads <b>which</b> hair cells fire. That is how it knows the pitch. Slide and see the spot:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 140" role="img" aria-labelledby="coTitle">
+      <title id="coTitle">The cochlea unrolled into a strip. A glowing spot shows where the chosen pitch shakes it most.</title>
+      <defs><linearGradient id="bmGrad" x1="0" x2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity="0.35"/><stop offset="1" stop-color="var(--water)" stop-opacity="0.35"/></linearGradient></defs>
+      <path d="M30,62 L330,48 L330,92 L30,78 Z" fill="url(#bmGrad)" stroke="var(--muted)" stroke-width="1"/>
+      <path id="bmWave" d="" fill="none" stroke="var(--warn)" stroke-width="2.5"/>
+      <circle id="bmSpot" cx="100" cy="70" r="9" fill="var(--warn)" opacity="0.8"/>
+      <text x="30" y="40" class="svlab">START (near the stirrup)</text>
+      <text x="330" y="36" text-anchor="end" class="svlab">FAR END</text>
+      <text x="30" y="104" class="plotlab">narrow, stiff: high notes</text>
+      <text x="330" y="112" text-anchor="end" class="plotlab">wide, floppy: low notes</text>
+      <text id="bmLab" x="180" y="134" text-anchor="middle" class="plotlab"></text>
+    </svg>
+  </div>
+  <label for="cf" class="ctrl">
+    <span><b>Pitch:</b> <span id="cfVal" class="mono">1000</span> Hz</span>
+    <input id="cf" type="range" min="0" max="1000" step="1" value="535">
+  </label>
+  <div class="row">
+    <button type="button" id="cfTone" class="primary">Play this pitch</button>
+    <button type="button" data-f="100">Man's voice (100 Hz)</button>
+    <button type="button" data-f="3000">Cooker whistle (3,000 Hz)</button>
+    <button type="button" data-f="15000">Mosquito-high (15,000 Hz)</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Spot from the start</div><div class="big"><span id="cfMm">18</span> mm</div></div>
+    <div class="tile"><div class="small">Hair cells used for this</div><div class="big" id="cfZone">middle</div></div>
+  </div>
+  <div id="cfStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Formula: the Greenwood map for the human cochlea, pitch = 165.4 &times; (10<sup>2.1 x</sup> &minus; 0.88), where x is the share of the way from the far end.</p>
+  <h3>The one-way door</h3>
+  <p>Every sound you have ever heard passed the start of the strip. So those hair cells get the most wear. Loud sound can bend them so hard that they break. In humans, hair cells <b>do not grow back</b>.</p>
+  <p>That is why hearing loss usually starts with high notes. Many adults over 25 can no longer hear above about 15,000 to 17,000 Hz. Use the slider to find your own top note. Phone speakers may not play very high notes well, so use earphones at low volume.</p>
+  <p class="note warnbox"><b>After a loud wedding or Diwali night</b>, your ears may ring and sounds feel dull. The ringing fades in a day or two. But some hair cells, or their links to the nerve, may already be gone. Repeat it for years and the loss adds up.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why does an ambulance siren drop as it passes?</h2>
+  <p>Stand by the road. An ambulance comes towards you: "neee". It passes: "nyooo". The siren did not change. What changed?</p>
+  <p>Each squeeze leaves the siren from a new spot, because the ambulance moves. In front, the squeezes get <b>bunched</b>: more reach you each second, so the pitch is higher. Behind, they get <b>spread out</b>: lower pitch. This is the <b>Doppler effect</b>. Watch the rings:</p>
+  <div class="fig">
+    <svg id="dop" viewBox="0 0 360 170" role="img" aria-labelledby="dpTitle">
+      <title id="dpTitle">A moving siren sends out sound rings. Rings bunch up in front and spread out behind.</title>
+      <rect x="0" y="0" width="360" height="170" rx="10" fill="var(--stage)"/>
+      <g id="rings"></g>
+      <rect x="0" y="118" width="360" height="22" fill="var(--steel)" opacity="0.5"/>
+      <g id="amb"><rect x="-16" y="102" width="32" height="18" rx="3" fill="#FFFFFF" stroke="var(--ink)" stroke-width="1.5"/><rect x="-4" y="96" width="8" height="6" rx="1" fill="var(--warn)"/><rect x="-3" y="106" width="6" height="10" fill="var(--warn)"/><rect x="-8" y="109" width="16" height="4" fill="var(--warn)"/></g>
+      <circle cx="180" cy="152" r="5" fill="var(--ink)"/>
+      <text x="190" y="156" class="svlab">YOU</text>
+    </svg>
+  </div>
+  <label for="vs" class="ctrl">
+    <span><b>Speed:</b> <span id="vsVal" class="mono">60</span> km/h</span>
+    <input id="vs" type="range" min="0" max="1100" step="10" value="60">
+  </label>
+  <div class="row">
+    <button type="button" id="passBtn" class="primary">Hear it pass</button>
+    <button type="button" data-v="60">Ambulance in town</button>
+    <button type="button" data-v="130">Express train</button>
+    <button type="button" data-v="900">Jet plane</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Siren itself</div><div class="big">700 Hz</div></div>
+    <div class="tile"><div class="small">Coming towards you</div><div class="big"><span id="fIn">735</span> Hz</div></div>
+    <div class="tile"><div class="small">Going away</div><div class="big"><span id="fOut">668</span> Hz</div></div>
+  </div>
+  <div id="dpStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">In the drawing, the vehicle moves 3 times faster than real (up to a limit), so you can see the bunching. The numbers use the real speed.</p>
+  <p class="small">Formula: towards you, pitch = 700 &times; 343 &divide; (343 &minus; speed). Going away, 700 &times; 343 &divide; (343 + speed). Speed in m/s = km/h &divide; 3.6.</p>
+  <h3>Echoes: sound bouncing back</h3>
+  <p>Sound also bounces off hard walls. Your brain hears a separate echo only if it comes back at least about 0.1 seconds late. In 0.1 s, sound goes 34 m. It must go to the wall and back, so the wall must be at least <b>17 m away</b>. In a small room, the echoes blend in. That is why singing in the bathroom sounds rich.</p>
+  <p>Bats and dolphins find food with echoes. Ships use them to measure sea depth (<b>sonar</b>). Doctors use very high pitch echoes to see a baby or a heart. That is <b>ultrasound</b>.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Sound travels faster in air than in water."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. About 1,480 m/s in water against 343 m/s in air. Whales can hear each other across hundreds of kilometres of ocean.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"A big explosion in space would be very loud."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Space is almost empty. There is nothing to pass the push along. Astronauts talk by radio, which is light-like waves. Film explosions in space are added for drama.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"If the ringing stops after a loud concert, there was no damage."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Hearing can seem normal again while some hair cells or nerve links are already lost. Human hair cells do not grow back. The loss shows up years later.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Five things to try</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Find your top note. In a quiet room, with earphones at low volume, move the Chapter 4 slider up until you hear nothing. Write the number down. Test again in a year.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Open your phone settings and search "headphone". Turn on the volume warning or limit. Keep earphones at about 60% volume or less.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Put your ear flat on the dining table. Ask someone to scratch the far end with a fingernail. Then lift your head and listen again. Which was louder? Why?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Next time an ambulance, bike or train horn passes you, listen for the exact moment the pitch drops. That is when it is closest to you.</span></label></li>
+    <li><label><input type="checkbox" id="c5"><span>Find a big building wall at least 20 to 30 m away in an open ground. Clap once, sharply. Hear the echo? Use 343 m/s to guess the distance.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. You count 9 seconds from flash to thunder. How far is the lightning?</summary><p>About 3 km. 343 &times; 9 = 3,087 m. Or use the shortcut: 3 seconds = 1 km.</p></details>
+  <details><summary>2. Why does the ear need three tiny bones between the eardrum and the cochlea?</summary><p>The cochlea is full of liquid, and sound in air mostly bounces off liquid. The bones take the push from the big eardrum and press it onto the small oval window. Smaller area means much more pressure, about 20 times or more.</p></details>
+  <details><summary>3. Why does hearing loss usually start with high notes?</summary><p>High notes shake the start of the cochlea's strip. Every sound passes there, so those hair cells get the most wear. Human hair cells do not grow back.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 31, Light and colour):</b></p>
+  <details><summary>4. Why does a red kurta look almost black under green light?</summary><p>The dye throws back only red light. Green light has no red in it, so it is eaten. Almost nothing bounces back to your eye.</p></details>
+  <details><summary>5. Why is the sun orange at sunset?</summary><p>Its light crosses far more air. Air scatters short blue waves much more (1 &divide; wavelength<sup>4</sup>), so most blue is thrown away on the way. Mostly orange and red reach you.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 25, How a CPU works):</b></p>
+  <details><summary>6. What three steps does a CPU repeat, and why does it keep a cache?</summary><p>Fetch, decode, execute. RAM is about 100 nanoseconds away, which is hundreds of ticks. The cache keeps often used numbers close, so the CPU does not wait.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 2, Brakes):</b></p>
+  <details><summary>7. When you brake, where does the car's movement energy go?</summary><p>It turns into heat, mostly in the discs and pads. Then the heat slowly goes into the air.</p></details>
+  <details><summary>8. You double your speed. What happens to the braking distance?</summary><p>It becomes 4 times longer, because it grows with speed times speed.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what a sound wave is, why thunder comes late, what pitch and loudness are, how the ear turns a push into a signal, and why a siren drops as it passes.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Sound is a push that..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 31, light:</b> light and sound are both waves. Light needs nothing to travel in and is almost a million times faster. Sound must push through stuff.</li>
+    <li><b>Day 19, heart:</b> doctors watch your heart valves move using ultrasound echoes, at millions of Hz. The test is called an "echo".</li>
+    <li><b>Day 27, cameras:</b> your phone's microphone is like a tiny eardrum. A thin skin moves with the sound, and the movement becomes an electric signal.</li>
+    <li><b>Tomorrow, flight:</b> try 900 km/h in Chapter 5. Near 1,235 km/h a plane catches up with its own sound. The waves pile into a shock: a sonic boom. But first, how does a 400-tonne plane stay up at all?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Speed of sound (rounded)</caption>
+        <thead><tr><th>Material</th><th>Speed</th></tr></thead>
+        <tbody>
+          <tr><td>Air at 20 &deg;C</td><td class="mono">343 m/s (1,235 km/h)</td></tr>
+          <tr><td>Water</td><td class="mono">about 1,480 m/s</td></tr>
+          <tr><td>Steel</td><td class="mono">about 5,900 m/s</td></tr>
+          <tr><td>Empty space</td><td class="mono">no sound</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">How loud is it? (rough values)</caption>
+        <thead><tr><th>Sound</th><th>dB</th><th>Safe time (NIOSH)</th></tr></thead>
+        <tbody>
+          <tr><td>Whisper</td><td class="mono">30</td><td>no limit</td></tr>
+          <tr><td>Normal talking</td><td class="mono">60</td><td>no limit</td></tr>
+          <tr><td>Heavy traffic, mixer grinder</td><td class="mono">85</td><td>8 hours</td></tr>
+          <tr><td>Loud earphones, bike horn close by</td><td class="mono">100</td><td>15 minutes</td></tr>
+          <tr><td>DJ speakers at a wedding</td><td class="mono">110</td><td>about 1.5 minutes</td></tr>
+          <tr><td>Crackers a few metres away</td><td class="mono">120 to 140</td><td>seconds; can hurt at once</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">India's noise limits (Noise Pollution Rules, 2000), in dB(A)</caption>
+        <thead><tr><th>Area</th><th>Day (6 am to 10 pm)</th><th>Night</th></tr></thead>
+        <tbody>
+          <tr><td>Industrial</td><td class="mono">75</td><td class="mono">70</td></tr>
+          <tr><td>Commercial</td><td class="mono">65</td><td class="mono">55</td></tr>
+          <tr><td>Residential</td><td class="mono">55</td><td class="mono">45</td></tr>
+          <tr><td>Silence zone (near hospitals, schools, courts)</td><td class="mono">50</td><td class="mono">40</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Ear parts:</b> outer ear (pinna) and canal; eardrum; hammer (malleus), anvil (incus), stirrup (stapes); cochlea; auditory nerve. The stirrup is the smallest bone in your body.</li>
+      <li><b>Balance:</b> three looped tubes next to the cochlea (semicircular canals) sense head turns. That is why an ear infection can make you dizzy.</li>
+      <li><b>Hearing range:</b> humans about 20 to 20,000 Hz. Below 20 Hz is infrasound (elephants use it). Above 20,000 Hz is ultrasound (bats, dog whistles).</li>
+      <li><b>Wavelength</b> = speed &divide; pitch. <b>Decibels:</b> +3 dB = double energy, +10 dB = 10 times energy, sounds about twice as loud.</li>
+      <li><b>Thunder rule:</b> 3 seconds = 1 km. If the gap is under 30 seconds, the storm is close enough to be risky. Go indoors.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://en.wikipedia.org/wiki/Middle_ear">Wikipedia: Middle ear</a> (area ratio about 20, lever 1.3)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Greenwood_function">Wikipedia: Greenwood function</a> (pitch map, 35 mm cochlea)</li>
+      <li><a href="https://www.cdc.gov/niosh/noise/prevent/understand.html">NIOSH: Understand noise exposure</a> (85 dBA for 8 hours, 3 dB exchange rate)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Speed_of_sound">Wikipedia: Speed of sound</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Doppler_effect">Wikipedia: Doppler effect</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="031-light-and-colour.html">&larr; Day 31: Light and colour</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 33, Flight (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl32-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function pressOne(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+  var NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function inView(el) { var v = { on: true }; if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { v.on = en[0].isIntersecting; }).observe(el); return v; }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessBtns = all('#guess button');
+  guessBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pressOne(guessBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      $('guessOut').hidden = false;
+      $('guessOut').innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'About <b>2 km</b>. The flash and the boom happen at the same moment. Light reaches you almost instantly. Sound walks at about 343 m/s. 343 &times; 6 = about 2,060 m. Chapter 1 shows why sound is so slow.';
+    });
+  });
+
+  // ---------- Tiny tone engine (Web Audio) ----------
+  var AC = null, osc = null, gainN = null, playingId = null;
+  function ctx() {
+    if (!AC) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  }
+  function stopTone() {
+    if (osc) { var o = osc, g = gainN, t = AC.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.08); o.stop(t + 0.1); }
+    osc = null; gainN = null;
+    if (playingId) { $(playingId).textContent = playingId === 'toneBtn' ? 'Play tone' : playingId === 'cfTone' ? 'Play this pitch' : 'Hear it pass'; }
+    playingId = null;
+  }
+  function startTone(f, vol, id) {
+    var a = ctx(); if (!a) { alert('This browser cannot play sound.'); return; }
+    stopTone();
+    osc = a.createOscillator(); gainN = a.createGain();
+    osc.type = 'sine'; osc.frequency.value = f;
+    gainN.gain.setValueAtTime(0, a.currentTime); gainN.gain.linearRampToValueAtTime(vol, a.currentTime + 0.08);
+    osc.connect(gainN); gainN.connect(a.destination); osc.start();
+    playingId = id; $(id).textContent = 'Stop';
+  }
+
+  // ---------- Chapter 1: air molecules ----------
+  var dotsG = $('dots'), DOTS = [], red = null;
+  for (var j = 0; j < 6; j++) for (var i = 0; i < 15; i++) {
+    var c = svgEl('circle', { cx: 44 + i * 21, cy: 30 + j * 18, r: 4.2, fill: 'var(--steel)' });
+    if (i === 6 && j === 2) { c.setAttribute('fill', 'var(--warn)'); c.setAttribute('r', 5); red = c; }
+    dotsG.appendChild(c); DOTS.push({ el: c, x0: 44 + i * 21 });
+  }
+  var airPlaying = !reduced, airT = 0, airLast = performance.now(), airVis = inView($('air'));
+  function drawAir() {
+    DOTS.forEach(function (d) { d.el.setAttribute('cx', (d.x0 + 7 * Math.sin(2 * Math.PI * (d.x0 / 120 - airT * 0.55))).toFixed(1)); });
+    $('spk').setAttribute('x', (14 + 5 * Math.sin(2 * Math.PI * (20 / 120 - airT * 0.55))).toFixed(1));
+  }
+  function airLoop(t) {
+    requestAnimationFrame(airLoop);
+    var dt = Math.min(0.05, (t - airLast) / 1000); airLast = t;
+    if (!airVis.on || !airPlaying) return;
+    airT += dt; drawAir();
+  }
+  drawAir(); requestAnimationFrame(airLoop);
+  var airBtn = $('airPlay');
+  function showAirBtn() { airBtn.textContent = airPlaying ? 'Pause' : 'Play'; airBtn.setAttribute('aria-pressed', airPlaying ? 'true' : 'false'); }
+  airBtn.addEventListener('click', function () { airPlaying = !airPlaying; showAirBtn(); }); showAirBtn();
+
+  // ---------- Chapter 1: lightning distance ----------
+  var secs = $('secs'), airTemp = $('airT');
+  function vSound(T) { return 331.3 + 0.606 * T; }
+  function updateLt() {
+    var s = +secs.value, T = +airTemp.value, v = vSound(T), d = v * s;
+    $('secsVal').textContent = s; $('airTVal').textContent = T;
+    $('vSnd').textContent = Math.round(v);
+    $('ltKm').textContent = (d / 1000).toFixed(1);
+    $('ltUs').textContent = (d / 3e8 * 1e6).toFixed(1);
+    $('ltDist').textContent = 'distance: ' + fmt(d) + ' m';
+    var st = $('ltStatus');
+    if (s * v < 10000) { st.className = 'status bad'; st.textContent = 'Under 10 km. The storm is close enough for lightning to reach you. Go indoors and wait 30 minutes after the last thunder.'; }
+    else { st.className = 'status ok'; st.textContent = 'About ' + (d / 1000).toFixed(0) + ' km away. Thunder is rarely heard beyond 15 to 20 km.'; }
+  }
+  secs.addEventListener('input', updateLt); airTemp.addEventListener('input', updateLt); updateLt();
+  var striking = null;
+  $('strike').addEventListener('click', function () {
+    var s = +secs.value, dur = s / 4 * 1000, t0 = performance.now(), bolt = $('bolt'), boom = $('boom'), cnt = $('ltCount');
+    if (striking) cancelAnimationFrame(striking);
+    bolt.style.opacity = 1; boom.setAttribute('opacity', 1);
+    function step(t) {
+      var k = Math.min(1, (t - t0) / dur);
+      bolt.style.opacity = (t - t0) < 250 ? 1 : 0;
+      boom.setAttribute('r', (k * 262).toFixed(1));
+      cnt.textContent = k < 1 ? 'Counting: ' + Math.floor(k * s) + ' s' : 'BOOM at ' + s + ' s';
+      if (k < 1) striking = requestAnimationFrame(step);
+      else { boom.setAttribute('opacity', 0); striking = null; }
+    }
+    if (reduced) { bolt.style.opacity = 0; cnt.textContent = 'BOOM at ' + s + ' s'; boom.setAttribute('opacity', 0); return; }
+    striking = requestAnimationFrame(step);
+  });
+
+  // ---------- Chapter 2: pitch and loudness ----------
+  var freq = $('freq'), db = $('db');
+  function sliderToHz(v) { return Math.round(20 * Math.pow(1000, v / 1000)); } // 20 Hz to 20,000 Hz, log scale
+  function hzToSlider(f) { return Math.round(Math.log(f / 20) / Math.log(1000) * 1000); }
+  var LIKE = [[20, 'whisper'], [45, 'quiet room'], [55, 'quiet office'], [65, 'normal talking'], [78, 'busy road'], [92, 'mixer grinder, heavy traffic'], [104, 'loud earphones, bike horn close by'], [115, 'DJ speakers at a wedding'], [130, 'crackers a few metres away'], [141, 'pain, instant damage']];
+  function like(L) { for (var k = 0; k < LIKE.length; k++) if (L <= LIKE[k][0]) return LIKE[k][1]; return 'pain'; }
+  function safeTime(L) {
+    if (L < 85) return 'no limit';
+    var h = 8 / Math.pow(2, (L - 85) / 3);
+    if (h >= 1) return (h >= 2 ? Math.round(h) : h.toFixed(1)) + ' h';
+    var m = h * 60; if (m >= 1) return Math.round(m) + ' min';
+    return Math.max(1, Math.round(m * 60)) + ' s';
+  }
+  function updateTone() {
+    var f = sliderToHz(+freq.value), L = +db.value, lam = 343 / f;
+    $('freqVal').textContent = fmt(f); $('dbVal').textContent = L; $('dbLike').textContent = '(' + like(L) + ')';
+    $('wlen').textContent = lam >= 1 ? lam.toFixed(1) + ' m' : (lam * 100).toFixed(lam < 0.1 ? 1 : 0) + ' cm';
+    var e = Math.pow(10, (L - 60) / 10);
+    $('eRel').innerHTML = (e >= 10 ? fmt(e) : e >= 1 ? e.toFixed(1) : e >= 0.001 ? e.toFixed(3) : 'under 0.001') + ' &times;';
+    $('safe').textContent = safeTime(L);
+    // Draw: visible cycles grow with the log of pitch; height with loudness
+    var cyc = 1 + 9 * (+freq.value / 1000), amp = 4 + 52 * (L / 140), d = '';
+    for (var x = 10; x <= 350; x += 1.5) d += (x === 10 ? 'M' : ' L') + x + ',' + (70 - amp * Math.sin((x - 10) / 340 * cyc * 2 * Math.PI)).toFixed(1);
+    $('pw').setAttribute('d', d);
+    $('pwLab').textContent = 'showing a slice of air ' + (lam * cyc >= 1 ? (lam * cyc).toFixed(1) + ' m' : Math.round(lam * cyc * 100) + ' cm') + ' long';
+    var st = $('dbStatus');
+    if (L >= 120) { st.className = 'status bad'; st.textContent = 'Danger. At this level, even a short blast can damage hearing at once.'; }
+    else if (L >= 85) { st.className = 'status bad'; st.textContent = 'Above 85 dB. Every 3 dB more halves the safe time. At ' + L + ' dB: ' + safeTime(L) + ' a day.'; }
+    else { st.className = 'status ok'; st.textContent = 'Safe for all-day listening. ' + (f < 60 ? 'This pitch is so low you feel it more than hear it.' : f > 15000 ? 'Many adults cannot hear this pitch at all.' : ''); }
+    if (osc && playingId === 'toneBtn') osc.frequency.setTargetAtTime(f, AC.currentTime, 0.02);
+  }
+  freq.addEventListener('input', updateTone); db.addEventListener('input', updateTone); updateTone();
+  $('toneBtn').addEventListener('click', function () {
+    if (playingId === 'toneBtn') return stopTone();
+    startTone(sliderToHz(+freq.value), 0.08, 'toneBtn');
+  });
+
+  // ---------- Chapter 4: Greenwood map ----------
+  var cf = $('cf');
+  function placeOf(f) { return Math.log(f / 165.4 + 0.88) / Math.LN10 / 2.1; } // share from the far end (apex)
+  function updateCf() {
+    var f = sliderToHz(+cf.value), x = Math.max(0, Math.min(1, placeOf(f))), fromStart = 1 - x, mm = 35 * fromStart;
+    $('cfVal').textContent = fmt(f); $('cfMm').textContent = mm.toFixed(1);
+    var px = 30 + 300 * fromStart, half = 7 + 13 * fromStart; // strip gets wider towards the far end
+    var spot = $('bmSpot'); spot.setAttribute('cx', px.toFixed(1)); spot.setAttribute('cy', (70).toFixed(1));
+    // travelling-wave envelope: grows slowly, peaks at the spot, dies fast after
+    var d = '';
+    for (var X = 30; X <= 330; X += 2) {
+      var u = (X - 30) / 300, env = u <= fromStart ? Math.pow(Math.max(0.02, u / Math.max(0.02, fromStart)), 2) : Math.exp(-(u - fromStart) * 40);
+      var w = 7 + 13 * u;
+      d += (X === 30 ? 'M' : ' L') + X + ',' + (70 - env * w * Math.sin(u * 140)).toFixed(1);
+    }
+    $('bmWave').setAttribute('d', d);
+    $('bmLab').textContent = fmt(f) + ' Hz shakes the strip most at ' + mm.toFixed(1) + ' mm from the start';
+    $('cfZone').textContent = fromStart < 0.3 ? 'near the start' : fromStart < 0.7 ? 'middle' : 'far end';
+    var st = $('cfStatus');
+    if (f >= 8000) { st.className = 'status bad'; st.textContent = 'High notes use the first few millimetres. These hair cells wear out first with age and loud sound.'; }
+    else if (f >= 1000) { st.className = 'status ok'; st.textContent = 'Speech sounds like "s", "f" and "t" live here, 2,000 to 8,000 Hz. Lose these cells and people seem to mumble.'; }
+    else { st.className = 'status ok'; st.textContent = 'Low notes travel deep into the cochlea, to the wide floppy end. Vowels and voices live here.'; }
+    if (osc && playingId === 'cfTone') osc.frequency.setTargetAtTime(f, AC.currentTime, 0.02);
+  }
+  cf.addEventListener('input', updateCf); updateCf();
+  $('cfTone').addEventListener('click', function () {
+    if (playingId === 'cfTone') return stopTone();
+    startTone(sliderToHz(+cf.value), 0.08, 'cfTone');
+  });
+  all('button[data-f]').forEach(function (b) { b.addEventListener('click', function () { cf.value = hzToSlider(+b.getAttribute('data-f')); updateCf(); }); });
+
+  // ---------- Chapter 5: Doppler ----------
+  var vs = $('vs'), ringsG = $('rings'), amb = $('amb'), RINGS = [], dopT = 0, dopLast = performance.now(), emitT = 0, ambX = 60, dopVis = inView($('dop'));
+  var C_PX = 90; // sound speed in the drawing, px per second
+  function mps() { return +vs.value / 3.6; }
+  function updateDop() {
+    var v = mps(), fin = 700 * 343 / (343 - v), fout = 700 * 343 / (343 + v);
+    $('vsVal').textContent = vs.value;
+    $('fIn').textContent = fmt(fin); $('fOut').textContent = fmt(fout);
+    var semis = 12 * Math.log(fin / fout) / Math.LN2;
+    var st = $('dpStatus');
+    if (+vs.value >= 800) { st.className = 'status bad'; st.textContent = 'Near the speed of sound (1,235 km/h). The rings in front pile up almost on top of each other. Tomorrow you will see what happens when a plane goes faster.'; }
+    else if (+vs.value === 0) { st.className = 'status ok'; st.textContent = 'Standing still. The rings are evenly spaced. You hear the true 700 Hz.'; }
+    else { st.className = 'status ok'; st.textContent = 'As it passes, the pitch falls by ' + semis.toFixed(1) + ' musical notes (semitones). ' + (semis > 2 ? 'Easy to hear.' : 'A small but clear drop.'); }
+  }
+  function dopLoop(t) {
+    requestAnimationFrame(dopLoop);
+    var dt = Math.min(0.05, (t - dopLast) / 1000); dopLast = t;
+    if (!dopVis.on || reduced) return;
+    dopT += dt;
+    var vpx = C_PX * Math.min(0.93, 3 * mps() / 343);
+    ambX += vpx * dt; if (ambX > 390) ambX = -30;
+    if (vpx < 0.01) ambX = 120;
+    amb.setAttribute('transform', 'translate(' + ambX.toFixed(1) + ',0)');
+    emitT += dt;
+    if (emitT > 0.35) { emitT = 0; var c = svgEl('circle', { cx: ambX, cy: 98, r: 0, fill: 'none', stroke: 'var(--water)', 'stroke-width': 2 }); ringsG.appendChild(c); RINGS.push({ el: c, born: dopT }); }
+    RINGS = RINGS.filter(function (r) {
+      var age = dopT - r.born; if (age > 3.2) { ringsG.removeChild(r.el); return false; }
+      r.el.setAttribute('r', (age * C_PX).toFixed(1)); r.el.setAttribute('opacity', (1 - age / 3.2).toFixed(2)); return true;
+    });
+  }
+  if (reduced) { amb.setAttribute('transform', 'translate(150,0)'); }
+  requestAnimationFrame(dopLoop);
+  vs.addEventListener('input', updateDop); updateDop();
+  all('button[data-v]').forEach(function (b) { if (b.closest('.tf')) return; b.addEventListener('click', function () { vs.value = b.getAttribute('data-v'); updateDop(); }); });
+  $('passBtn').addEventListener('click', function () {
+    if (playingId === 'passBtn') return stopTone();
+    var a = ctx(); if (!a) return;
+    var v = mps(), fin = 700 * 343 / (343 - v), fout = 700 * 343 / (343 + v);
+    startTone(fin, 0.0, 'passBtn');
+    var t = a.currentTime, o = osc, g = gainN;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0.005, t);
+    g.gain.exponentialRampToValueAtTime(0.1, t + 1.6);
+    o.frequency.setValueAtTime(fin, t); o.frequency.setValueAtTime(fin, t + 1.5); o.frequency.linearRampToValueAtTime(fout, t + 1.75);
+    g.gain.exponentialRampToValueAtTime(0.004, t + 3.6);
+    o.stop(t + 3.7);
+    o.onended = function () { if (osc === o) { osc = null; gainN = null; $('passBtn').textContent = 'Hear it pass'; playingId = null; } };
+  });
+
+  // ---------- Chapter 3: 3D ear ----------
+  var STEPS = [
+    { key: 'pinna', t: 'Outer ear: the funnel', d: 'The part you can touch. Skin over soft cartilage. It catches sound and sends it into the canal. Its folds change a sound slightly depending on where it comes from.', w: 'Without it: you hear a little less, and you find it harder to tell if a sound is in front, behind or above you.' },
+    { key: 'canal', t: 'Ear canal: the tunnel', d: 'A tube about 2.5 cm long and 7 mm wide. It carries the wave to the eardrum. Like blowing over a bottle, it rings a little, boosting sounds near 3,000 Hz, where many speech sounds are. Wax traps dust and insects.', w: 'Without it: the delicate eardrum would sit outside, open to knocks, dust and cold.' },
+    { key: 'drum', t: 'Eardrum: the skin that moves', d: 'A thin skin about 9 mm wide, thinner than paper. A squeeze pushes it in. A stretch pulls it out. It copies the sound wave exactly.', w: 'Without it: there is nothing for the air to push. A hole in it (it can tear from a slap or an infection) makes hearing dull. Small holes often heal.' },
+    { key: 'hammer', t: 'Hammer (malleus)', d: 'The first of three tiny bones. Its handle is stuck to the eardrum, so it moves every time the eardrum moves.', w: 'Without it: the eardrum would move, but nothing would carry that movement inside.' },
+    { key: 'anvil', t: 'Anvil (incus)', d: 'The middle bone. Hammer and anvil swing together like a see-saw. The hammer side is about 1.3 times longer, so the far end pushes a bit harder, with a smaller movement.', w: 'Without it: the chain is broken. If these joints get stiff (a condition called otosclerosis), hearing fades.' },
+    { key: 'stirrup', t: 'Stirrup (stapes)', d: 'The smallest bone in your body, about 3 mm, like a grain of rice. Its flat foot sits in a window into the cochlea and pushes like a piston. The eardrum is about 20 times bigger than this foot.', w: 'Without it: the push would not be concentrated. Most of the sound would bounce off the liquid inside the cochlea.' },
+    { key: 'cochlea', t: 'Cochlea: the snail', d: 'A pea-sized tube, coiled about 2.75 times and filled with liquid. The stirrup makes waves in the liquid. About 15,000 hair cells inside bend with the waves and turn bending into electric signals.', w: 'Without it: no hearing at all, even if every other part is perfect. A cochlear implant replaces its job with electrodes.' },
+    { key: 'nerve', t: 'Hearing nerve: the cable to the brain', d: 'About 30,000 nerve fibres carry the signals to the brain in a few thousandths of a second. The brain compares both ears and says: "pressure cooker, kitchen, on the left".', w: 'Without it: the ear works, but the brain hears nothing.' }
+  ];
+  var INFO = {
+    pinna: ['Outer ear (pinna)', 'Catches sound and helps you tell where it comes from.'],
+    canal: ['Ear canal', 'A 2.5 cm tunnel to the eardrum. Boosts speech pitches.'],
+    drum: ['Eardrum', 'A thin skin that moves in and out with the sound.'],
+    hammer: ['Hammer (malleus)', 'Attached to the eardrum. First bone of the chain.'],
+    anvil: ['Anvil (incus)', 'Middle bone. Works with the hammer like a lever.'],
+    stirrup: ['Stirrup (stapes)', 'Smallest bone in the body. Pushes on the cochlea like a piston.'],
+    cochlea: ['Cochlea', 'Liquid-filled snail. Hair cells turn waves into signals.'],
+    nerve: ['Hearing nerve', 'Carries the signals to the brain.']
+  };
+  // Where the camera looks for each step: centre [x, y, z] in mm and radius to fit
+  var FOCUS = [
+    { c: [-3, 11, 0], r: 27, az: -0.75 }, { c: [9, 6, 0], r: 22, az: -0.35 }, { c: [24, 1, 0], r: 10, az: 0.25 },
+    { c: [28.5, 3.5, 0], r: 7, az: 0.25 }, { c: [29.5, 4, 0], r: 7, az: 0.25 }, { c: [30, 3.5, 0], r: 7.5, az: 0.25 },
+    { c: [35, 3, 1], r: 10, az: 0.25 }, { c: [38, 3, 0], r: 13, az: 0.25 }
+  ];
+  var WHOLE = { c: [22, 8, 0], r: 36, az: -0.2 };
+  var NSTEP = STEPS.length, step = location.hash === '#full' ? NSTEP : 1, selected = null, wholeView = false;
+  var stepbar = $('stepbar'), cap = $('cap');
+  for (var si = 0; si < NSTEP; si++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span><span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Press "Whole ear" to see it all, pull the parts apart, and tap any part to name it.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    all('i', stepbar).forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= NSTEP;
+  }
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 1000);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.75); key.position.set(30, 60, 80); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(-60, -10, 40); scene.add(fill);
+    var model = new THREE.Group(); scene.add(model);
+
+    var COL = {
+      pinna: [0xe39a74, 0xe2ab8c], canal: [0x6cb2d8, 0xd9998a], drum: [0xf0b23a, 0xe6dccf],
+      hammer: [0xd9534f, 0xefe6d0], anvil: [0x3fa45b, 0xefe6d0], stirrup: [0x3a7bd5, 0xefe6d0],
+      cochlea: [0x9b59b6, 0xe9dcc2], nerve: [0xf1c40f, 0xf2e2a2]
+    };
+    var EXPL = { pinna: [-14, 0, 0], canal: [-7, 0, 0], drum: [-2.5, 0, 0], hammer: [-0.5, 4, 0], anvil: [2, 6, 0], stirrup: [3, -3.5, 0], cochlea: [9, -3, 0], nerve: [16, 2, 0] };
+    var real = false, playing = !reduced, clock = 0, explode = 0;
+    var PART = {}, MATS = {};
+    STEPS.forEach(function (s, n) {
+      var g = new THREE.Group(); g.userData.step = n + 1; model.add(g);
+      var inner = new THREE.Group(); g.add(inner);
+      PART[s.key] = { g: g, inner: inner };
+      var transp = s.key === 'canal';
+      MATS[s.key] = new THREE.MeshStandardMaterial({ color: COL[s.key][0], roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide, transparent: transp, opacity: transp ? 0.35 : 1, depthWrite: !transp });
+    });
+    function mesh(key, geo, parent) { var m = new THREE.Mesh(geo, MATS[key]); m.userData.key = key; (parent || PART[key].inner).add(m); return m; }
+    var up = new THREE.Vector3(0, 1, 0);
+    function rod(key, a, b, r, parent) {
+      var A = new THREE.Vector3(a[0], a[1], a[2] || 0), B = new THREE.Vector3(b[0], b[1], b[2] || 0), dir = B.clone().sub(A), len = dir.length();
+      var m = mesh(key, new THREE.CylinderGeometry(r, r, len, 12), parent);
+      m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(up, dir.normalize()); return m;
+    }
+    function ball(key, p, r, s, parent) { var m = mesh(key, new THREE.SphereGeometry(r, 18, 14), parent); m.position.set(p[0], p[1], p[2] || 0); if (s) m.scale.set(s[0], s[1], s[2]); return m; }
+
+    // 1. Outer ear: a rim and a plate in the side of the head (the y-z plane), with a bowl at the canal opening
+    var pg = new THREE.Group(); pg.position.set(-3, 13, 0); pg.rotation.y = Math.PI / 2; PART.pinna.inner.add(pg);
+    var rim = mesh('pinna', new THREE.TorusGeometry(20, 3.2, 12, 60, Math.PI * 1.72), pg);
+    rim.rotation.z = Math.PI * 1.64; rim.scale.set(0.75, 1.3, 0.7);
+    var plate = mesh('pinna', new THREE.CircleGeometry(19, 40), pg); plate.scale.set(0.68, 1.22, 1); plate.position.z = 2.2;
+    var bowl = mesh('pinna', new THREE.SphereGeometry(6.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2));
+    bowl.rotation.z = -Math.PI / 2; bowl.position.set(-2.5, 1, 0);
+    // 2. Canal: a gently curved tube, 25 mm long, 7 mm wide
+    var canalCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(8, 1.6, 0), new THREE.Vector3(16, 0.4, 0), new THREE.Vector3(24.6, -0.4, 0)]);
+    mesh('canal', new THREE.TubeGeometry(canalCurve, 48, 3.4, 20, false));
+    var pulseMat = new THREE.MeshBasicMaterial({ color: 0x2d6e92, transparent: true, opacity: 0.8 });
+    var pulses = [0, 1, 2].map(function () { var m = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.22, 8, 32), pulseMat); m.rotation.y = Math.PI / 2; PART.canal.inner.add(m); return m; });
+    // 3. Eardrum: a shallow cone, tip pointing inward, 9 mm wide
+    var drumG = new THREE.Group(); drumG.position.set(25, -0.4, 0); drumG.rotation.z = 0.25; PART.drum.inner.add(drumG);
+    var drum = mesh('drum', new THREE.ConeGeometry(4.6, 1.6, 40, 1, true), drumG); drum.rotation.z = -Math.PI / 2; drum.position.x = 0.8;
+    // Ossicles swing about a pivot near the hammer head
+    var PIV = new THREE.Vector3(28.3, 7.3, 0);
+    function pivotGroup(key) { var g = new THREE.Group(); g.position.copy(PIV); PART[key].inner.add(g); var o = new THREE.Group(); o.position.copy(PIV).multiplyScalar(-1); g.add(o); return { g: g, o: o }; }
+    // 4. Hammer: handle down to the eardrum tip, round head on top (about 8 mm)
+    var hm = pivotGroup('hammer');
+    rod('hammer', [26.4, -0.4], [26.9, 5.4], 0.5, hm.o); rod('hammer', [26.9, 5.4], [27.3, 6.6], 0.75, hm.o);
+    ball('hammer', [27.4, 7.6], 1.7, [1, 1.15, 1], hm.o); rod('hammer', [26.9, 4.6], [25.3, 5.2], 0.3, hm.o);
+    // 5. Anvil: body next to the hammer head, long arm down to the stirrup
+    var an = pivotGroup('anvil');
+    ball('anvil', [29.5, 7.5], 1.5, [1.1, 1.3, 1], an.o); rod('anvil', [29.8, 6.4], [30.6, 2.4], 0.42, an.o);
+    rod('anvil', [30.2, 8.3], [32.2, 8.9], 0.4, an.o); ball('anvil', [30.7, 2.2], 0.45, null, an.o);
+    // 6. Stirrup: head, two legs, oval foot in the oval window (about 3 mm)
+    var stG = new THREE.Group(); PART.stirrup.inner.add(stG);
+    ball('stirrup', [31.1, 2.1], 0.4, null, stG);
+    rod('stirrup', [31.2, 2.1, 0], [33.1, 2.9, 0.35], 0.22, stG); rod('stirrup', [31.2, 2.1, 0], [33.1, 1.1, -0.35], 0.22, stG);
+    var foot = mesh('stirrup', new THREE.CylinderGeometry(0.75, 0.75, 0.3, 24), stG); foot.rotation.z = Math.PI / 2; foot.scale.set(1, 1, 2); foot.position.set(33.3, 2.0, 0);
+    // 7. Cochlea: a spiral tube about 2.75 turns, 9 mm across, starting at the oval window
+    var cpts = [], CC = new THREE.Vector3(38.1, 2.0, 0);
+    for (var k = 0; k <= 160; k++) { var u = k / 160, th = Math.PI + u * 2.75 * Math.PI * 2, rr = 4.6 - 3.5 * u; cpts.push(new THREE.Vector3(CC.x + rr * Math.cos(th), CC.y + rr * Math.sin(th), 4.2 * u)); }
+    mesh('cochlea', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cpts), 220, 0.72, 12, false));
+    ball('cochlea', [33.7, 2.0, 0], 1.1);
+    // 8. Nerve: from the centre of the snail towards the brain
+    var nCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(38.1, 2.0, 2.0), new THREE.Vector3(41, 3.4, -0.5), new THREE.Vector3(46, 6.5, -2), new THREE.Vector3(52, 9.5, -2.5)]);
+    mesh('nerve', new THREE.TubeGeometry(nCurve, 40, 0.9, 12, false));
+
+    function setColours() { Object.keys(MATS).forEach(function (k) { MATS[k].color.setHex(COL[k][real ? 1 : 0]); }); }
+    function setExplode() { Object.keys(PART).forEach(function (k) { var o = EXPL[k]; PART[k].g.position.set(o[0] * explode, o[1] * explode, o[2] * explode); }); }
+
+    var az = 0, baseAz = FOCUS[step - 1].az, userAz = 0, dirY = 0.32;
+    var tgt = new THREE.Vector3(), curT = new THREE.Vector3().fromArray(FOCUS[step - 1].c), curR = FOCUS[step - 1].r;
+    function focus() { return wholeView ? WHOLE : FOCUS[step - 1]; }
+    var dist = 100;
+    function camDist(r) {
+      var half = camera.fov * Math.PI / 360, fit = r / Math.tan(half);
+      return fit * Math.max(1, 1.05 / camera.aspect) * 1.05;
+    }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(300, w * 0.86)));
+      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+    function placeCamera() {
+      var d = camDist(curR), cx = Math.sin(az), cz = Math.cos(az), n = Math.sqrt(1 + dirY * dirY);
+      camera.position.set(curT.x + d * cx / n, curT.y + d * dirY / n, curT.z + d * cz / n);
+      camera.lookAt(curT);
+    }
+
+    function applyStep() {
+      Object.keys(PART).forEach(function (k) { PART[k].g.visible = PART[k].g.userData.step <= step; MATS[k].emissive.setHex(0); });
+      selected = null; showCaption();
+    }
+
+    var el = renderer.domElement, down = false, sx = 0, sAz = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sAz = userAz; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; userAz = sAz - dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === el) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function shown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(model.children, true).filter(function (h) { return h.object.userData.key && shown(h.object); });
+      var solid = hits.filter(function (h) { return h.object.userData.key !== 'canal'; });
+      var h = solid[0] || hits[0];
+      Object.keys(MATS).forEach(function (k) { MATS[k].emissive.setHex(0); });
+      selected = h ? h.object.userData.key : null;
+      if (selected) MATS[selected].emissive.setHex(0x5a3a00);
+      showCaption();
+    }
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; wholeView = false; showView(); applyStep(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; wholeView = false; showView(); applyStep(); } });
+    $('realBtn').addEventListener('click', function () { real = !real; this.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var viewBtn = $('viewBtn');
+    function showView() { viewBtn.setAttribute('aria-pressed', wholeView ? 'true' : 'false'); viewBtn.textContent = wholeView ? 'Close up' : 'Whole ear'; }
+    viewBtn.addEventListener('click', function () { wholeView = !wholeView; showView(); });
+    var playBtn = $('playBtn');
+    function showPlay() { playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false'); }
+    playBtn.addEventListener('click', function () { playing = !playing; showPlay(); }); showPlay();
+    $('explode').addEventListener('input', function () { $('explodeVal').textContent = this.value; explode = this.value / 100; setExplode(); });
+
+    var vis = inView(stage), last = performance.now();
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!vis.on) return;
+      if (playing) clock += dt;
+      var f = focus(), k = reduced ? 1 : Math.min(1, dt * 3);
+      baseAz += (f.az - baseAz) * k;
+      az = baseAz + userAz + (!touched && !reduced ? Math.sin(t / 2600) * 0.3 : 0);
+      tgt.fromArray(f.c); curT.lerp(tgt, k); curR += (f.r - curR) * k;
+      placeCamera();
+      // Sound: rings travel down the canal, then the chain moves
+      var w = Math.sin(clock * 2 * Math.PI * 1.2);
+      pulses.forEach(function (m, n) { var u = (clock * 0.6 + n / 3) % 1; m.position.set(u * 24.5, 0.5 - 0.9 * u, 0); m.visible = playing && step >= 2; });
+      drumG.scale.x = 1 + 0.35 * w;
+      hm.g.rotation.z = 0.06 * w; an.g.rotation.z = 0.06 * w;
+      stG.position.x = 0.22 * w;
+      var glow = playing ? 0.5 + 0.5 * Math.sin(clock * 6) : 0;
+      if (selected !== 'cochlea') MATS.cochlea.emissive.setRGB(0.18 * glow, 0.05 * glow, 0.2 * glow);
+      if (selected !== 'nerve') MATS.nerve.emissive.setRGB(0.25 * glow, 0.2 * glow, 0);
+      renderer.render(scene, camera);
+    }
+    setColours(); setExplode(); applyStep(); placeCamera(); requestAnimationFrame(loop);
+  }
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D ear could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['realBtn', 'playBtn', 'viewBtn', 'explode'].forEach(function (id) { $(id).disabled = true; });
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal'), btns = all('button', tf);
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pressOne(btns, b);
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
