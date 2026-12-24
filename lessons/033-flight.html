@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 33: Flight</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+/* Day 33 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.warnbox { border-left: 4px solid var(--warn); }
+.ctl { font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 33 of 365</span>
+    <span class="chip">Week 5: Physics of daily life</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How does a 70-tonne plane stay up in the air?</h1>
+  <p class="lead">Today you will tilt a wing and watch the air bend, race two puffs of air, build a plane part by part, and fly it from Mumbai, Delhi and Leh.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You are on an IndiGo flight from Bengaluru to Delhi. The A320 weighs about <b>70 tonnes</b> at take-off. That is as heavy as 50 cars.</p>
+  <p class="say">It runs down the runway. At about 270 km/h, the nose lifts and it climbs. No rope. No balloon. <b>What is holding it up?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The engines blow it upwards.</button>
+    <button type="button" data-a="1">The wings push air down. The air pushes the wings up.</button>
+    <button type="button" data-a="0">Air over the top has a longer path, so it hurries to meet the air below at the back.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>A wing is a machine that throws air down</h2>
+  <p>Remember putting your hand out of a moving car window? Hold it flat, and the wind just slides past. Tilt the front of your hand up a little. Your hand is pushed <b>up</b>.</p>
+  <p>Your tilted hand bends the moving air downwards. When you push something one way, it pushes you back the other way. Jump off a small boat and the boat moves back. Throw air down, and the air pushes you up. That push is called <b>lift</b>.</p>
+  <p>A wing does the same, but much better. It is curved, and it meets the air at a small tilt. Pilots call this tilt the <b>angle of attack</b>. Tilt the wing and watch the air:</p>
+  <div class="fig">
+    <svg id="flow" viewBox="0 0 360 210" role="img" aria-labelledby="flTitle">
+      <title id="flTitle">Air flowing past a wing from left to right. More tilt bends the air further down behind the wing, until the wing stalls.</title>
+      <rect x="0" y="0" width="360" height="210" rx="10" fill="var(--stage)"/>
+      <g id="lines"></g>
+      <g id="dots"></g>
+      <path id="wingShape" d="" fill="var(--rubber)"/>
+      <g id="liftArrow"><line id="liftLine" x1="165" y1="92" x2="165" y2="40" stroke="var(--good)" stroke-width="5"/><path id="liftHead" d="" fill="var(--good)"/></g>
+      <text id="liftLab" x="174" y="36" class="svlab" fill="var(--good)">LIFT</text>
+      <text x="12" y="20" class="plotlab">air comes this way &rarr;</text>
+      <text id="flowLab" x="12" y="202" class="plotlab"></text>
+    </svg>
+  </div>
+  <label for="aoa" class="ctrl">
+    <span><b>Tilt the wing:</b> <span id="aoaVal" class="mono">5</span>&deg;</span>
+    <input id="aoa" type="range" min="-4" max="20" step="1" value="5">
+  </label>
+  <div class="row"><button type="button" id="flowPlay" aria-pressed="true">Pause</button></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Lift number (how hard it bends air)</div><div class="big" id="clVal">0.75</div></div>
+    <div class="tile"><div class="small">Lift at 270 km/h, sea level</div><div class="big"><span id="liftT">33</span> t</div></div>
+  </div>
+  <div id="flowStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Lift number model for a typical airliner wing (no flaps): about 0.25 + 0.1 &times; tilt in degrees, up to about 14&deg;. Lift uses the formula in Chapter 3.</p>
+  <h3>Too much tilt: the stall</h3>
+  <p>Push the slider past 15&deg;. The air on top can no longer follow the curve. It breaks away into messy swirls. Lift drops suddenly. This is a <b>stall</b>. It has nothing to do with the engine. A stalled wing is like a hand tilted so steeply that it just blocks the wind.</p>
+  <p class="note">That is why every airliner has a loud stall warning, and why pilots watch speed so closely near the ground. Slower air means the wing must tilt more for the same lift. Too slow, and it reaches the stall angle.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Why is the air on top so fast?</h2>
+  <p>To bend air down, the wing must pull the air on top into a curve. Swing a bucket of water in a circle. The water presses outward. Air that curves over a wing does the same. It is pulled towards the wing by <b>lower pressure</b> on top.</p>
+  <p>Low pressure in front of the air also sucks it forward. So the air over the top <b>speeds up</b>. Under the wing, the air is slowed and squeezed a little. Pressure there is a bit <b>higher</b>.</p>
+  <p>Many school books say the top air goes faster "to meet its partner at the back". That is wrong. Race them:</p>
+  <div class="fig">
+    <svg id="race" viewBox="0 0 360 150" role="img" aria-labelledby="rcTitle">
+      <title id="rcTitle">Two puffs of air start together at the front of the wing. The top puff reaches the back edge first. The bottom puff arrives later.</title>
+      <rect x="0" y="0" width="360" height="150" rx="10" fill="var(--stage)"/>
+      <path id="topPath" d="M20,74 C70,72 90,40 160,42 C220,44 260,70 330,86" fill="none" stroke="var(--water)" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <path id="botPath" d="M20,78 C70,80 100,94 160,92 C220,90 260,88 330,92" fill="none" stroke="var(--water)" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <path id="raceWing" d="" fill="var(--rubber)"/>
+      <circle id="puffTop" cx="20" cy="74" r="7" fill="var(--warn)"/>
+      <circle id="puffBot" cx="20" cy="78" r="7" fill="var(--accent)"/>
+      <line x1="252" y1="20" x2="252" y2="130" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 3"/>
+      <text x="256" y="128" class="plotlab">back edge</text>
+      <text id="raceLab" x="12" y="142" class="plotlab">Press "Race the puffs"</text>
+    </svg>
+  </div>
+  <div class="row"><button type="button" id="raceBtn" class="primary">Race the puffs</button></div>
+  <p>The top puff gets to the back edge first, and it does not wait. Wind tunnel films show exactly this (watch below).</p>
+  <h3>How big is the pressure difference?</h3>
+  <p>Smaller than you think. The plane weighs 70,000 kg. The wings are about 123 m&sup2;, about half a tennis court. 70,000 &divide; 123 = about <b>570 kg on every square metre</b> of wing.</p>
+  <p>The air around you already presses with about 10,300 kg on every square metre. So the pressure on top needs to be only about <b>5 to 6% lower</b> than below. That is like the pressure drop from Mumbai beach to the top of a 500 m hill. Spread over a huge wing, that small difference holds up 70 tonnes.</p>
+  <p class="small">The "push air down" story and the "low pressure on top" story are not rivals. They are two views of the same thing. The pressure difference is what bends the air down.</p>
+</section>
+
+<!-- WATCH 1 -->
+<section class="card">
+  <span class="num">WATCH (1 MIN, AFTER CHAPTER 2)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/UqBmdZ-BNig" title="Airflow across a wing, University of Cambridge" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=UqBmdZ-BNig" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Airflow across a wing</b><br><span style="color:#C3CAD1;font-size:.9rem">Prof. Holger Babinsky, University of Cambridge, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Smoke pulses in a wind tunnel. Pause when the pulses reach the back of the wing. Compare the top and bottom puffs. Which arrived first?</span>
+  </a>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>How fast must it go to fly?</h2>
+  <p>Lift depends on four things. Here is the formula engineers use:</p>
+  <p class="note mono" style="text-align:center">Lift = &frac12; &times; air thickness &times; speed &times; speed &times; wing area &times; lift number</p>
+  <p>Look at <b>speed &times; speed</b>. Double the speed and lift becomes 4 times bigger. Same as braking distance on Day 2.</p>
+  <p>Let us work it out. At 270 km/h, the speed is 75 m/s. Air at sea level is about 1.2 kg per m&sup3;. &frac12; &times; 1.2 &times; 75 &times; 75 = 3,375. Times 123 m&sup2; of wing = 415,000 newtons. That is about <b>42 tonnes</b> of lift for each 1 of lift number.</p>
+  <p>The plane weighs 70 tonnes. So the wing needs a lift number of about 70 &divide; 42 = <b>1.65</b>. A plain wing only gets there just before it stalls. Too risky. So pilots put out the <b>flaps</b> before take-off. Flaps make the wing bigger and more curved, and lift the lift number. Try it:</p>
+  <div class="row" id="places">
+    <button type="button" data-p="bom" aria-pressed="true">Mumbai, 30&deg;C</button>
+    <button type="button" data-p="del">Delhi, 45&deg;C</button>
+    <button type="button" data-p="leh">Leh, 3,256 m</button>
+    <button type="button" data-p="cru">Cruise, 11 km up</button>
+  </div>
+  <label for="spd" class="ctrl">
+    <span><b>Speed:</b> <span id="spdVal" class="mono">260</span> km/h</span>
+    <input id="spd" type="range" min="0" max="950" step="5" value="260">
+  </label>
+  <label for="tilt" class="ctrl">
+    <span><b>Wing tilt:</b> <span id="tiltVal" class="mono">8</span>&deg;</span>
+    <input id="tilt" type="range" min="0" max="18" step="0.5" value="8">
+  </label>
+  <div class="row"><button type="button" id="flapBtn" aria-pressed="true">Flaps: out</button></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Air thickness</div><div class="big"><span id="rho">1.16</span> kg/m&sup3;</div></div>
+    <div class="tile"><div class="small">Lift number</div><div class="big" id="cl3">1.70</div></div>
+    <div class="tile"><div class="small">Lift</div><div class="big"><span id="lift3">65</span> t</div></div>
+    <div class="tile"><div class="small">Weight</div><div class="big">70 t</div></div>
+  </div>
+  <div id="liftStatus" class="status bad" aria-live="polite"></div>
+  <p class="small">Model: A320-sized plane, 70 t, wing 122.6 m&sup2;. Lift number about 0.25 + 0.1 &times; tilt (no flaps, stalls past 14&deg;) or 0.9 + 0.1 &times; tilt (flaps out, stalls past 12&deg;). Air thickness = pressure &divide; (287 &times; temperature in kelvin).</p>
+  <h3>Why hot days and high airports are hard</h3>
+  <p>Hot air is thinner. At 45&deg;C in Delhi, the air is about 5% thinner than in Mumbai at 30&deg;C. At Leh, 3,256 m up, it is about 30% thinner. Thinner air means less lift at the same speed. So the plane must run faster and longer before it can fly.</p>
+  <p>Engines also give less push in thin, hot air. That is why many flights out of Leh leave in the cool morning, and why airlines sometimes carry fewer bags on very hot afternoons.</p>
+</section>
+
+<!-- CHAPTER 4: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Build a plane, part by part</h2>
+  <p>An airliner is a tube, two wings, two engines, and a set of moving flaps. Each part has one job. Press <b>Next</b> to add one part. <b>Drag sideways</b> to turn. Tap a part to name it. The camera moves to each new part.</p>
+  <div class="stage" id="stage"><span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span></div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="playBtn" aria-pressed="true">Pause</button>
+    <button type="button" id="viewBtn" aria-pressed="false">Whole plane</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="explode" class="ctrl">
+    <span class="small">Pull the parts apart: <span id="explodeVal" class="mono">0</span>%</span>
+    <input id="explode" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <h3>Now fly it: how does a pilot steer?</h3>
+  <p>A plane can turn three ways: roll (tip a wing down), pitch (nose up or down), and yaw (nose left or right). Each one uses a hinged flap. Press a control and watch which flap moves:</p>
+  <div class="row" id="ctrls">
+    <button type="button" class="ctl" data-c="roll">Bank left</button>
+    <button type="button" class="ctl" data-c="pitch">Nose up</button>
+    <button type="button" class="ctl" data-c="yaw">Nose left</button>
+    <button type="button" class="ctl" data-c="flaps">Flaps down</button>
+    <button type="button" class="ctl" data-c="level" aria-pressed="true">Centre</button>
+  </div>
+  <p id="ctlOut" class="note" aria-live="polite"></p>
+  <p class="small">Proportions follow an A320: 37.6 m long, 35.8 m wingspan, engines about 2 m across. Flap movements are made a bit bigger so you can see them.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why fly 11 km up, where the air is so thin?</h2>
+  <p>Thin air gives less lift. So why do airliners climb to about 11 km, higher than Mount Everest? Slide the plane up and watch:</p>
+  <label for="alt" class="ctrl">
+    <span><b>Height:</b> <span id="altVal" class="mono">0</span> km</span>
+    <input id="alt" type="range" min="0" max="13" step="0.5" value="0">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 150" role="img" aria-labelledby="alTitle">
+      <title id="alTitle">A plane at the chosen height, with Mount Everest for scale. The sky gets darker and the air thinner as it climbs.</title>
+      <defs><linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1D3557"/><stop offset="1" stop-color="#8EC5E8"/></linearGradient></defs>
+      <rect x="0" y="0" width="360" height="150" rx="10" fill="url(#sky)"/>
+      <path d="M150,140 L205,73 L222,90 L240,62 L290,140 Z" fill="#E9ECEF" opacity="0.9"/>
+      <text x="246" y="58" class="plotlab" fill="#FFFFFF">Everest, 8.8 km</text>
+      <rect x="0" y="140" width="360" height="10" fill="#2E7D4F"/>
+      <g id="altPlane"><path d="M-14,0 L14,0 L18,-2 L14,-3 L-10,-3 L-16,-9 L-19,-9 L-16,-2 Z" fill="#FFFFFF"/><path d="M-2,-1 L6,-1 L-4,6 L-8,6 Z" fill="#DADDD8"/></g>
+      <text id="altLab" x="12" y="20" class="plotlab" fill="#FFFFFF"></text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Air thickness</div><div class="big"><span id="aRho">1.23</span></div></div>
+    <div class="tile"><div class="small">Outside temperature</div><div class="big"><span id="aT">15</span>&deg;C</div></div>
+    <div class="tile"><div class="small">Speed needed to stay up</div><div class="big"><span id="aV">464</span> km/h</div></div>
+    <div class="tile"><div class="small">Share of speed of sound</div><div class="big" id="aM">0.38</div></div>
+  </div>
+  <div id="altStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Model: standard atmosphere. Plane 70 t, wing 122.6 m&sup2;, cruising lift number 0.55. Speed needed = &radic;(2 &times; weight &divide; (air thickness &times; wing area &times; 0.55)). Speed of sound = &radic;(1.4 &times; 287 &times; temperature in kelvin).</p>
+  <p>Here is the trick. At the same lift number, thin air needs more speed. But the air <b>drag</b> (the force pushing back) stays about the same. Drag also depends on air thickness &times; speed &times; speed. So at 11 km, the same engine push carries you almost twice as fast. More kilometres for the same fuel. It is also above most clouds and storms.</p>
+  <p>Why not go even higher? Look at the last tile. Above about 0.8 of the speed of sound, air starts forming shock waves on the wing. Remember the sonic boom from yesterday. Shock waves add a lot of drag and shake the plane. Higher up, the needed speed creeps closer to that limit. So airliners cruise near <b>11 to 12 km</b>, at about 830 km/h. That is about 0.78 of the speed of sound up there.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"If both engines stop, the plane falls like a stone."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The wings still work as long as the plane moves. It becomes a glider. An airliner can glide roughly 15 to 17 km forward for every 1 km it drops. In 2009, an A320 lost both engines to birds over New York. The pilots glided onto the Hudson River. All 155 people survived.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Bad turbulence can snap a wing off."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False for airliners in normal flying. Wings are built and tested to carry 1.5 times the biggest load they are ever expected to meet. They bend a lot without breaking. Turbulence injuries come from people not wearing seat belts.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"A plane cannot fly upside down. Its curved wing would push it towards the ground."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Stunt planes fly upside down all the time. The pilot simply tilts the wing so it still meets the air at an angle that bends air "down" towards the ground. Tilt matters more than the curve. Paper planes have flat wings and still fly.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH 2 -->
+<section class="card">
+  <span class="num">WATCH (5 MIN, AT THE END)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/p4VHMsIuPmk" title="How do airplanes actually fly? Raymond Adkins, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=p4VHMsIuPmk" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>How do airplanes actually fly?</b><br><span style="color:#C3CAD1;font-size:.9rem">Raymond Adkins, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after the true or false cards. It starts with a wing Einstein designed that did not work well. Pause when the video names the wrong explanation, and say why it is wrong before it does.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Five things to try</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Hold a strip of paper just under your lower lip, so it hangs down. Blow hard over the top. It rises. Explain why in one line, using Chapter 2.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>As a passenger in a slow-moving car (under 40 km/h, on a quiet road), put your flat hand out and slowly tilt it. Feel lift grow, then feel the sudden drop when you tilt too far. That is a stall.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Make a paper plane. Bend both back edges of the wings up a little: it climbs. Bend one up and one down: it rolls. You just made an elevator and ailerons.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Open a flight tracking app or website when a plane flies over you. Note its height and speed. Is it near 11 km and 800+ km/h, or climbing out of an airport?</span></label></li>
+    <li><label><input type="checkbox" id="c5"><span>On your next flight, take a window seat behind the wing. Watch the flaps slide out before take-off, and the panels on top of the wing pop up after landing to kill the lift.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. In one line: how does a wing make lift?</summary><p>It bends the air downwards, using low pressure on top and a bit higher pressure below. Pushing air down pushes the wing up.</p></details>
+  <details><summary>2. Why do pilots put out flaps for take-off and landing?</summary><p>At slow speed, lift is small (speed &times; speed). Flaps make the wing bigger and more curved, so it gets enough lift without tilting so much that it stalls.</p></details>
+  <details><summary>3. Why is taking off from Leh on a warm afternoon hard?</summary><p>The air there is thin, and warm air is thinner still. Less air means less lift and less engine push. The plane must run faster and longer, or carry less weight.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 32, Sound):</b></p>
+  <details><summary>4. An ambulance passes you. Why does the siren's pitch drop?</summary><p>The Doppler effect. Coming towards you, its squeezes bunch up, so more reach you each second: higher pitch. Going away, they spread out: lower pitch.</p></details>
+  <details><summary>5. Why does the ear need three tiny bones?</summary><p>The cochlea is full of liquid, and sound in air mostly bounces off liquid. The bones pass the push from the big eardrum to the small oval window. Smaller area means much more pressure.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 26, Batteries in phones):</b></p>
+  <details><summary>6. Why can an old phone switch off while it still shows 15%?</summary><p>Its internal resistance is higher. When the phone pulls hard, more voltage is lost inside. The voltage drops below the limit, so the phone shuts down.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 3, Suspension and steering):</b></p>
+  <details><summary>7. Which part holds up the car, and which part stops the bouncing?</summary><p>The spring holds the weight. The shock absorber (damper) stops the bouncing by pushing oil through small holes, turning movement into heat.</p></details>
+  <details><summary>8. When you turn left, which front wheel turns more?</summary><p>The left (inside) wheel. It runs on a smaller circle, so it must point more sharply into the turn.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: how a wing makes lift, what a stall is, why lift needs speed, what flaps and ailerons do, and why planes cruise at 11 km.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. A wing flies by..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 32, sound:</b> at 11 km the air is about &minus;56&deg;C, so sound is slower there, about 1,060 km/h. Cruise speed is limited by it. Concorde flew at twice the speed of sound and made a sonic boom all the way.</li>
+    <li><b>Day 30, heat:</b> hot air is thinner because its molecules move faster and spread out. That same idea makes a hot Delhi runway feel "longer".</li>
+    <li><b>Day 1, tyres:</b> an airliner's main tyres are pumped to around 200 psi, about six times a car tyre, because each one carries many tonnes and hits the runway at about 250 km/h.</li>
+    <li><b>Tomorrow, rockets and satellites:</b> wings need air. Above about 20 km there is too little to fly an airliner. To go higher, you need a machine that carries its own push and does not need air at all.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">The four forces on a plane</caption>
+        <thead><tr><th>Force</th><th>Direction</th><th>Made by</th></tr></thead>
+        <tbody>
+          <tr><td>Lift</td><td>up</td><td>wings bending air down</td></tr>
+          <tr><td>Weight</td><td>down</td><td>gravity on plane, people, fuel</td></tr>
+          <tr><td>Thrust</td><td>forward</td><td>engines throwing air backwards</td></tr>
+          <tr><td>Drag</td><td>backward</td><td>air rubbing and pushing on the plane</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Airbus A320neo, rounded</caption>
+        <thead><tr><th>Item</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Length / wingspan / height</td><td class="mono">37.6 m / 35.8 m / 11.8 m</td></tr>
+          <tr><td>Max take-off weight</td><td class="mono">79 t</td></tr>
+          <tr><td>Wing area</td><td class="mono">about 123 m&sup2;</td></tr>
+          <tr><td>Cruise speed</td><td class="mono">Mach 0.78, about 830 km/h</td></tr>
+          <tr><td>Highest allowed height</td><td class="mono">about 12 km (39,800 ft)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Moving parts:</b> ailerons = roll. Elevator = pitch. Rudder = yaw. Flaps and slats = more lift at low speed. Spoilers (panels on top of the wing) = dump lift and slow down.</li>
+      <li><b>Angle of attack:</b> the tilt between the wing and the oncoming air. Most wings stall at about 15&deg;.</li>
+      <li><b>Mach number:</b> speed &divide; speed of sound at that height. Mach 1 = speed of sound.</li>
+      <li><b>Heights:</b> pilots use feet. 1,000 ft = about 305 m. 35,000 ft = about 10.7 km.</li>
+      <li><b>History:</b> the Wright brothers made the first powered, controlled flight on 17 December 1903: 12 seconds, 37 m. In India, J.R.D. Tata flew the first airmail flight from Karachi to Bombay on 15 October 1932. That airline later became Air India.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://www.cam.ac.uk/research/news/how-wings-really-work">University of Cambridge: How wings really work</a> (equal transit is wrong, top air arrives first)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Airbus_A320neo_family">Wikipedia: Airbus A320neo family</a> (size, weight, cruise Mach 0.78, ceiling)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Lift_(force)">Wikipedia: Lift (force)</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/International_Standard_Atmosphere">Wikipedia: International Standard Atmosphere</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/US_Airways_Flight_1549">Wikipedia: US Airways Flight 1549</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="032-sound.html">&larr; Day 32: Sound</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 34, Rockets and satellites (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl33-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function pressOne(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+  var NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function inView(el) { var v = { on: true }; if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { v.on = en[0].isIntersecting; }).observe(el); return v; }
+  var S = 122.6, W = 70000 * 9.81;
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessBtns = all('#guess button');
+  guessBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pressOne(guessBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      $('guessOut').hidden = false;
+      $('guessOut').innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'The <b>wings</b> push air down, and the air pushes back up. The engines point backwards: they only push the plane forward. The "longer path" story is a famous myth. You will race two puffs of air in Chapter 2 to see why.';
+    });
+  });
+
+  // Airfoil outline (NACA-style), chord 1, leading edge at 0
+  function foil(n, t, m) {
+    var top = [], bot = [];
+    for (var i = 0; i <= n; i++) {
+      var c = (1 - Math.cos(Math.PI * i / n)) / 2;
+      var yt = 5 * t * (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c * c * c - 0.1015 * c * c * c * c);
+      var p = 0.4, yc = c < p ? m / (p * p) * (2 * p * c - c * c) : m / ((1 - p) * (1 - p)) * (1 - 2 * p + 2 * p * c - c * c);
+      top.push([c, yc + yt]); bot.push([c, yc - yt]);
+    }
+    return { top: top, bot: bot };
+  }
+  function foilPath(x0, y0, chord, t, m) {
+    var f = foil(30, t, m), d = '';
+    f.top.forEach(function (p, i) { d += (i ? ' L' : 'M') + (x0 + p[0] * chord).toFixed(1) + ',' + (y0 - p[1] * chord).toFixed(1); });
+    for (var i = f.bot.length - 1; i >= 0; i--) d += ' L' + (x0 + f.bot[i][0] * chord).toFixed(1) + ',' + (y0 - f.bot[i][1] * chord).toFixed(1);
+    return d + ' Z';
+  }
+  function clClean(a) { return a <= 14 ? 0.25 + 0.1 * a : Math.max(0.95, 1.65 - 0.12 * (a - 14)); }
+  function clFlaps(a) { return a <= 12 ? 0.9 + 0.1 * a : Math.max(1.3, 2.1 - 0.14 * (a - 12)); }
+
+  // ---------- Chapter 1: airflow ----------
+  var aoa = $('aoa'), linesG = $('lines'), dotsG = $('dots');
+  var ROWS = [26, 44, 62, 80, 122, 140, 158, 176];
+  var LINES = ROWS.map(function (y0) { var p = svgEl('path', { fill: 'none', stroke: 'var(--water)', 'stroke-width': 1.4, opacity: 0.55 }); linesG.appendChild(p); return { y0: y0, top: y0 < 100, el: p, dots: [] }; });
+  LINES.forEach(function (L) { for (var k = 0; k < 5; k++) { var c = svgEl('circle', { r: 3, fill: L.top ? 'var(--warn)' : 'var(--accent)' }); dotsG.appendChild(c); L.dots.push({ el: c, x: k * 76 }); } });
+  $('wingShape').setAttribute('d', foilPath(110, 100, 140, 0.12, 0.04));
+  var flowT = 0, flowPlaying = !reduced, flowLast = performance.now(), flowVis = inView($('flow'));
+  function gauss(x, m, s) { return Math.exp(-(x - m) * (x - m) / (2 * s * s)); }
+  function sig(x) { return 1 / (1 + Math.exp(-x)); }
+  function flowState() { var a = +aoa.value; return { a: a, cl: clClean(a), stall: a > 14 }; }
+  function lineY(L, x, st) {
+    var dist = Math.abs(L.y0 - 100), fall = Math.exp(-dist / 55), k = Math.max(0, st.cl);
+    var y = L.y0 - k * 9 * fall * gauss(x, 105, 35) + k * 16 * fall * sig((x - 230) / 28);
+    if (L.top) y -= 8 * Math.exp(-dist / 35) * gauss(x, 160, 45) + st.a * 0.9 * fall * gauss(x, 125, 30);
+    else y += 4 * Math.exp(-dist / 35) * gauss(x, 170, 45);
+    if (st.stall && L.top && x > 165) y += Math.sin(x / 9 - flowT * 7 + L.y0) * 7 * fall * Math.min(1, (x - 165) / 40) - 6 * fall;
+    return y;
+  }
+  function speedAt(L, x, st) {
+    var dist = Math.abs(L.y0 - 100), fall = Math.exp(-dist / 50), k = Math.max(0, st.cl);
+    if (L.top) return st.stall && x > 170 ? 0.6 : 1 + 0.7 * k * fall * gauss(x, 150, 55);
+    return 1 - 0.25 * k * fall * gauss(x, 170, 55);
+  }
+  function drawFlow() {
+    var st = flowState();
+    LINES.forEach(function (L) {
+      var d = '';
+      for (var x = 0; x <= 360; x += 6) d += (x ? ' L' : 'M') + x + ',' + lineY(L, x, st).toFixed(1);
+      L.el.setAttribute('d', d);
+      L.dots.forEach(function (dt) { dt.el.setAttribute('cx', dt.x.toFixed(1)); dt.el.setAttribute('cy', lineY(L, dt.x, st).toFixed(1)); });
+    });
+  }
+  function flowLoop(t) {
+    requestAnimationFrame(flowLoop);
+    var dt = Math.min(0.05, (t - flowLast) / 1000); flowLast = t;
+    if (!flowVis.on || !flowPlaying) return;
+    flowT += dt; var st = flowState();
+    LINES.forEach(function (L) { L.dots.forEach(function (d) { d.x += 70 * speedAt(L, d.x, st) * dt; if (d.x > 362) d.x -= 380; }); });
+    drawFlow();
+  }
+  function updateFlow() {
+    var st = flowState(), a = st.a;
+    $('aoaVal').textContent = a;
+    $('wingShape').setAttribute('transform', 'rotate(' + a + ' 145 100)');
+    $('clVal').textContent = st.cl.toFixed(2);
+    var lift = 0.5 * 1.225 * 75 * 75 * S * st.cl / 9810;
+    $('liftT').textContent = Math.max(0, Math.round(lift));
+    var len = Math.max(4, 10 + 38 * st.cl);
+    $('liftLine').setAttribute('y2', (92 - len).toFixed(1));
+    $('liftHead').setAttribute('d', 'M157,' + (92 - len).toFixed(1) + ' L173,' + (92 - len).toFixed(1) + ' L165,' + (82 - len).toFixed(1) + ' Z');
+    $('liftLab').setAttribute('y', (78 - len).toFixed(1));
+    var g = $('liftArrow'); g.style.opacity = st.cl <= 0 ? 0.15 : 1;
+    var s = $('flowStatus');
+    if (st.stall) { s.className = 'status bad'; s.textContent = 'Stall. The air on top breaks away into swirls. Lift falls even though you tilted more. The fix: lower the nose and gain speed.'; $('flowLab').textContent = 'top air breaks away: messy swirls'; }
+    else if (st.cl <= 0) { s.className = 'status bad'; s.textContent = 'Nose down this far, the wing bends the air up, not down. No lift.'; $('flowLab').textContent = 'no downward bend: no lift'; }
+    else if (a >= 11) { s.className = 'status ok'; s.textContent = 'Lots of lift, but close to the stall angle. Pilots only fly here when slow, like just before landing.'; $('flowLab').textContent = 'air leaves the wing bent strongly down'; }
+    else { s.className = 'status ok'; s.textContent = 'The air behind the wing is bent down. More tilt, more bend, more lift. Watch the top dots: they run faster.'; $('flowLab').textContent = 'air leaves the wing bent down'; }
+    drawFlow();
+  }
+  aoa.addEventListener('input', updateFlow); updateFlow(); requestAnimationFrame(flowLoop);
+  var flowBtn = $('flowPlay');
+  function showFlowBtn() { flowBtn.textContent = flowPlaying ? 'Pause' : 'Play'; flowBtn.setAttribute('aria-pressed', flowPlaying ? 'true' : 'false'); }
+  flowBtn.addEventListener('click', function () { flowPlaying = !flowPlaying; showFlowBtn(); }); showFlowBtn();
+
+  // ---------- Chapter 2: puff race ----------
+  $('raceWing').setAttribute('d', foilPath(100, 74, 152, 0.12, 0.05));
+  $('raceWing').setAttribute('transform', 'rotate(5 138 74)');
+  var topP = $('topPath'), botP = $('botPath'), racing = null;
+  var tLen = topP.getTotalLength(), bLen = botP.getTotalLength();
+  function placePuff(el, path, len, u) { var p = path.getPointAtLength(len * Math.min(1, u)); el.setAttribute('cx', p.x.toFixed(1)); el.setAttribute('cy', p.y.toFixed(1)); }
+  // Find path fraction at the back edge (x = 252)
+  function fracAtX(path, len, X) { for (var u = 0; u <= 1; u += 0.005) if (path.getPointAtLength(len * u).x >= X) return u; return 1; }
+  var tEdge = fracAtX(topP, tLen, 252), bEdge = fracAtX(botP, bLen, 252);
+  $('raceBtn').addEventListener('click', function () {
+    if (racing) cancelAnimationFrame(racing);
+    var t0 = performance.now(), lab = $('raceLab'), DT = 3600, DB = 5200; // top puff covers its path faster
+    if (reduced) { placePuff($('puffTop'), topP, tLen, tEdge); placePuff($('puffBot'), botP, bLen, bEdge * 0.75); lab.textContent = 'Top puff reaches the back edge first. Bottom puff is still under the wing.'; return; }
+    function step(t) {
+      var e = t - t0, ut = e / DT, ub = e / DB;
+      placePuff($('puffTop'), topP, tLen, ut); placePuff($('puffBot'), botP, bLen, ub);
+      if (ut >= tEdge && ub < bEdge) lab.textContent = 'Top puff is past the back edge. Bottom puff is still under the wing.';
+      else if (ub >= bEdge) lab.textContent = 'Bottom puff arrives late. Nobody waited for a partner.';
+      else lab.textContent = 'Racing...';
+      if (ub < 1) racing = requestAnimationFrame(step); else racing = null;
+    }
+    racing = requestAnimationFrame(step);
+  });
+
+  // ---------- Chapter 3: lift calculator ----------
+  var PLACES = {
+    bom: { rho: 1.164, a: 349, name: 'Mumbai runway, 30\u00b0C' },
+    del: { rho: 1.110, a: 357, name: 'Delhi runway, 45\u00b0C' },
+    leh: { rho: 0.807, a: 343, name: 'Leh runway, 3,256 m, 20\u00b0C' },
+    cru: { rho: 0.364, a: 295, name: 'cruise height, 11 km, \u221256\u00b0C' }
+  };
+  var place = 'bom', flaps = true, spd = $('spd'), tilt = $('tilt');
+  function updateLift() {
+    var pl = PLACES[place], v = +spd.value / 3.6, a = +tilt.value;
+    var cl = flaps ? clFlaps(a) : clClean(a), stall = flaps ? a > 12 : a > 14;
+    var L = 0.5 * pl.rho * v * v * S * cl / 9810, mach = v / pl.a;
+    $('spdVal').textContent = spd.value; $('tiltVal').textContent = a;
+    $('rho').textContent = pl.rho.toFixed(2); $('cl3').textContent = cl.toFixed(2); $('lift3').textContent = fmt(L);
+    var need = Math.sqrt(2 * W / (pl.rho * S * Math.max(0.05, cl))) * 3.6;
+    var st = $('liftStatus');
+    if (flaps && +spd.value > 370) { st.className = 'status bad'; st.textContent = 'Too fast for flaps. Above about 370 km/h the air could damage them. Press "Flaps: out" to pull them in.'; }
+    else if (mach > 0.82) { st.className = 'status bad'; st.textContent = 'Above 0.82 of the speed of sound here. Shock waves form on the wing. The plane shakes and drag shoots up.'; }
+    else if (stall) { st.className = 'status bad'; st.textContent = 'Stall. Too much tilt: the air breaks away on top and lift drops. Lower the tilt.'; }
+    else if (L < 70) { st.className = 'status bad'; st.textContent = 'Lift ' + fmt(L) + ' t is less than the weight, 70 t. ' + (place === 'cru' ? 'It would sink.' : 'Still on the runway.') + ' At ' + pl.name + ', at this tilt you need about ' + fmt(Math.ceil(need / 5) * 5) + ' km/h' + (flaps ? ' with flaps.' : ' without flaps.'); }
+    else { st.className = 'status ok'; st.textContent = 'Lift ' + fmt(L) + ' t beats the weight, 70 t. ' + (L > 85 ? 'It climbs strongly.' : 'It flies.') + (place === 'cru' ? ' At cruise, pilots fly with a small tilt and no flaps.' : ''); }
+  }
+  var placeBtns = all('#places button');
+  var PRESET = { bom: [260, 8, true], del: [260, 8, true], leh: [260, 8, true], cru: [830, 3, false] };
+  placeBtns.forEach(function (b) { b.addEventListener('click', function () {
+    pressOne(placeBtns, b); place = b.getAttribute('data-p');
+    var p = PRESET[place]; spd.value = p[0]; tilt.value = p[1]; flaps = p[2]; showFlaps(); updateLift();
+  }); });
+  var flapBtn = $('flapBtn');
+  function showFlaps() { flapBtn.textContent = flaps ? 'Flaps: out' : 'Flaps: in'; flapBtn.setAttribute('aria-pressed', flaps ? 'true' : 'false'); }
+  flapBtn.addEventListener('click', function () { flaps = !flaps; showFlaps(); updateLift(); });
+  spd.addEventListener('input', updateLift); tilt.addEventListener('input', updateLift); showFlaps(); updateLift();
+
+  // ---------- Chapter 5: altitude ----------
+  var alt = $('alt');
+  function isa(hKm) {
+    var h = hKm * 1000, T, p;
+    if (h <= 11000) { T = 288.15 - 0.0065 * h; p = 101325 * Math.pow(T / 288.15, 5.2559); }
+    else { T = 216.65; p = 22632 * Math.exp(-9.80665 * (h - 11000) / (287.05 * T)); }
+    return { T: T, p: p, rho: p / (287.05 * T) };
+  }
+  function updateAlt() {
+    var h = +alt.value, A = isa(h), v = Math.sqrt(2 * W / (A.rho * S * 0.55)), a = Math.sqrt(1.4 * 287.05 * A.T), M = v / a;
+    $('altVal').textContent = h; $('aRho').textContent = A.rho.toFixed(2); $('aT').textContent = Math.round(A.T - 273.15);
+    $('aV').textContent = fmt(v * 3.6); $('aM').textContent = M.toFixed(2);
+    $('altPlane').setAttribute('transform', 'translate(' + (60 + h * 8) + ',' + (136 - h * 9).toFixed(1) + ')');
+    $('altLab').textContent = 'Air is ' + Math.round(A.rho / 1.225 * 100) + '% as thick as at sea level';
+    var st = $('altStatus');
+    if (M > 0.82) { st.className = 'status bad'; st.textContent = 'Too close to the speed of sound. To stay up here it must fly at Mach ' + M.toFixed(2) + '. Shock waves, shaking and big drag. Too high for an airliner this heavy.'; }
+    else if (h >= 10 ) { st.className = 'status ok'; st.textContent = 'The sweet spot. Fast (' + fmt(v * 3.6) + ' km/h) for the same drag, above most weather, and still below the shock wave limit.'; }
+    else if (h >= 5) { st.className = 'status ok'; st.textContent = 'Climbing. Each km up, the plane can fly faster for about the same fuel per hour.'; }
+    else { st.className = 'status ok'; st.textContent = 'Thick air: the plane can fly slowly, but it pushes through a lot of air. Fuel per km is high. Planes climb out fast.'; }
+  }
+  alt.addEventListener('input', updateAlt); updateAlt();
+
+  // ---------- Chapter 4: 3D plane ----------
+  var STEPS = [
+    { key: 'body', t: 'Fuselage: the tube', d: 'The body. A tube about 37.6 m long and 4 m wide. It carries up to about 180 people, their bags and the crew. At 11 km the air outside is too thin to breathe, so the tube is pumped up with air, like a gas cylinder.', w: 'Without it: there is nothing to carry. Its round shape is also the strongest way to hold air pressure inside.' },
+    { key: 'wing', t: 'Wings: the lift makers', d: '35.8 m from tip to tip, about 123 m\u00b2. Curved and slightly tilted, they bend the air down (Chapter 1). Most of the fuel is stored inside them. The small fins at the tips cut the swirl at each tip and save a little fuel. The gaps at the back are for moving parts. They come next.', w: 'Without them: no lift. The engines alone could never hold up 70 tonnes.' },
+    { key: 'engine', t: 'Engines: the forward push', d: 'Two engines, each with a fan about 2 m wide. They suck in air and throw it out backwards very fast. That pushes the plane forward. This push is called thrust. They point backwards, not down.', w: 'Without them: no speed, and so no lift. But the plane does not drop: it glides (see true or false).' },
+    { key: 'flap', t: 'Flaps and slats: extra lift for slow flight', d: 'Flaps (green, at the back) slide out and bend down. Slats (at the front) slide forward. Together they make the wing bigger and more curved. Used only for take-off and landing, when the plane is slow.', w: 'Without them: planes would need much higher take-off and landing speeds, and much longer runways.' },
+    { key: 'aileron', t: 'Ailerons: tip the wings', d: 'Hinged flaps near the wing tips. One goes up, the other goes down. One wing gets more lift, the other less, so the plane rolls. To turn, a plane leans into the turn, like a cyclist.', w: 'Without them: the plane could not bank, so it could not turn properly.' },
+    { key: 'htail', t: 'Tailplane and elevator: nose up or down', d: 'A small wing at the back. Its hinged back edge is the elevator. Tilt it up and the tail is pushed down, so the nose goes up.', w: 'Without it: the plane would tip nose-first, like a dart without feathers.' },
+    { key: 'fin', t: 'Fin and rudder: keep the nose straight', d: 'The tall fin keeps the nose pointing into the wind, like a weathervane. Its hinged back edge, the rudder, swings the nose left or right. Pilots use it in crosswinds, and if one engine stops.', w: 'Without it: the plane would wobble and slide sideways through the air.' },
+    { key: 'gear', t: 'Landing gear: wheels', d: 'One pair of wheels under the nose, two pairs under the wings. They carry the plane on the ground and take the thump of landing. After take-off they fold away to cut drag.', w: 'Without them: a belly landing, sliding on metal.' }
+  ];
+  var INFO = {
+    body: ['Fuselage', 'The tube that carries people. Pumped with air for breathing at height.'],
+    wing: ['Wing', 'Bends air down to make lift. Holds most of the fuel.'],
+    engine: ['Engine', 'Throws air backwards to push the plane forward.'],
+    flap: ['Flaps and slats', 'Make the wing bigger and more curved for slow flight.'],
+    aileron: ['Aileron', 'Up on one side, down on the other: the plane rolls.'],
+    htail: ['Tailplane and elevator', 'Pushes the tail up or down to point the nose.'],
+    fin: ['Fin and rudder', 'Keeps the nose straight. Rudder swings it left or right.'],
+    gear: ['Landing gear', 'Wheels for the ground. Folds away in flight.']
+  };
+  var FOCUS = [
+    { c: [0, 0, 0], r: 15.5, az: 0.55, el: 0.3 },
+    { c: [-1, -0.5, 0], r: 19, az: 0.75, el: 0.75 },
+    { c: [3.4, -2.2, 5.8], r: 5, az: 0.85, el: 0.2 },
+    { c: [-0.5, -0.8, 8], r: 9, az: -0.75, el: 0.8 },
+    { c: [-4.5, -0.4, 12.5], r: 6.5, az: -0.6, el: 0.8 },
+    { c: [-15.5, 1, 3], r: 6.5, az: -0.75, el: 0.6 },
+    { c: [-15.5, 3.8, 0], r: 6.5, az: -1.1, el: 0.25 },
+    { c: [5, -2.6, 0], r: 11, az: 0.95, el: 0.08 }
+  ];
+  var WHOLE = { c: [-1, 0.5, 0], r: 20, az: 0.7, el: 0.5 }, CTLVIEW = { c: [-3, 0, 0], r: 19, az: -0.75, el: 0.75 };
+  var NSTEP = STEPS.length, step = location.hash === '#full' ? NSTEP : 1, selected = null, wholeView = location.hash === '#full';
+  var stepbar = $('stepbar'), cap = $('cap');
+  for (var si = 0; si < NSTEP; si++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span><span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Press "Whole plane", try the controls below, pull the parts apart, and tap any part to name it.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    all('i', stepbar).forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= NSTEP;
+  }
+  var CTL_TEXT = {
+    level: 'Everything centred. The plane flies straight and level. Press a control above.',
+    roll: 'Left aileron goes up, right aileron goes down. The right wing gets more lift, the left less, so the plane rolls left. Lean plus lift turns the plane, like a cyclist leaning into a corner.',
+    pitch: 'Both elevators tilt up. Air pushes the tail down, so the nose rises. More tilt on the wings, more lift: the plane climbs.',
+    yaw: 'The rudder swings left. Air pushes the tail to the right, so the nose swings left.',
+    flaps: 'Flaps slide back and bend down. Slats droop at the front. The wing gets bigger and more curved: more lift at slow speed, and more drag too.'
+  };
+  var ctlMode = 'level';
+  var ctlBtns = all('#ctrls button');
+  function setCtl(m) {
+    ctlMode = m; pressOne(ctlBtns, ctlBtns.filter(function (b) { return b.getAttribute('data-c') === m; })[0]);
+    $('ctlOut').textContent = CTL_TEXT[m] + (step < NSTEP ? ' (Build all 8 parts to see every flap.)' : '');
+  }
+  ctlBtns.forEach(function (b) { b.addEventListener('click', function () { setCtl(b.getAttribute('data-c')); }); });
+  setCtl('level');
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 1000);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.75); key.position.set(30, 60, 50); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(-40, -10, -40); scene.add(fill);
+    var model = new THREE.Group(); model.rotation.order = 'YXZ'; scene.add(model);
+
+    var COL = {
+      body: [0x9fb3c8, 0xf2f3f5], wing: [0xe3a53a, 0xc9ced4], engine: [0x3a7bd5, 0xe4e7ea], flap: [0x3fa45b, 0xbfc5cc],
+      aileron: [0xd9534f, 0xbfc5cc], htail: [0x9b59b6, 0xc9ced4], fin: [0x17a2b8, 0xf2f3f5], gear: [0x5b636c, 0x7b828a]
+    };
+    var real = false, playing = !reduced, clock = 0, explode = 0;
+    var PART = {}, MATS = {}, SUBS = [];
+    STEPS.forEach(function (s, n) {
+      var g = new THREE.Group(); g.userData.step = n + 1; model.add(g); PART[s.key] = g;
+      MATS[s.key] = new THREE.MeshStandardMaterial({ color: COL[s.key][0], roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide });
+    });
+    var dark = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide });
+    function sub(key, ex) { var g = new THREE.Group(); g.userData.ex = ex; PART[key].add(g); SUBS.push(g); return g; }
+    function mesh(key, geo, parent, mat) { var m = new THREE.Mesh(geo, mat || MATS[key]); m.userData.key = key; parent.add(m); return m; }
+
+    // Lifting surface between span stations s0..s1 and chord fractions c0..c1
+    function station(sp, s, c, side) {
+      var x = sp.root[0] + (sp.tip[0] - sp.root[0]) * s, y = sp.root[1] + (sp.tip[1] - sp.root[1]) * s, z = sp.root[2] + (sp.tip[2] - sp.root[2]) * s;
+      var C = sp.cr + (sp.ct - sp.cr) * s, t = sp.t;
+      var yt = 5 * t * (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c * c * c - 0.1015 * c * c * c * c);
+      var m = sp.vertical ? 0 : 0.025, p = 0.4, yc = c < p ? m / (p * p) * (2 * p * c - c * c) : m / ((1 - p) * (1 - p)) * (1 - 2 * p + 2 * p * c - c * c);
+      var off = (yc + side * yt) * C;
+      return sp.vertical ? new THREE.Vector3(x - c * C, y, z + side * yt * C) : new THREE.Vector3(x - c * C, y + off, z);
+    }
+    function surfGeo(sp, s0, s1, c0, c1) {
+      var n = 8, loop = [];
+      for (var i = 0; i <= n; i++) loop.push([c0 + (c1 - c0) * (1 - Math.cos(Math.PI * i / n)) / 2, 1]);
+      for (var j = n; j >= 0; j--) loop.push([c0 + (c1 - c0) * (1 - Math.cos(Math.PI * j / n)) / 2, -1]);
+      var pos = [], idx = [], N = loop.length;
+      [s0, s1].forEach(function (s) { loop.forEach(function (q) { var v = station(sp, s, q[0], q[1]); pos.push(v.x, v.y, v.z); }); });
+      for (var k = 0; k < N; k++) { var a = k, b = (k + 1) % N; idx.push(a, b, N + a, b, N + b, N + a); }
+      [0, N].forEach(function (o) { for (var k = 1; k < N - 1; k++) idx.push(o, o + k, o + k + 1); });
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+    }
+    function surf(key, parent, sp, s0, s1, c0, c1) { return mesh(key, surfGeo(sp, s0, s1, c0, c1), parent); }
+    var HINGED = [];
+    function hinged(key, parent, sp, s0, s1, c0, c1, side, ahead, role) {
+      var cc = ahead ? c1 : c0;
+      var a = station(sp, s0, cc, 0), b = station(sp, s1, cc, 0);
+      var axis = b.clone().sub(a).normalize(), g = new THREE.Group(); g.position.copy(a); parent.add(g);
+      var geo = surfGeo(sp, s0, s1, c0, c1); geo.translate(-a.x, -a.y, -a.z); mesh(key, geo, g);
+      var h = { g: g, axis: axis, side: side, ahead: ahead, role: role, ang: 0 }; HINGED.push(h); return h;
+    }
+    function setDown(h, th) { h.g.quaternion.setFromAxisAngle(h.axis, h.side * th * (h.ahead ? -1 : 1)); }
+
+    // 1. Fuselage: lathe profile, nose at +x, tail swept up
+    var prof = [[0, 18.3], [0.6, 18.05], [1.2, 17.3], [1.6, 16.3], [1.85, 15.0], [1.98, 13.4], [1.98, -8], [1.85, -11], [1.5, -14], [1.0, -17], [0.4, -19.3], [0, -19.3]];
+    var fg = new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 40);
+    fg.rotateZ(-Math.PI / 2);
+    var fp = fg.attributes.position;
+    for (var q = 0; q < fp.count; q++) { var fx = fp.getX(q); if (fx < -9) fp.setY(q, fp.getY(q) + (-9 - fx) * 0.085); }
+    fg.computeVertexNormals();
+    var bodySub = sub('body', [0, 0, 0]);
+    mesh('body', fg, bodySub);
+    var winGeo = new THREE.BoxGeometry(0.3, 0.38, 0.06);
+    for (var wx = -11.5; wx <= 12; wx += 0.95) [1, -1].forEach(function (sd) { var w = mesh('body', winGeo, bodySub, dark); w.position.set(wx, 0.55, sd * 1.93); });
+
+    // 2-5. Wings, engines, flaps, slats, ailerons (right side +z, left side -z)
+    var tan27 = Math.tan(27 * Math.PI / 180), tan5 = Math.tan(5 * Math.PI / 180), spanW = 15.3;
+    [1, -1].forEach(function (sd) {
+      var W1 = { root: [4.0, -1.3, 1.9 * sd], tip: [4.0 - spanW * tan27, -1.3 + spanW * tan5, (1.9 + spanW) * sd], cr: 6.3, ct: 1.6, t: 0.12 };
+      var ws = sub('wing', [0, 1.2, 4 * sd]);
+      surf('wing', ws, W1, 0, 1, 0.1, 0.75);
+      surf('wing', ws, W1, 0.62, 0.66, 0.75, 1); surf('wing', ws, W1, 0.92, 1, 0.75, 1); surf('wing', ws, W1, 0, 0.1, 0, 0.1); surf('wing', ws, W1, 0.95, 1, 0, 0.1);
+      var tipX = W1.tip[0], tipY = W1.tip[1], tipZ = W1.tip[2];
+      surf('wing', ws, { root: [tipX + 0.1, tipY, tipZ], tip: [tipX - 1.2, tipY + 2.3, tipZ + 0.35 * sd], cr: 1.7, ct: 0.6, t: 0.1, vertical: true }, 0, 1, 0, 1);
+      var fs = sub('flap', [-2.5, 0, 5 * sd]);
+      hinged('flap', fs, W1, 0.0, 0.62, 0.75, 1, sd, false, 'flap');
+      var ss = sub('flap', [2.5, 0, 5 * sd]);
+      hinged('flap', ss, W1, 0.1, 0.95, 0, 0.1, sd, true, 'slat');
+      var as = sub('aileron', [-2.5, 0, 7 * sd]);
+      hinged('aileron', as, W1, 0.66, 0.92, 0.75, 1, sd, false, 'aileron');
+      // Engine: nacelle with spinning fan, on a pylon
+      var es = sub('engine', [1.5, -2.5, 4 * sd]);
+      var eg = new THREE.Group(); eg.position.set(3.5, -2.45, 5.75 * sd); es.add(eg);
+      var np = [[0.0, 2.05], [0.98, 2.05], [0.98, 2.35], [1.18, 2.15], [1.2, 1.2], [1.1, -0.8], [0.8, -1.9], [0.45, -2.35], [0, -2.55]];
+      var ng = new THREE.LatheGeometry(np.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 36); ng.rotateZ(-Math.PI / 2);
+      mesh('engine', ng, eg);
+      var fan = new THREE.Group(); fan.position.x = 2.08; eg.add(fan); fan.userData.fan = true;
+      var spin = mesh('engine', new THREE.ConeGeometry(0.3, 0.6, 20), fan, dark); spin.rotation.z = -Math.PI / 2; spin.position.x = 0.25;
+      for (var bl = 0; bl < 18; bl++) { var bg = new THREE.Group(); bg.rotation.x = bl / 18 * Math.PI * 2; fan.add(bg); var blade = mesh('engine', new THREE.BoxGeometry(0.05, 0.68, 0.24), bg, dark); blade.position.y = 0.6; blade.rotation.y = 0.5; }
+      var pyl = mesh('engine', new THREE.BoxGeometry(3.6, 0.9, 0.35), eg); pyl.position.set(-0.4, 1.15, 0);
+      eg.userData.fanGroup = fan; FANS.push(fan);
+    });
+
+    // 6. Tailplane and elevator
+    var tan30 = Math.tan(30 * Math.PI / 180), tan6 = Math.tan(6 * Math.PI / 180);
+    [1, -1].forEach(function (sd) {
+      var H = { root: [-13.8, 0.75, 0.6 * sd], tip: [-13.8 - 5.6 * tan30, 0.75 + 5.6 * tan6, 6.2 * sd], cr: 3.9, ct: 1.4, t: 0.1 };
+      var hs = sub('htail', [-4, 1, 2.5 * sd]);
+      surf('htail', hs, H, 0, 1, 0, 0.7); surf('htail', hs, H, 0, 0.08, 0.7, 1); surf('htail', hs, H, 0.97, 1, 0.7, 1);
+      hinged('htail', hs, H, 0.08, 0.97, 0.7, 1, sd, false, 'elevator');
+    });
+    // 7. Fin and rudder
+    var F = { root: [-12.4, 1.5, 0], tip: [-12.4 - 6.1 * Math.tan(36 * Math.PI / 180), 7.6, 0], cr: 5.6, ct: 2.0, t: 0.11, vertical: true };
+    var fns = sub('fin', [-4, 4, 0]);
+    surf('fin', fns, F, 0, 1, 0, 0.68); surf('fin', fns, F, 0, 0.05, 0.68, 1); surf('fin', fns, F, 0.95, 1, 0.68, 1);
+    hinged('fin', fns, F, 0.05, 0.95, 0.68, 1, 1, false, 'rudder');
+    // 8. Landing gear: nose pair and two main pairs; ground at y = -4.15
+    var wheelGeo = function (r, w) { var g = new THREE.CylinderGeometry(r, r, w, 22); g.rotateX(Math.PI / 2); return g; };
+    var gn = sub('gear', [3, -2.5, 0]);
+    var ns = mesh('gear', new THREE.CylinderGeometry(0.12, 0.12, 1.9, 10), gn); ns.position.set(14.2, -2.8, 0);
+    [-0.27, 0.27].forEach(function (z) { var wh = mesh('gear', wheelGeo(0.38, 0.25), gn, dark); wh.position.set(14.2, -3.77, z); });
+    [1, -1].forEach(function (sd) {
+      var gm = sub('gear', [0, -2.5, 2 * sd]);
+      var st = mesh('gear', new THREE.CylinderGeometry(0.17, 0.17, 2.4, 10), gm); st.position.set(-0.6, -2.4, 3.8 * sd);
+      [-0.45, 0.45].forEach(function (dz) { var wh = mesh('gear', wheelGeo(0.58, 0.38), gm, dark); wh.position.set(-0.6, -3.57, 3.8 * sd + dz); });
+    });
+
+    function setColours() { Object.keys(MATS).forEach(function (k) { MATS[k].color.setHex(COL[k][real ? 1 : 0]); }); }
+    function setExplode() { SUBS.forEach(function (g) { var e = g.userData.ex; g.position.set(e[0] * explode, e[1] * explode, e[2] * explode); }); }
+
+    var az = 0, baseAz = FOCUS[step - 1].az, userAz = 0, el = FOCUS[step - 1].el;
+    var tgt = new THREE.Vector3(), curT = new THREE.Vector3().fromArray(FOCUS[step - 1].c), curR = FOCUS[step - 1].r;
+    function focus() { return wholeView ? (ctlMode !== 'level' && step === NSTEP ? CTLVIEW : WHOLE) : FOCUS[step - 1]; }
+    function camDist(r) { var half = camera.fov * Math.PI / 360; return r / Math.tan(half) * Math.max(1, 1.05 / camera.aspect) * 1.02; }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(300, w * 0.86)));
+      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+    function placeCamera() {
+      var d = camDist(curR), n = Math.sqrt(1 + el * el);
+      camera.position.set(curT.x + d * Math.sin(az) / n, curT.y + d * el / n, curT.z + d * Math.cos(az) / n);
+      camera.lookAt(curT);
+    }
+    function applyStep() {
+      Object.keys(PART).forEach(function (k) { PART[k].visible = PART[k].userData.step <= step; MATS[k].emissive.setHex(0); });
+      selected = null; showCaption(); setCtl(ctlMode);
+    }
+
+    var cvs = renderer.domElement, down = false, sx = 0, sAz = 0, moved = 0, touched = false;
+    cvs.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sAz = userAz; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; userAz = sAz - dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === cvs) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function shown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = cvs.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(model.children, true).filter(function (h) { return h.object.userData.key && shown(h.object); });
+      Object.keys(MATS).forEach(function (k) { MATS[k].emissive.setHex(0); });
+      selected = hits[0] ? hits[0].object.userData.key : null;
+      if (selected) MATS[selected].emissive.setHex(0x5a3a00);
+      showCaption();
+    }
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; wholeView = false; showView(); applyStep(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; wholeView = false; showView(); applyStep(); } });
+    $('realBtn').addEventListener('click', function () { real = !real; this.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var viewBtn = $('viewBtn');
+    function showView() { viewBtn.setAttribute('aria-pressed', wholeView ? 'true' : 'false'); viewBtn.textContent = wholeView ? 'Close up' : 'Whole plane'; }
+    viewBtn.addEventListener('click', function () { wholeView = !wholeView; showView(); });
+    var playBtn = $('playBtn');
+    function showPlay() { playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false'); }
+    playBtn.addEventListener('click', function () { playing = !playing; showPlay(); }); showPlay();
+    $('explode').addEventListener('input', function () { $('explodeVal').textContent = this.value; explode = this.value / 100; setExplode(); });
+    ctlBtns.forEach(function (b) { b.addEventListener('click', function () { if (b.getAttribute('data-c') !== 'level' && step === NSTEP) { wholeView = true; showView(); } }); });
+
+    var D = Math.PI / 180, cur = { roll: 0, pitch: 0, yaw: 0, flap: 0 };
+    var vis = inView(stage), last = performance.now();
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!vis.on) return;
+      if (playing) clock += dt;
+      var f = focus(), k = reduced ? 1 : Math.min(1, dt * 3);
+      baseAz += (f.az - baseAz) * k; el += (f.el - el) * k;
+      az = baseAz + userAz + (!touched && !reduced ? Math.sin(t / 2600) * 0.25 : 0);
+      tgt.fromArray(f.c); curT.lerp(tgt, k); curR += (f.r - curR) * k;
+      placeCamera();
+      // Controls: ease towards the chosen deflection
+      var want = { roll: ctlMode === 'roll' ? 1 : 0, pitch: ctlMode === 'pitch' ? 1 : 0, yaw: ctlMode === 'yaw' ? 1 : 0, flap: ctlMode === 'flaps' ? 1 : 0 };
+      var kc = reduced ? 1 : Math.min(1, dt * 2.5);
+      Object.keys(cur).forEach(function (n) { cur[n] += (want[n] - cur[n]) * kc; });
+      HINGED.forEach(function (h) {
+        if (h.role === 'flap') setDown(h, 35 * D * cur.flap);
+        else if (h.role === 'slat') setDown(h, 22 * D * cur.flap);
+        else if (h.role === 'aileron') setDown(h, h.side * 20 * D * cur.roll);
+        else if (h.role === 'elevator') setDown(h, -22 * D * cur.pitch);
+        else if (h.role === 'rudder') setDown(h, -25 * D * cur.yaw);
+      });
+      HINGED.forEach(function (h) { if (h.role === 'flap') h.g.position.copy(h.home || (h.home = h.g.position.clone())).add(new THREE.Vector3(-0.9 * cur.flap, 0, 0)); });
+      model.rotation.x = -14 * D * cur.roll; model.rotation.z = 9 * D * cur.pitch; model.rotation.y = 10 * D * cur.yaw;
+      if (playing) FANS.forEach(function (fn) { fn.rotation.x += dt * 9; });
+      renderer.render(scene, camera);
+    }
+    setColours(); setExplode(); applyStep(); showView(); placeCamera(); requestAnimationFrame(loop);
+  }
+  var FANS = [];
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D plane could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['realBtn', 'playBtn', 'viewBtn', 'explode'].forEach(function (id) { $(id).disabled = true; });
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal'), btns = all('button', tf);
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pressOne(btns, b);
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
