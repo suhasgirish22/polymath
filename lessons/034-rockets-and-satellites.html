@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 34: Rockets and satellites</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+/* Day 34 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.warnbox { border-left: 4px solid var(--warn); }
+.ctl { font-size: 0.9rem; }
+</style>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 34 of 365</span>
+    <span class="chip">Week 5: Physics of daily life</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why doesn't a satellite fall out of the sky?</h1>
+  <p class="lead">Today you will fire a cannon into orbit, see why rockets are mostly fuel, build an ISRO rocket stage by stage, and find out why your dish TV antenna never has to move.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">The International Space Station flies about <b>400 km</b> above us. That is only a bit more than Bengaluru to Chennai by road.</p>
+  <p class="say">Up there, gravity is still about <b>89%</b> as strong as on the ground. A 60 kg person still weighs about 53 kg there. Yet astronauts float, and the station does not crash. <b>Why?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">There is no gravity in space.</button>
+    <button type="button" data-a="0">The station's engines push it up all the time.</button>
+    <button type="button" data-a="1">It is falling all the time, but it moves sideways so fast that it keeps missing the Earth.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>How does a rocket push, with nothing to push on?</h2>
+  <p>Blow up a balloon and let it go. It flies around the room. What pushes it?</p>
+  <p>Inside the balloon, the air presses on every wall equally. Front, back, sides. All the pushes cancel. Now open the neck. There is no wall there any more. The push on the front wall has nothing to cancel it. So the balloon moves forward.</p>
+  <p>A rocket is the same, but with fire. It burns fuel in a closed box. The hot gas presses on every wall. It escapes only through the back, through the <b>nozzle</b>. The push on the front wall is left over. That push is called <b>thrust</b>.</p>
+  <p>Another way to see it: stand on a skateboard and throw a heavy bag backwards. You roll forwards. A rocket throws gas backwards, very fast, all the time. It does not need air or ground behind it. It works even better in empty space, where no air gets in the way.</p>
+  <p>The rule is simple: <b>thrust = gas thrown out each second &times; its speed</b>. Try it on a 320-tonne rocket, the size of ISRO's PSLV:</p>
+  <div class="fig">
+    <svg id="thrustFig" viewBox="0 0 360 230" role="img" aria-labelledby="thTitle">
+      <title id="thTitle">A rocket on a launch pad with exhaust gas coming out of the bottom. If thrust beats weight, the rocket rises.</title>
+      <rect x="0" y="0" width="360" height="230" rx="10" fill="var(--stage)"/>
+      <rect x="0" y="212" width="360" height="18" fill="var(--muted)" opacity="0.35"/>
+      <g id="gasG"></g>
+      <g id="rk">
+        <path d="M168,150 L168,80 Q168,52 180,40 Q192,52 192,80 L192,150 Z" fill="#E9ECEF" stroke="var(--rubber)" stroke-width="1.5"/>
+        <rect x="158" y="118" width="8" height="34" rx="3" fill="#C9CED4" stroke="var(--rubber)" stroke-width="1"/>
+        <rect x="194" y="118" width="8" height="34" rx="3" fill="#C9CED4" stroke="var(--rubber)" stroke-width="1"/>
+        <path d="M172,150 L188,150 L192,160 L168,160 Z" fill="var(--rubber)"/>
+      </g>
+      <text id="thLab" x="12" y="20" class="svlab"></text>
+      <text x="12" y="226" class="plotlab" style="fill:#FFFFFF">launch pad</text>
+    </svg>
+  </div>
+  <label for="burn" class="ctrl">
+    <span><b>Gas thrown out each second:</b> <span id="burnVal" class="mono">1,500</span> kg</span>
+    <input id="burn" type="range" min="0" max="4000" step="50" value="1500">
+  </label>
+  <label for="ve" class="ctrl">
+    <span><b>Speed of the gas:</b> <span id="veVal" class="mono">2.6</span> km/s</span>
+    <input id="ve" type="range" min="0.5" max="4.5" step="0.1" value="2.6">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Thrust</div><div class="big"><span id="thT">398</span> t</div></div>
+    <div class="tile"><div class="small">Weight</div><div class="big">320 t</div></div>
+  </div>
+  <div id="thStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Model: thrust = mass per second &times; gas speed, shown as tonnes of push (newtons &divide; 9,810). Rocket weight fixed at 320 t. A solid rocket's gas leaves at about 2.6 km/s. The best hydrogen engines reach about 4.4 km/s.</p>
+  <p>Let us work out one number. To just hover, the rocket's push must equal its weight: 320,000 kg &times; 9.8 = about 3,140,000 newtons. With gas at 2,600 m/s, that is 3,140,000 &divide; 2,600 = about <b>1,200 kg of gas every second</b>. Like throwing out a small car every second, just to stay still.</p>
+  <p class="note">One more thing a rocket must carry: <b>oxygen</b>. On Day 4, your car engine took oxygen from the air. Up high there is no air. So a rocket carries its own oxygen, as a liquid or mixed into the solid fuel. That is called the <b>oxidiser</b>. Without it, the fuel cannot burn in space.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Fire a cannon into orbit</h2>
+  <p>Throw a ball sideways. It curves down and lands. Throw it faster, and it lands further away. Isaac Newton asked: what if you threw it <b>very</b> fast?</p>
+  <p>Here is the trick. The Earth is round. Over 8 km, the ground curves down by about <b>5 m</b>. And a falling ball drops about <b>5 m in its first second</b>. So a ball moving sideways at 8 km per second drops 5 m, but the ground has also dropped 5 m below it. It is falling, but it never gets closer to the ground. That is an <b>orbit</b>.</p>
+  <p>Imagine a mountain 100 km tall, above the air. Pick a speed and fire:</p>
+  <div class="fig">
+    <svg id="cannon" viewBox="0 0 360 320" role="img" aria-labelledby="cnTitle">
+      <title id="cnTitle">The Earth with a cannon on top of a tall mountain. The path of the cannonball depends on its speed: it falls back, circles the Earth, or flies away.</title>
+      <rect x="0" y="0" width="360" height="320" rx="10" fill="#14233A"/>
+      <circle cx="180" cy="120" r="70" fill="#2D6E92"/>
+      <path d="M140,72 Q160,64 170,78 Q186,70 196,84 Q210,80 214,100 Q200,108 186,104 Q170,116 152,104 Q138,96 140,72 Z" fill="#3E8E5A" opacity="0.9"/>
+      <path d="M150,140 Q168,132 186,146 Q200,150 196,170 Q180,178 164,168 Q148,158 150,140 Z" fill="#3E8E5A" opacity="0.9"/>
+      <path d="M174,50 L180,40 L186,50 Z" fill="#C9CED4"/>
+      <path id="cnPath" d="" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <circle id="cnBall" cx="180" cy="40" r="4" fill="#FFFFFF"/>
+      <text x="192" y="38" class="plotlab" style="fill:#C3CAD1">cannon, 100 km up</text>
+      <text x="348" y="20" text-anchor="end" class="plotlab" style="fill:#8796AA">not to scale: mountain</text>
+      <text id="cnLab" x="12" y="308" class="svlab" style="fill:#FFFFFF"></text>
+    </svg>
+  </div>
+  <label for="cv" class="ctrl">
+    <span><b>Cannonball speed:</b> <span id="cvVal" class="mono">6.0</span> km/s (<span id="cvKmh" class="mono">21,600</span> km/h)</span>
+    <input id="cv" type="range" min="1" max="12" step="0.1" value="6">
+  </label>
+  <div class="row"><button type="button" id="fireBtn" class="primary">Fire again</button>
+    <button type="button" data-v="7.8" class="cvp">Try 7.8</button>
+    <button type="button" data-v="9.5" class="cvp">Try 9.5</button>
+    <button type="button" data-v="11.2" class="cvp">Try 11.2</button></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Speed for a circle here</div><div class="big">7.85 km/s</div></div>
+    <div class="tile"><div class="small">What happens</div><div class="big" id="cnRes" style="font-size:1.15rem">Falls</div></div>
+  </div>
+  <div id="cnStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Model: real Earth gravity (GM = 398,600 km&sup3;/s&sup2;), no air, path worked out step by step. Speed for a circle = &radic;(GM &divide; distance from Earth's centre). Escape speed = &radic;2 &times; that.</p>
+  <p>So the station does not float because gravity is missing. It floats because it is <b>falling</b>, and everything inside falls with it. Like the moment a lift drops fast and your stomach lifts. Astronauts feel that all the time.</p>
+  <p>That is also the real job of a rocket. Getting 400 km <b>up</b> is the easy part. The hard part is getting about <b>28,000 km/h sideways</b>. That is why a rocket goes straight up only for the first few seconds, then leans over more and more.</p>
+</section>
+
+<!-- WATCH 1 -->
+<section class="card">
+  <span class="num">WATCH (3 MIN, AFTER CHAPTER 2)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/tAUXIEr-VzM" title="Free falling in outer space, Matt J. Carlson, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=tAUXIEr-VzM" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Free falling in outer space</b><br><span style="color:#C3CAD1;font-size:.9rem">Matt J. Carlson, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">The same cannon idea, with a roller coaster. Pause when the cannonball first goes all the way around. Say out loud why it never lands.</span>
+  </a>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Why is a rocket almost all fuel?</h2>
+  <p>A PSLV weighs about 320 tonnes at lift-off. The satellite it carries to a 600 km orbit weighs about 1.75 tonnes. That is only about <b>half of 1%</b>. Why so little?</p>
+  <p>Because a rocket must also carry the fuel it will burn later. Early fuel has to lift the later fuel. The later fuel lifts the fuel after that. Each extra km/s needs much more fuel than the one before.</p>
+  <p>Rocket engineers have one famous formula, from 1903, by Konstantin Tsiolkovsky:</p>
+  <p class="note mono" style="text-align:center">speed gained = gas speed &times; ln(full mass &divide; empty mass)</p>
+  <p>Do not worry about "ln". Just see what it does. If 90% of the rocket is fuel, full &divide; empty = 10. ln(10) = 2.3. With gas at 3 km/s, you gain 3 &times; 2.3 = <b>6.9 km/s</b>. But orbit needs about <b>9.4 km/s</b> (7.8 for orbit, plus speed lost to gravity and air on the way up). Not enough, even at 90% fuel!</p>
+  <p>The fix: <b>stages</b>. Stack smaller rockets on top of each other. When one runs empty, throw away its heavy tank and engine. Now the rest of the rocket is lighter. Try it:</p>
+  <div class="row" id="stBtns">
+    <button type="button" data-n="1" aria-pressed="true">1 stage</button>
+    <button type="button" data-n="2">2 stages</button>
+    <button type="button" data-n="3">3 stages</button>
+    <button type="button" data-n="4">4 stages</button>
+  </div>
+  <div class="row" id="fuelBtns">
+    <button type="button" data-v="2.6">Solid fuel (2.6 km/s)</button>
+    <button type="button" data-v="3.0" aria-pressed="true">Kerosene type (3.0)</button>
+    <button type="button" data-v="4.4">Liquid hydrogen (4.4)</button>
+  </div>
+  <label for="pay" class="ctrl">
+    <span><b>Satellite as a share of lift-off weight:</b> <span id="payVal" class="mono">2.0</span>%</span>
+    <input id="pay" type="range" min="0.5" max="6" step="0.5" value="2">
+  </label>
+  <div class="fig">
+    <svg viewBox="0 0 360 96" role="img" aria-labelledby="dvTitle">
+      <title id="dvTitle">A bar showing the speed the rocket can gain, split into one colour per stage, against a line at 9.4 km/s needed for orbit.</title>
+      <rect x="20" y="30" width="320" height="28" rx="6" fill="var(--stage)"/>
+      <g id="dvBars"></g>
+      <line x1="235" y1="20" x2="235" y2="68" stroke="var(--warn)" stroke-width="3"/>
+      <text x="235" y="14" text-anchor="middle" class="svlab" style="fill:var(--warn)">9.4 km/s: orbit</text>
+      <text x="20" y="84" class="plotlab">0</text>
+      <text x="340" y="84" text-anchor="end" class="plotlab">13 km/s</text>
+      <text id="dvLab" x="180" y="84" text-anchor="middle" class="plotlab"></text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Speed gained</div><div class="big"><span id="dvVal">6.4</span> km/s</div></div>
+    <div class="tile"><div class="small">Fuel share of each stage</div><div class="big"><span id="fsVal">88</span>%</div></div>
+  </div>
+  <div id="dvStatus" class="status bad" aria-live="polite"></div>
+  <p class="small">Model: equal stages. Each stage's empty tank and engine weigh 10% of that stage. Speed gained per stage = gas speed &times; ln(stage full mass &divide; stage mass after burning). Real rockets mix fuels and sizes, but the pattern is the same.</p>
+  <p>See the pattern? One stage almost never makes it. Three or four usually do. Better fuel helps a lot too. That is why ISRO spent decades building a <b>cryogenic</b> engine that burns liquid hydrogen at &minus;253&deg;C. The PSLV uses four stages. The bigger LVM3, which carried Chandrayaan-3 to the Moon, uses a hydrogen top stage.</p>
+</section>
+
+<!-- CHAPTER 4: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Build a PSLV, stage by stage</h2>
+  <p>The PSLV is ISRO's workhorse. It is 44 m tall, about a 15-storey building. It has four stages, six boosters and a nose cover. Press <b>Next</b> to add one part. <b>Drag sideways</b> to turn. Tap a part to name it.</p>
+  <div class="stage" id="stage"><span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span></div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="viewBtn" aria-pressed="false">Whole rocket</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <h3>Now launch it</h3>
+  <p>Press <b>Launch</b>, or move the slider yourself. Watch each stage burn, empty and drop away. The camera follows what is left.</p>
+  <div class="row">
+    <button type="button" id="playBtn" class="primary">Launch</button>
+  </div>
+  <label for="sep" class="ctrl">
+    <span class="small">Flight: drop the stages: <span id="sepVal" class="mono">0</span>%</span>
+    <input id="sep" type="range" min="0" max="100" step="1" value="0">
+  </label>
+  <p id="flightOut" class="note" aria-live="polite"></p>
+  <p class="small">Proportions follow the PSLV-XL: 44 m tall, 2.8 m wide core, 1 m wide boosters, 3.2 m wide nose cover. The teaching colours are not real. Press "Real colours" to see the white rocket. Times are rounded.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why does your dish antenna never move?</h2>
+  <p>Look at the dish TV antennas on any roof. They all point the same way, and they never turn. But satellites move fast. How does the dish keep up?</p>
+  <p>The answer is in Chapter 2's formula. The higher the orbit, the slower the satellite moves, and the longer the path. So one lap takes longer. Slide the satellite up. The picture is to scale. The orange dot on the Earth is India, turning with the Earth. (1 second here = 1 hour.)</p>
+  <div class="fig">
+    <svg id="orbitFig" viewBox="0 0 360 300" role="img" aria-labelledby="obTitle">
+      <title id="obTitle">The Earth turning, with a satellite circling at the chosen height, drawn to scale. At 35,786 km the satellite keeps pace with India.</title>
+      <rect x="0" y="0" width="360" height="300" rx="10" fill="#14233A"/>
+      <circle cx="180" cy="150" r="119" fill="none" stroke="#3A4A60" stroke-width="1" stroke-dasharray="3 4"/>
+      <text x="180" y="26" text-anchor="middle" class="plotlab" style="fill:#8796AA">dish TV height</text>
+      <circle id="obRing" cx="180" cy="150" r="20" fill="none" stroke="var(--accent)" stroke-width="1.2" opacity="0.7"/>
+      <g id="earthG">
+        <circle cx="180" cy="150" r="18" fill="#2D6E92"/>
+        <path d="M168,140 Q176,134 186,142 Q190,152 180,158 Q170,156 168,140 Z" fill="#3E8E5A"/>
+        <circle id="indiaDot" cx="180" cy="132" r="3.2" fill="var(--accent)"/>
+        <line id="indiaLine" x1="180" y1="132" x2="180" y2="132" stroke="var(--accent)" stroke-width="1" stroke-dasharray="2 2" opacity="0"/>
+      </g>
+      <circle id="obSat" cx="180" cy="130" r="4.5" fill="#FFFFFF"/>
+      <text id="obLab" x="12" y="290" class="svlab" style="fill:#FFFFFF"></text>
+      <text id="obMoon" x="348" y="272" text-anchor="end" class="plotlab" style="fill:#C3CAD1"></text>
+    </svg>
+  </div>
+  <div class="row" id="obBtns">
+    <button type="button" data-h="420" aria-pressed="true">Space station</button>
+    <button type="button" data-h="600">Earth-photo satellite</button>
+    <button type="button" data-h="20200">GPS</button>
+    <button type="button" data-h="35786">Dish TV, weather</button>
+    <button type="button" data-h="378000">Moon</button>
+  </div>
+  <label for="oh" class="ctrl">
+    <span><b>Height:</b> <span id="ohVal" class="mono">420</span> km</span>
+    <input id="oh" type="range" min="0" max="1000" step="1" value="200">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Speed</div><div class="big"><span id="obV">27,600</span> km/h</div></div>
+    <div class="tile"><div class="small">One lap takes</div><div class="big" id="obT">93 min</div></div>
+    <div class="tile"><div class="small">Laps per day</div><div class="big" id="obN">15.5</div></div>
+  </div>
+  <div id="obStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Model: circular orbit. Speed = &radic;(GM &divide; r). Lap time = 2&pi; &times; &radic;(r&sup3; &divide; GM). r = 6,371 km + height. Earth turns once in 23 h 56 min.</p>
+  <p>At <b>35,786 km</b>, one lap takes exactly as long as the Earth takes to turn once. Seen from India, that satellite hangs still in the sky. This is the <b>geostationary</b> orbit. Your dish points at it once, and never moves again. India's weather satellites sit there too, watching the whole country all day.</p>
+  <p>Low orbits are good for a different job: close-up photos. A satellite at 600 km sees fine detail, but it whizzes past each place in minutes. To cover the whole world, it circles over the poles while the Earth turns below it.</p>
+  <p class="note">Why don't low satellites last forever? At 400 km there is still a whisper of air. It slowly drags the station down. The ISS fires its thrusters every few weeks or months to climb back up. Without that, it would fall back within a year or two.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Astronauts float because there is no gravity in space."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. At the space station, gravity is about 89% of what you feel. They float because they and the station are falling together. Gravity is what keeps the Moon going around the Earth, 384,000 km away.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Rockets push against the air to move. In empty space they would stop working."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. A rocket pushes on its own gas, not on the air. It actually works better in empty space. That is why upper-stage nozzles are wider: with no air outside, the gas can spread more and push harder.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Space is very, very far away."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Space is usually said to start at 100 km up. That is less than the drive from Bengaluru to Mysuru. Reaching that height is easy. Staying there needs about 28,000 km/h sideways, and that is where all the fuel goes.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH 2 -->
+<section class="card">
+  <span class="num">WATCH (9 MIN, AT THE END)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/Hx9TwM4Pmhc" title="The Science of Jetpacks and Rockets, Veritasium" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=Hx9TwM4Pmhc" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The Science of Jetpacks and Rockets!</b><br><span style="color:#C3CAD1;font-size:.9rem">Derek Muller, Veritasium, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Derek flies a water jetpack. It works like Chapter 1: throw water down fast, get pushed up. Pause when he gives the water speed and amount. Check his push with "amount per second &times; speed".</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four things to try</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>See the space station yourself. Search "Spot the Station" (a free NASA site and app), enter your city, and note the next pass. Look for a bright dot that moves steadily and does not blink. It crosses the sky in about 5 minutes.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Look at 5 dish antennas on roofs near you. Do they all point the same way? Explain to someone at home why they never move.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Make a balloon rocket. Thread a string through a straw and tie it across a room. Tape a blown-up balloon to the straw and let go. Then try a half-full balloon. Which goes further, and why?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Watch a replay of a PSLV launch on ISRO's YouTube channel. Note the times when the boosters, each stage and the nose cover drop away. Compare them with the 3D launch above.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why doesn't the space station fall to Earth?</summary><p>It is falling all the time. But it moves sideways at about 28,000 km/h, so the Earth's curved surface drops away below it as fast as it falls.</p></details>
+  <details><summary>2. Why do rockets have stages?</summary><p>Most of a rocket is fuel, and empty tanks are dead weight. Dropping each empty stage makes the rest lighter, so the remaining fuel gives much more speed.</p></details>
+  <details><summary>3. Why does a dish TV antenna point at one spot forever?</summary><p>The TV satellite is at 35,786 km. There, one lap takes the same time as one turn of the Earth. So, seen from the ground, it stays still in the sky.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 33, Flight):</b></p>
+  <details><summary>4. Why do pilots put out flaps for take-off and landing?</summary><p>At slow speed, lift is small (it grows with speed &times; speed). Flaps make the wing bigger and more curved, so it gets enough lift without tilting so far that it stalls.</p></details>
+  <details><summary>5. Why do airliners cruise near 11 km, where the air is thin?</summary><p>Thin air means less drag, so the same engine push carries the plane much faster: more km for the same fuel. Higher still, the needed speed gets too close to the speed of sound.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 27, Cameras and sensors):</b></p>
+  <details><summary>6. Why are photos taken in a dark hall grainy?</summary><p>Light arrives as tiny drops, at random. With few drops per pixel, the random wobble is a big share of the signal. 100 drops give about 10% wobble.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 4, Petrol engine):</b></p>
+  <details><summary>7. Name the four strokes in order. Which one makes power?</summary><p>Suck (intake), squeeze (compression), bang (power), blow (exhaust). Only the bang pushes the piston.</p></details>
+  <details><summary>8. A car engine burns petrol with oxygen from the air. What must a rocket do instead?</summary><p>Carry its own oxygen (the oxidiser), because there is no air high up. Linking today to Day 4.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: how a rocket pushes with no air, why a satellite does not fall, why rockets are mostly fuel and drop stages, and why the dish TV satellite stays still.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. A rocket moves by..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 24, GPS:</b> GPS satellites circle at 20,200 km, one lap about every 12 hours. Your phone times their signals. India's NavIC satellites sit much higher, near the geostationary height, so they stay over our region.</li>
+    <li><b>Day 33, flight:</b> a plane holds itself up by pushing air down. A satellite needs no lift at all. It is held up by speed alone, so it can fly where there is no air.</li>
+    <li><b>Day 4, petrol engine:</b> a rocket engine is a car engine without the piston: burn fuel, let the hot gas push. But it carries its own oxygen.</li>
+    <li><b>Tomorrow, weather and monsoon:</b> the satellite pictures of monsoon clouds on the TV news come from India's INSAT weather satellites, parked in geostationary orbit, watching the whole country all day.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Common orbits (rounded)</caption>
+        <thead><tr><th>Orbit</th><th>Height</th><th>Speed</th><th>One lap</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td>Low (ISS)</td><td class="mono">about 400 km</td><td class="mono">27,600 km/h</td><td class="mono">92 min</td><td>space station, crews</td></tr>
+          <tr><td>Sun-synchronous</td><td class="mono">500 to 800 km</td><td class="mono">27,000 km/h</td><td class="mono">95 to 100 min</td><td>Earth photos, maps</td></tr>
+          <tr><td>Medium (GPS)</td><td class="mono">20,200 km</td><td class="mono">14,000 km/h</td><td class="mono">12 h</td><td>navigation</td></tr>
+          <tr><td>Geostationary</td><td class="mono">35,786 km</td><td class="mono">11,100 km/h</td><td class="mono">23 h 56 min</td><td>TV, weather, NavIC</td></tr>
+          <tr><td>Moon</td><td class="mono">about 384,000 km</td><td class="mono">3,700 km/h</td><td class="mono">27.3 days</td><td>natural satellite</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">PSLV-XL, rounded</caption>
+        <thead><tr><th>Part</th><th>Fuel</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr><td>6 strap-on boosters</td><td>solid</td><td class="mono">12 t each</td></tr>
+          <tr><td>Stage 1 (PS1)</td><td>solid</td><td class="mono">about 139 t</td></tr>
+          <tr><td>Stage 2 (PS2, Vikas engine)</td><td>liquid</td><td class="mono">about 42 t</td></tr>
+          <tr><td>Stage 3 (PS3)</td><td>solid</td><td class="mono">about 7.6 t</td></tr>
+          <tr><td>Stage 4 (PS4, two engines)</td><td>liquid</td><td class="mono">about 2.5 t</td></tr>
+          <tr><td>Whole rocket</td><td></td><td class="mono">44 m, about 320 t</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Speeds to remember:</b> 7.8 km/s = low orbit. 11.2 km/s = escape from Earth for good.</li>
+      <li><b>Launching east</b> gets a free push from the Earth's spin. At Sriharikota that is about 1,600 km/h. Launching over the Bay of Bengal also means used stages fall into the sea.</li>
+      <li><b>Solid vs liquid:</b> solid motors are simple and powerful, but cannot be stopped once lit. Liquid engines can be throttled, steered and restarted.</li>
+      <li><b>India in space:</b> Aryabhata, first Indian satellite, 1975 (on a Soviet rocket). SLV-3 put Rohini in orbit, 1980. Mangalyaan reached Mars orbit on its first try, 2014. PSLV-C37 launched 104 satellites at once, 2017. Chandrayaan-3 landed near the Moon's south pole on 23 August 2023, now National Space Day.</li>
+      <li><b>Sputnik 1</b>, the first artificial satellite, was launched by the Soviet Union on 4 October 1957.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://www.isro.gov.in/PSLV_CON.html">ISRO: PSLV</a> and <a href="https://en.wikipedia.org/wiki/PSLV">Wikipedia: Polar Satellite Launch Vehicle</a> (stages, propellant, size)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Newton%27s_cannonball">Wikipedia: Newton's cannonball</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Tsiolkovsky_rocket_equation">Wikipedia: Tsiolkovsky rocket equation</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Geostationary_orbit">Wikipedia: Geostationary orbit</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/International_Space_Station">Wikipedia: International Space Station</a> (height, speed, reboosts)</li>
+      <li><a href="https://en.wikipedia.org/wiki/Chandrayaan-3">Wikipedia: Chandrayaan-3</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="033-flight.html">&larr; Day 33: Flight</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 35, Weather and monsoon (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl34-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function pressOne(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+  var NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function inView(el) { var v = { on: true }; if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { v.on = en[0].isIntersecting; }).observe(el); return v; }
+  function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+  var GM = 398600, RE = 6371;
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessBtns = all('#guess button');
+  guessBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pressOne(guessBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      $('guessOut').hidden = false;
+      $('guessOut').innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'The station is <b>falling</b> all the time. It moves sideways at about 28,000 km/h. As it falls, the round Earth curves away below it, so it never gets closer. Everything inside falls with it, so astronauts float. You will fire a cannon into orbit in Chapter 2.';
+    });
+  });
+
+  // ---------- Chapter 1: thrust ----------
+  var burn = $('burn'), ve = $('ve'), gasG = $('gasG'), rk = $('rk');
+  var GAS = [];
+  for (var gi = 0; gi < 30; gi++) { var c = svgEl('circle', { r: 3, fill: 'var(--accent)', opacity: 0 }); gasG.appendChild(c); GAS.push({ el: c, ph: gi / 30, dx: (Math.random() - 0.5) }); }
+  var th = { T: 0, acc: 0 }, rkY = 0, thVis = inView($('thrustFig')), thLast = performance.now();
+  function updateThrust() {
+    var m = +burn.value, v = +ve.value;
+    var T = m * v * 1000 / 9810;
+    th.T = T; th.acc = (T - 320) / 320;
+    $('burnVal').textContent = fmt(m); $('veVal').textContent = v.toFixed(1); $('thT').textContent = fmt(T);
+    var s = $('thStatus');
+    if (m === 0) { s.className = 'status bad'; s.textContent = 'Nothing thrown out, no push. The rocket just sits there.'; rkY = 0; }
+    else if (T < 320) { s.className = 'status bad'; s.textContent = 'Push ' + fmt(T) + ' t is less than the weight, 320 t. Lots of noise and smoke, but it stays on the pad.'; rkY = 0; }
+    else if (T < 360) { s.className = 'status ok'; s.textContent = 'Push just beats the weight. It creeps up very slowly. Real rockets want more margin than this.'; }
+    else { s.className = 'status ok'; s.textContent = 'Lift-off! Spare push ' + fmt(T - 320) + ' t speeds it up at ' + (th.acc).toFixed(2) + ' g. As fuel burns, the rocket gets lighter and speeds up even faster.'; }
+    $('thLab').textContent = T >= 320 ? 'Thrust beats weight: it rises' : 'Thrust less than weight: stuck';
+    drawThrust(0);
+  }
+  function drawThrust(dt) {
+    var m = +burn.value, v = +ve.value, n = Math.round(m / 4000 * 30), len = 18 + v * 14;
+    if (th.T >= 320 && !reduced) { rkY += dt * (8 + th.acc * 60); if (rkY > 190) rkY = 0; }
+    rk.setAttribute('transform', 'translate(0,' + (-rkY).toFixed(1) + ')');
+    GAS.forEach(function (g, i) {
+      if (dt && !reduced) { g.ph += dt * v * 0.5; if (g.ph > 1) g.ph -= 1; }
+      var on = i < n;
+      g.el.setAttribute('opacity', on ? (1 - g.ph).toFixed(2) : 0);
+      g.el.setAttribute('cx', (180 + g.dx * 18 * g.ph * 2).toFixed(1));
+      g.el.setAttribute('cy', (162 - rkY + g.ph * len * 2.2).toFixed(1));
+    });
+  }
+  function thLoop(t) { requestAnimationFrame(thLoop); var dt = Math.min(0.05, (t - thLast) / 1000); thLast = t; if (thVis.on) drawThrust(dt); }
+  burn.addEventListener('input', updateThrust); ve.addEventListener('input', updateThrust); updateThrust(); requestAnimationFrame(thLoop);
+
+  // ---------- Chapter 2: Newton's cannon ----------
+  var cv = $('cv'), K = 70 / RE, CX = 180, CY = 120, R0 = RE + 100, pts = [], cnAnim = null;
+  function simulate(v) {
+    var x = 0, y = R0, vx = v, vy = 0, dt = 5, out = [[x, y]], ang = 0, prev = Math.atan2(x, y), res = 'orbit', tmax = 400000;
+    var rmin = R0, rmax = R0;
+    for (var t = 0; t < tmax; t += dt) {
+      // velocity Verlet
+      var r = Math.hypot(x, y), ax = -GM * x / (r * r * r), ay = -GM * y / (r * r * r);
+      x += vx * dt + 0.5 * ax * dt * dt; y += vy * dt + 0.5 * ay * dt * dt;
+      var r2 = Math.hypot(x, y), ax2 = -GM * x / (r2 * r2 * r2), ay2 = -GM * y / (r2 * r2 * r2);
+      vx += 0.5 * (ax + ax2) * dt; vy += 0.5 * (ay + ay2) * dt;
+      var a = Math.atan2(x, y), d = a - prev; if (d < -Math.PI) d += 2 * Math.PI; if (d > Math.PI) d -= 2 * Math.PI; ang += d; prev = a;
+      rmin = Math.min(rmin, r2); rmax = Math.max(rmax, r2);
+      if (t % 20 === 0) out.push([x, y]);
+      if (r2 <= RE) { out.push([x, y]); res = 'land'; break; }
+      if (r2 > 60000) { res = 'away'; break; }
+      if (ang >= 2 * Math.PI) { out.push([x, y]); res = 'orbit'; break; }
+    }
+    return { pts: out, res: res, ang: ang, rmax: rmax };
+  }
+  function fire() {
+    var v = +cv.value, sim = simulate(v), d = '';
+    $('cvVal').textContent = v.toFixed(1); $('cvKmh').textContent = fmt(v * 3600);
+    pts = sim.pts.map(function (p) { return [CX + p[0] * K, CY - p[1] * K]; });
+    pts.forEach(function (p, i) { d += (i ? ' L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); });
+    $('cnPath').setAttribute('d', d);
+    var s = $('cnStatus'), res = $('cnRes'), lab = $('cnLab');
+    var vesc = Math.sqrt(2 * GM / R0), vc = Math.sqrt(GM / R0);
+    if (sim.res === 'land') {
+      var km = sim.ang * RE;
+      res.textContent = 'Falls back'; s.className = 'status bad';
+      s.textContent = 'It lands about ' + fmt(km) + ' km away, round the curve of the Earth. Faster, and it lands further away.';
+      lab.textContent = 'Lands ' + fmt(km) + ' km away';
+    } else if (v >= vesc - 0.005) {
+      res.textContent = 'Escapes'; s.className = 'status ok';
+      s.textContent = 'Escape speed (about ' + vesc.toFixed(1) + ' km/s from here). It slows down as it climbs, but never stops and never comes back. Mangalyaan needed this to leave for Mars.';
+      lab.textContent = 'Leaves Earth for good';
+    } else {
+      var a = 1 / (2 / R0 - v * v / GM), T = 2 * Math.PI * Math.sqrt(a * a * a / GM) / 60;
+      var circ = Math.abs(v - vc) < 0.08;
+      res.textContent = circ ? 'Circle' : 'Oval orbit';
+      s.className = 'status ok';
+      s.textContent = circ ? 'A near-perfect circle. It falls all the time, but the ground curves away just as fast. One lap: about ' + fmt(T) + ' minutes. It comes back to hit the cannon from behind!' :
+        'An oval orbit. It swings far out (up to ' + fmt(a * 2 - R0 - RE) + ' km high), slows down, then falls back and speeds past the cannon. One lap: about ' + (T > 180 ? (T / 60).toFixed(1) + ' hours' : fmt(T) + ' minutes') + '.' + (a * 2 - R0 > 12000 ? ' It leaves the picture.' : '');
+      lab.textContent = circ ? 'Circles the Earth' : 'Oval orbit';
+    }
+    if (cnAnim) cancelAnimationFrame(cnAnim);
+    var ball = $('cnBall');
+    if (reduced) { var e = pts[pts.length - 1]; ball.setAttribute('cx', e[0]); ball.setAttribute('cy', e[1]); return; }
+    var t0 = performance.now(), D = 3500;
+    function step(t) {
+      var u = Math.min(1, (t - t0) / D), i = Math.floor(u * (pts.length - 1)), p = pts[i];
+      ball.setAttribute('cx', p[0].toFixed(1)); ball.setAttribute('cy', p[1].toFixed(1));
+      if (u < 1) cnAnim = requestAnimationFrame(step); else cnAnim = null;
+    }
+    cnAnim = requestAnimationFrame(step);
+  }
+  var cnTimer = null;
+  cv.addEventListener('input', function () { clearTimeout(cnTimer); cnTimer = setTimeout(fire, 60); });
+  $('fireBtn').addEventListener('click', fire);
+  all('.cvp').forEach(function (b) { b.addEventListener('click', function () { cv.value = b.getAttribute('data-v'); fire(); }); });
+  fire();
+
+  // ---------- Chapter 3: staging ----------
+  var nStage = 1, gasV = 3.0, pay = $('pay'), dvBars = $('dvBars');
+  var SHADES = ['var(--accent)', 'var(--water)', 'var(--good)', 'var(--steel)'];
+  function updateDv() {
+    var lam = +pay.value / 100, eps = 0.1, pi = Math.pow(lam, 1 / nStage);
+    var Rm = 1 / (pi + eps * (1 - pi)), per = gasV * Math.log(Rm), dv = per * nStage;
+    var fuelShare = (1 - eps) * 100;
+    $('payVal').textContent = (+pay.value).toFixed(1); $('dvVal').textContent = dv.toFixed(1);
+    $('fsVal').textContent = Math.round(fuelShare);
+    while (dvBars.firstChild) dvBars.removeChild(dvBars.firstChild);
+    var x = 20, sc = 320 / 13;
+    for (var i = 0; i < nStage; i++) {
+      var w = Math.min(per * sc, 340 - x); if (w <= 0) break;
+      dvBars.appendChild(svgEl('rect', { x: x.toFixed(1), y: 30, width: w.toFixed(1), height: 28, fill: SHADES[i], stroke: 'var(--surface)', 'stroke-width': 1.5 }));
+      if (w > 30) { var tx = svgEl('text', { x: (x + w / 2).toFixed(1), y: 49, 'text-anchor': 'middle', class: 'svlab', style: 'fill:#1C1F23' }); tx.textContent = 'Stage ' + (i + 1); dvBars.appendChild(tx); }
+      x += w;
+    }
+    $('dvLab').textContent = 'each stage adds ' + per.toFixed(1) + ' km/s';
+    var s = $('dvStatus');
+    if (dv >= 9.4) { s.className = 'status ok'; s.textContent = 'Orbit! ' + dv.toFixed(1) + ' km/s beats the 9.4 km/s needed. ' + (nStage === 1 ? 'Only hydrogen with a tiny satellite manages this in one stage, and only on paper.' : 'Dropping empty tanks did the trick.'); }
+    else if (dv >= 8.4) { s.className = 'status bad'; s.textContent = 'So close. ' + dv.toFixed(1) + ' km/s. The satellite falls back into the ocean. Add a stage, use a better fuel, or carry a lighter satellite.'; }
+    else { s.className = 'status bad'; s.textContent = 'Not enough. ' + dv.toFixed(1) + ' km/s is far short of 9.4 km/s. Even though ' + Math.round(fuelShare) + '% of each stage is fuel.'; }
+  }
+  var stBtns = all('#stBtns button'), fuelBtns = all('#fuelBtns button');
+  stBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(stBtns, b); nStage = +b.getAttribute('data-n'); updateDv(); }); });
+  fuelBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(fuelBtns, b); gasV = +b.getAttribute('data-v'); updateDv(); }); });
+  pay.addEventListener('input', updateDv); updateDv();
+
+  // ---------- Chapter 5: orbits ----------
+  var oh = $('oh'), H_MIN = 200, H_MAX = 36000, obH = 420, OK = 18 / RE;
+  function sliderToH(v) { return H_MIN * Math.pow(H_MAX / H_MIN, v / 1000); }
+  function hToSlider(h) { return Math.round(Math.log(h / H_MIN) / Math.log(H_MAX / H_MIN) * 1000); }
+  var obBtns = all('#obBtns button');
+  function setH(h, fromSlider) {
+    obH = h;
+    if (!fromSlider) oh.value = hToSlider(Math.min(H_MAX, Math.max(H_MIN, h)));
+    var r = RE + h, v = Math.sqrt(GM / r), T = 2 * Math.PI * Math.sqrt(r * r * r / GM);
+    $('ohVal').textContent = fmt(h);
+    $('obV').textContent = fmt(v * 3600);
+    var Th = T / 3600;
+    $('obT').textContent = Th < 2 ? fmt(T / 60) + ' min' : (Th < 48 ? (Math.floor(Th) + ' h ' + Math.round((Th - Math.floor(Th)) * 60) + ' min') : (Th / 24).toFixed(1) + ' days');
+    $('obN').textContent = (86164 / T) >= 1 ? (86400 / T).toFixed(1) : (86400 / T).toFixed(3);
+    var moon = h > 40000;
+    $('obRing').setAttribute('r', moon ? 0 : (r * OK).toFixed(1));
+    $('obMoon').textContent = moon ? 'The Moon is far off the picture: 60 Earths away' : '';
+    var s = $('obStatus');
+    if (h < 300) { s.className = 'status bad'; s.textContent = 'Too low. There is still a little air here. It drags the satellite down within days to weeks.'; }
+    else if (h < 2000) { s.className = 'status ok'; s.textContent = 'Low orbit. Fast: it goes round in about an hour and a half. Close enough for sharp photos and quick signals. Each place sees it only for a few minutes.'; }
+    else if (Math.abs(h - 35786) < 400) { s.className = 'status ok'; s.textContent = 'Geostationary. One lap = one turn of the Earth. Watch: the satellite stays above the orange dot. Your dish points here and never moves.'; }
+    else if (moon) { s.className = 'status ok'; s.textContent = 'The Moon: our natural satellite, also falling around us. Slow, and far: one lap takes 27.3 days.'; }
+    else if (Math.abs(h - 20200) < 600) { s.className = 'status ok'; s.textContent = 'GPS height. Two laps a day. Spread around the sky, about 30 of these let your phone find you (Day 24).'; }
+    else { s.className = 'status ok'; s.textContent = 'Higher means slower, and a longer path. Each lap takes much longer.'; }
+    $('obLab').textContent = moon ? 'Moon: 384,000 km away' : fmt(h) + ' km up, ' + (r / RE).toFixed(2) + ' Earth-radii from the centre';
+    var match = obBtns.filter(function (b) { return Math.abs(+b.getAttribute('data-h') - h) < 1; })[0];
+    obBtns.forEach(function (b) { b.setAttribute('aria-pressed', b === match ? 'true' : 'false'); });
+  }
+  oh.addEventListener('input', function () { var h = Math.round(sliderToH(+oh.value)); if (Math.abs(h - 35786) < 250) h = 35786; if (Math.abs(h - 20200) < 300) h = 20200; setH(h, true); });
+  obBtns.forEach(function (b) { b.addEventListener('click', function () { setH(+b.getAttribute('data-h'), false); }); });
+  setH(420, false);
+  var obClock = 0, obLast = performance.now(), obVis = inView($('orbitFig')), EARTH_T = 23.934;
+  function obLoop(t) {
+    requestAnimationFrame(obLoop);
+    var dt = Math.min(0.05, (t - obLast) / 1000); obLast = t;
+    if (!obVis.on) return;
+    if (!reduced) obClock += dt; // 1 s = 1 h
+    var earthA = obClock / EARTH_T * 2 * Math.PI;
+    $('earthG').setAttribute('transform', 'rotate(' + (earthA * 180 / Math.PI).toFixed(2) + ' 180 150)');
+    var moon = obH > 40000, r = RE + obH, Th = 2 * Math.PI * Math.sqrt(r * r * r / GM) / 3600;
+    var a = obClock / Th * 2 * Math.PI, rp = moon ? 138 : r * OK;
+    var sx = 180 + rp * Math.sin(a), sy = 150 - rp * Math.cos(a);
+    if (moon) { sx = 336; sy = 244; }
+    $('obSat').setAttribute('cx', sx.toFixed(1)); $('obSat').setAttribute('cy', sy.toFixed(1));
+    $('obSat').setAttribute('r', moon ? 8 : 4.5); $('obSat').setAttribute('fill', moon ? '#D8D3C4' : '#FFFFFF');
+    var geo = Math.abs(obH - 35786) < 400;
+    $('indiaLine').setAttribute('y2', geo ? (150 - r * OK).toFixed(1) : 132); $('indiaLine').setAttribute('opacity', geo ? 0.8 : 0);
+  }
+  requestAnimationFrame(obLoop);
+
+  // ---------- Chapter 4: 3D PSLV ----------
+  var STEPS = [
+    { key: 'ps1', t: 'Stage 1 (PS1): a giant solid firework', d: 'A steel tube 2.8 m wide, packed with about 139 tonnes of rubbery solid fuel. It already has its oxidiser mixed in. Lit at the bottom, it burns for under 2 minutes. Once lit, it cannot be switched off.', w: 'Without it: nothing could lift 320 tonnes off the pad.' },
+    { key: 'strap', t: 'Six boosters: extra push at lift-off', d: 'Six thinner solid rockets, 1 m wide, 12 tonnes of fuel each. Lift-off is the hardest moment: the rocket is at its heaviest and slowest. The boosters burn out in the first minute or so, then drop into the sea.', w: 'Without them: the PSLV still flies, but only with lighter satellites. That smaller version is called PSLV-CA.' },
+    { key: 'ps2', t: 'Stage 2 (PS2): the Vikas liquid engine', d: 'About 42 tonnes of liquid fuel and oxidiser in tanks, pumped into one engine. The engine swings its nozzle to steer. It burns for about two and a half minutes, high in thin air.', w: 'Without it: the rocket would run out of push long before it is fast enough.' },
+    { key: 'ps3', t: 'Stage 3 (PS3): a small solid motor', d: 'About 7.6 tonnes of solid fuel in a narrower case, 2 m wide. By now there is almost no air, so its nozzle can be wide. The cone on top widens back out for the stage above.', w: 'Without it: the big empty PS2 tank would be carried all the way. Dead weight (Chapter 3).' },
+    { key: 'ps4', t: 'Stage 4 (PS4): the precise driver', d: 'Two small liquid engines with only about 2.5 tonnes of fuel. They can stop and restart. They place the satellite in exactly the right orbit. The ring on top holds the rocket\'s brain: computers and guidance.', w: 'Without it: satellites would end up in roughly the right orbit, not the exact one.' },
+    { key: 'sat', t: 'The satellite: the whole point', d: 'Here, a 1.5-tonne Earth-photo satellite. Its solar panels stay folded during launch. It is only about half of 1% of the rocket\'s weight. Everything below exists to carry it.', w: 'Without it: 320 tonnes of fire for nothing.' },
+    { key: 'fair', t: 'Nose cover (heat shield): protection on the way up', d: 'A 3.2 m wide shell, wider than the rocket. It shields the satellite from rushing air and heat. Once the rocket is above about 110 km, the air is too thin to hurt. The cover splits in two and falls away, to save weight.', w: 'Without it: air hitting at thousands of km/h would rip off the solar panels.' }
+  ];
+  var INFO = {
+    ps1: ['Stage 1 (PS1)', 'Solid fuel, about 139 t. The main lift-off motor.'],
+    strap: ['Strap-on booster', 'One of six small solid rockets. Extra push for the first minute.'],
+    ps2: ['Stage 2 (PS2)', 'Vikas liquid engine. Steers by swinging its nozzle.'],
+    ps3: ['Stage 3 (PS3)', 'Small solid motor that works above the air.'],
+    ps4: ['Stage 4 (PS4)', 'Two restartable liquid engines. Places the satellite exactly.'],
+    sat: ['Satellite', 'The payload. Opens its solar panels once free.'],
+    fair: ['Nose cover (fairing)', 'Shields the satellite from air. Dropped above about 110 km.']
+  };
+  var FOCUS = [
+    { c: [0, 10.5, 0], r: 11, az: 0.6, el: 0.25 },
+    { c: [0, 9, 0], r: 10, az: 0.9, el: 0.3 },
+    { c: [0, 23, 0], r: 9, az: 0.6, el: 0.25 },
+    { c: [0, 32.5, 0], r: 3.6, az: 0.6, el: 0.3 },
+    { c: [0, 35.6, 0], r: 3, az: 0.6, el: 0.35 },
+    { c: [0, 37.9, 0], r: 2.4, az: 0.7, el: 0.4 },
+    { c: [0, 40.2, 0], r: 5.2, az: 0.6, el: 0.3 }
+  ];
+  var WHOLE = { c: [0, 22.2, 0], r: 23, az: 0.6, el: 0.18 };
+  var NSTEP = STEPS.length, step = location.hash === '#full' ? NSTEP : 1, selected = null, wholeView = location.hash === '#full';
+  var stepbar = $('stepbar'), cap = $('cap');
+  for (var si = 0; si < NSTEP; si++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span><span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Press "Launch" below, or tap any part to name it.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    all('i', stepbar).forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= NSTEP;
+  }
+  var sep = 0, flying = false;
+  var PHASES = [
+    [0.005, 'On the pad at Sriharikota, on the coast of Andhra Pradesh. Press "Launch".'],
+    [0.15, 'Lift-off! Stage 1 and all six boosters burn together. The rocket rises straight up for a few seconds, then starts to lean over.'],
+    [0.30, 'The boosters are empty. They drop into the Bay of Bengal. Stage 1 burns on, then it too falls away.'],
+    [0.45, 'Stage 2 lights. Above about 110 km the air is so thin that the nose cover splits and falls away.'],
+    [0.60, 'Stage 2 is empty and drops off. Everything left is now above the air.'],
+    [0.75, 'Stage 3 burns. Most of the work now is speed sideways, not height.'],
+    [0.87, 'Stage 4 fires, stops and fires again to fine-tune the orbit. Then it pushes the satellite free.'],
+    [1.01, 'Satellite free, roughly 18 to 20 minutes after lift-off. The solar panels open. It now falls around the Earth at about 27,000 km/h.']
+  ];
+  function showFlight() {
+    $('sepVal').textContent = Math.round(sep * 100);
+    for (var i = 0; i < PHASES.length; i++) if (sep < PHASES[i][0]) { $('flightOut').textContent = PHASES[i][1]; break; }
+  }
+  showFlight();
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 1000);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.85));
+    var key = new THREE.DirectionalLight(0xffffff, 0.75); key.position.set(30, 60, 50); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(-40, -10, -40); scene.add(fill);
+    var model = new THREE.Group(); scene.add(model);
+
+    var COL = {
+      ps1: [0xe3a53a, 0xeeeeea], strap: [0x3a7bd5, 0xe6e6e2], ps2: [0x3fa45b, 0xf0f0ec], ps3: [0xd9534f, 0xdcdcd8],
+      ps4: [0x9b59b6, 0xe9e9e5], sat: [0xd4a537, 0xd4a537], fair: [0x17a2b8, 0xf4f4f0]
+    };
+    var real = false;
+    var PART = {}, MATS = {};
+    STEPS.forEach(function (s, n) {
+      var g = new THREE.Group(); g.userData.step = n + 1; model.add(g); PART[s.key] = g;
+      MATS[s.key] = new THREE.MeshStandardMaterial({ color: COL[s.key][0], roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide });
+    });
+    var dark = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.45, metalness: 0.5, side: THREE.DoubleSide });
+    var panelMat = new THREE.MeshStandardMaterial({ color: 0x1d3270, roughness: 0.35, metalness: 0.4, side: THREE.DoubleSide });
+    var flameMat = new THREE.MeshBasicMaterial({ color: 0xffa62b, transparent: true, opacity: 0.85, depthWrite: false });
+    function mesh(key, geo, parent, mat) { var m = new THREE.Mesh(geo, mat || MATS[key]); m.userData.key = key; parent.add(m); return m; }
+    function lathe(prof, y0) { return new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1] - (y0 || 0)); }), 40); }
+    function latheHalf(prof, y0, start) { return new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1] - (y0 || 0)); }), 24, start, Math.PI); }
+    function flame(parent, x, y, z, r, len) {
+      var g = new THREE.ConeGeometry(r, len, 16, 1, true); g.rotateX(Math.PI); g.translate(0, -len / 2, 0);
+      var f = new THREE.Mesh(g, flameMat); f.position.set(x, y, z); f.visible = false; parent.add(f); return f;
+    }
+    function band(key, parent, r, y) { var b = mesh(key, new THREE.CylinderGeometry(r + 0.02, r + 0.02, 0.25, 40, 1, true), parent, dark); b.position.y = y; }
+
+    // Each separable piece: a group whose position/rotation we move during flight
+    var PIECES = {};
+    function piece(key, name) { var g = new THREE.Group(); PART[key].add(g); PIECES[name] = g; return g; }
+
+    // 1. PS1 (core first stage), base at y = 0
+    var g1 = piece('ps1', 'ps1');
+    mesh('ps1', lathe([[0, 1.5], [1.4, 1.5], [1.4, 19.5], [0, 19.5]]), g1);
+    mesh('ps1', lathe([[0.45, 1.5], [0.75, 0.6], [0.95, 0.0]]), g1, dark);
+    band('ps1', g1, 1.4, 19.3); band('ps1', g1, 1.4, 1.7);
+    var F1 = flame(g1, 0, 0, 0, 0.9, 7);
+
+    // 2. Six strap-ons, pivot at their base
+    var STRAPS = [], FS = [];
+    for (var k = 0; k < 6; k++) {
+      var a = (k * 60 + 30) * Math.PI / 180, R = 1.95;
+      var gs = piece('strap', 'strap' + k); gs.position.set(R * Math.cos(a), 1.0, R * Math.sin(a));
+      mesh('strap', lathe([[0, 0], [0.5, 0], [0.5, 12.8], [0.38, 13.6], [0.15, 14.3], [0, 14.5]]), gs);
+      mesh('strap', lathe([[0.2, 0], [0.35, -0.6], [0.42, -0.95]]), gs, dark);
+      gs.userData.dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); gs.userData.home = gs.position.clone();
+      STRAPS.push(gs); FS.push(flame(gs, 0, -0.95, 0, 0.38, 4));
+    }
+
+    // 3. PS2 with Vikas nozzle hidden inside PS1
+    var g2 = piece('ps2', 'ps2');
+    mesh('ps2', lathe([[0, 19.5], [1.4, 19.5], [1.4, 30.5], [0, 30.5]]), g2);
+    mesh('ps2', lathe([[0.3, 19.5], [0.55, 18.3], [0.72, 17.6]]), g2, dark);
+    band('ps2', g2, 1.4, 30.3);
+    var F2 = flame(g2, 0, 17.6, 0, 0.7, 5);
+
+    // 4. PS3: narrow case with cones, nozzle hidden inside PS2
+    var g3 = piece('ps3', 'ps3');
+    mesh('ps3', lathe([[0, 30.5], [1.4, 30.5], [1.0, 31.3], [1.0, 34.0], [1.4, 34.6], [0, 34.6]]), g3);
+    mesh('ps3', lathe([[0.25, 30.5], [0.55, 29.4], [0.68, 28.9]]), g3, dark);
+    var F3 = flame(g3, 0, 28.9, 0, 0.65, 3.5);
+
+    // 5. PS4: short liquid stage with two small nozzles and equipment bay ring
+    var g4 = piece('ps4', 'ps4');
+    mesh('ps4', lathe([[0, 34.6], [1.4, 34.6], [1.4, 36.6], [1.1, 37.0], [0, 37.0]]), g4);
+    band('ps4', g4, 1.4, 36.3);
+    var F4 = [];
+    [-0.5, 0.5].forEach(function (x) {
+      var n = mesh('ps4', lathe([[0.08, 34.6], [0.18, 34.0], [0.22, 33.8]]), g4, dark); n.position.x = x;
+      F4.push(flame(g4, x, 33.8, 0, 0.2, 1.6));
+    });
+
+    // 6. Satellite with folding solar panels
+    var g6 = piece('sat', 'sat');
+    var body = mesh('sat', new THREE.BoxGeometry(1.3, 1.5, 1.3), g6); body.position.y = 37.85;
+    var dish = mesh('sat', new THREE.CylinderGeometry(0.28, 0.12, 0.12, 20), g6, dark); dish.position.y = 38.66;
+    var PANELS = [];
+    [1, -1].forEach(function (sd) {
+      var hg = new THREE.Group(); hg.position.set(0.69 * sd, 38.5, 0); g6.add(hg);
+      var pg = new THREE.BoxGeometry(0.04, 1.35, 1.05); pg.translate(0.02 * sd, -0.675, 0);
+      var pm = mesh('sat', pg, hg, panelMat);
+      hg.userData.sd = sd; PANELS.push(hg);
+    });
+
+    // 7. Fairing: two half shells hinged at the bottom outer edge
+    var FPROF = [[1.4, 36.5], [1.6, 36.9], [1.6, 41.0], [1.45, 42.3], [1.1, 43.4], [0.6, 44.1], [0, 44.45]];
+    var HALVES = [];
+    [[0, 1], [Math.PI, -1]].forEach(function (h) {
+      var gf = piece('fair', 'fair' + (h[1] > 0 ? 'A' : 'B'));
+      gf.position.set(1.5 * h[1], 36.5, 0);
+      var geo = latheHalf(FPROF, 36.5, h[0]); geo.translate(-1.5 * h[1], 0, 0);
+      mesh('fair', geo, gf);
+      gf.userData.sd = h[1]; gf.userData.home = gf.position.clone(); HALVES.push(gf);
+    });
+
+    var BASES = {};
+    Object.keys(PIECES).forEach(function (n) { BASES[n] = PIECES[n].position.clone(); });
+
+    function setColours() { Object.keys(MATS).forEach(function (k) { MATS[k].color.setHex(COL[k][real ? 1 : 0]); }); }
+    function fade(key, o) { var m = MATS[key]; m.opacity = o; m.transparent = o < 0.999; m.depthWrite = o > 0.5; PART[key].userData.op = o; }
+    function smooth(x) { x = clamp01(x); return x * x * (3 - 2 * x); }
+
+    function applySep() {
+      var p1 = clamp01(sep / 0.15), p2 = clamp01((sep - 0.15) / 0.15), p3 = clamp01((sep - 0.30) / 0.15),
+          p4 = clamp01((sep - 0.45) / 0.15), p5 = clamp01((sep - 0.60) / 0.15), p6 = clamp01((sep - 0.75) / 0.12), p7 = clamp01((sep - 0.87) / 0.13);
+      // strap-ons drop after first phase
+      var q = clamp01((p1 - 0.55) / 0.45);
+      STRAPS.forEach(function (gs) {
+        var d = gs.userData.dir, h = gs.userData.home;
+        gs.position.set(h.x + d.x * 3 * q, h.y - 9 * q * q, h.z + d.z * 3 * q);
+        gs.quaternion.setFromAxisAngle(new THREE.Vector3(d.z, 0, -d.x), 0.5 * q);
+      });
+      fade('strap', 1 - clamp01((q - 0.5) / 0.5));
+      var q2 = clamp01((p2 - 0.5) / 0.5);
+      PIECES.ps1.position.y = -12 * q2 * q2; fade('ps1', 1 - clamp01((q2 - 0.5) / 0.5));
+      var q3 = clamp01((p3 - 0.3) / 0.7);
+      HALVES.forEach(function (gf) {
+        var sd = gf.userData.sd, h = gf.userData.home;
+        gf.rotation.z = -sd * 0.7 * q3; gf.position.set(h.x + sd * 3 * q3, h.y - 4 * q3 * q3, h.z);
+      });
+      fade('fair', 1 - clamp01((q3 - 0.5) / 0.5));
+      var q4 = clamp01((p4 - 0.5) / 0.5);
+      PIECES.ps2.position.y = -10 * q4 * q4; fade('ps2', 1 - clamp01((q4 - 0.5) / 0.5));
+      var q5 = clamp01((p5 - 0.5) / 0.5);
+      PIECES.ps3.position.y = -6 * q5 * q5; fade('ps3', 1 - clamp01((q5 - 0.5) / 0.5));
+      var q6 = clamp01((p6 - 0.5) / 0.5);
+      PIECES.sat.position.y = 1.6 * q6;
+      PIECES.ps4.position.y = -1.2 * q6;
+      fade('ps4', 1 - 0.6 * clamp01((p7 - 0.3) / 0.7));
+      PANELS.forEach(function (hg) { hg.rotation.z = hg.userData.sd * Math.PI / 2 * smooth(p7); });
+      // flames
+      var burning = sep > 0.005;
+      F1.visible = burning && p2 < 0.5; FS.forEach(function (f) { f.visible = burning && q < 0.05; });
+      F2.visible = sep >= 0.23 && p4 < 0.5; F3.visible = sep >= 0.6 && p6 < 0.05;
+      F4.forEach(function (f) { f.visible = p6 > 0 && p6 < 0.5; });
+      showFlight();
+    }
+
+    var az = 0, baseAz = FOCUS[step - 1].az, userAz = 0, el = FOCUS[step - 1].el;
+    var tgt = new THREE.Vector3(), curT = new THREE.Vector3().fromArray(FOCUS[step - 1].c), curR = FOCUS[step - 1].r;
+    function flightView() {
+      var keys = [[0, 22.2, 23], [0.15, 22, 22], [0.30, 28, 15], [0.45, 30, 12], [0.60, 35, 5], [0.75, 37, 3.6], [0.87, 38.5, 3.4], [1, 38.6, 3.4]];
+      for (var i = 1; i < keys.length; i++) if (sep <= keys[i][0]) {
+        var a = keys[i - 1], b = keys[i], u = smooth((sep - a[0]) / (b[0] - a[0]));
+        return { c: [0, a[1] + (b[1] - a[1]) * u, 0], r: a[2] + (b[2] - a[2]) * u, az: 0.6, el: sep > 0.6 ? 0.35 : 0.18 };
+      }
+      return { c: [0, 38.6, 0], r: 3.4, az: 0.6, el: 0.35 };
+    }
+    function focus() { if (sep > 0.001) return flightView(); return wholeView ? WHOLE : FOCUS[step - 1]; }
+    function camDist(r) { var half = camera.fov * Math.PI / 360; return r / Math.tan(half) * Math.max(1, 1.05 / camera.aspect) * 1.02; }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(480, Math.max(320, w * 0.95)));
+      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+    function placeCamera() {
+      var d = camDist(curR), n = Math.sqrt(1 + el * el);
+      camera.position.set(curT.x + d * Math.sin(az) / n, curT.y + d * el / n, curT.z + d * Math.cos(az) / n);
+      camera.lookAt(curT);
+    }
+    function applyStep() {
+      Object.keys(PART).forEach(function (k) { PART[k].visible = PART[k].userData.step <= step; MATS[k].emissive.setHex(0); });
+      selected = null; showCaption();
+    }
+
+    var cvs = renderer.domElement, down = false, sx = 0, sAz = 0, moved = 0, touched = false;
+    cvs.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sAz = userAz; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; userAz = sAz - dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === cvs) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function shown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = cvs.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(model.children, true).filter(function (h) {
+        var k = h.object.userData.key; return k && shown(h.object) && (PART[k].userData.op === undefined || PART[k].userData.op > 0.3);
+      });
+      Object.keys(MATS).forEach(function (k) { MATS[k].emissive.setHex(0); });
+      selected = hits[0] ? hits[0].object.userData.key : null;
+      if (selected) MATS[selected].emissive.setHex(0x5a3a00);
+      showCaption();
+    }
+    function resetFlight() { if (sep > 0) { sep = 0; flying = false; showPlay(); $('sep').value = 0; applySep(); } }
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; wholeView = false; resetFlight(); showView(); applyStep(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; wholeView = false; resetFlight(); showView(); applyStep(); } });
+    $('realBtn').addEventListener('click', function () { real = !real; this.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var viewBtn = $('viewBtn');
+    function showView() { viewBtn.setAttribute('aria-pressed', wholeView ? 'true' : 'false'); viewBtn.textContent = wholeView ? 'Close up' : 'Whole rocket'; }
+    viewBtn.addEventListener('click', function () { wholeView = !wholeView; resetFlight(); showView(); });
+    var playBtn = $('playBtn');
+    function showPlay() { playBtn.textContent = flying ? 'Pause' : (sep >= 1 ? 'Launch again' : (sep > 0 ? 'Continue' : 'Launch')); }
+    function buildAll() { if (step < NSTEP) { step = NSTEP; applyStep(); } }
+    playBtn.addEventListener('click', function () {
+      buildAll();
+      if (flying) { flying = false; } else { if (sep >= 1) sep = 0; flying = true; if (reduced) { sep = 1; flying = false; $('sep').value = 100; applySep(); } }
+      showPlay();
+    });
+    $('sep').addEventListener('input', function () { buildAll(); flying = false; sep = this.value / 100; applySep(); showPlay(); });
+
+    var vis = inView(stage), last = performance.now(), clock = 0;
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!vis.on) return;
+      clock += dt;
+      if (flying) {
+        var speed = sep < 0.6 ? 1 / 16 : 1 / 11;
+        sep = Math.min(1, sep + dt * speed); $('sep').value = Math.round(sep * 100); applySep();
+        if (sep >= 1) { flying = false; showPlay(); }
+      }
+      var flick = reduced ? 1 : 0.85 + 0.15 * Math.sin(clock * 40) + 0.08 * Math.sin(clock * 23);
+      [F1, F2, F3].concat(FS, F4).forEach(function (f) { f.scale.set(1, flick, 1); });
+      var f = focus(), kk = reduced ? 1 : Math.min(1, dt * 3);
+      baseAz += (f.az - baseAz) * kk; el += (f.el - el) * kk;
+      az = baseAz + userAz + (!touched && !reduced ? Math.sin(t / 2600) * 0.3 : 0);
+      tgt.fromArray(f.c); curT.lerp(tgt, kk); curR += (f.r - curR) * kk;
+      placeCamera();
+      renderer.render(scene, camera);
+    }
+    setColours(); applySep(); applyStep(); showView(); showPlay(); placeCamera(); requestAnimationFrame(loop);
+  }
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D rocket could not load on this device. Use the steps below: each one describes the next part. The launch slider still explains each stage.</div>';
+    ['realBtn', 'viewBtn', 'playBtn'].forEach(function (id) { $(id).disabled = true; });
+    $('sep').addEventListener('input', function () { sep = this.value / 100; showFlight(); });
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal'), btns = all('button', tf);
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pressOne(btns, b);
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
