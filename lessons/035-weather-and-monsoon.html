@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 35: Weather and monsoon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 35 extras */
+.svlab { font-family: var(--font-display); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.plotlab { font-family: var(--font-body); font-size: 11px; fill: var(--muted); }
+.flow { stroke-dasharray: 8 8; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -32; } }
+.exam .row button { font-size: 0.85rem; padding: 6px 10px; }
+.score { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; }
+.city { transition: fill .3s, r .3s; }
+.mbar { transition: fill .3s; }
+@media (prefers-reduced-motion: reduce) {
+  .flow { animation: none; }
+  .city, .mbar { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 35 of 365</span>
+    <span class="chip">Week 5: Physics of daily life</span>
+    <span class="chip">About 15 min</span>
+    <span class="chip">Weekly exam today</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why does the monsoon reach Kerala on 1 June, almost every year?</h1>
+  <p class="lead">Today you will make a sea breeze, squeeze rain out of a cloud, build the Western Ghats in 3D, and watch the monsoon march across India month by month. Then you take the Week 5 exam.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">For about eight months, most of India gets very little rain. Then, around <b>1 June</b>, heavy rain arrives in Kerala. Within about five weeks it covers the whole country. It happens every year, give or take a week or two.</p>
+  <p class="say">India gets about <b>three quarters</b> of its whole year's rain in just these four months, June to September. <b>What switches the rain on, so reliably, at the same time every year?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Cold winds from the Himalayas bring rain clouds south.</button>
+    <button type="button" data-a="1">In summer the land gets much hotter than the sea, so wet sea air is pulled in over India.</button>
+    <button type="button" data-a="0">The Moon's pull changes in June and lifts water from the sea.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Why does the wind blow from the sea in the afternoon?</h2>
+  <p>Stand on Marina beach or Juhu at 3 pm. A cool wind blows from the sea. Come back at 5 am. Often the wind has turned. Now it blows gently from the land. Why?</p>
+  <p>On Day 30 you saw that water needs a lot of heat to warm up. So the sea stays at about the same temperature all day. Land is different. Sand and roads heat up fast in the sun and cool fast at night.</p>
+  <p>Hot land heats the air above it. Hot air <b>expands</b> and gets lighter, like the air above a stove. It rises. Cooler, heavier air from the sea slides in underneath to take its place. That is a <b>sea breeze</b>. At night the land is cooler than the sea, so it all runs the other way.</p>
+  <p>Move the clock and watch the air:</p>
+  <div class="fig">
+    <svg id="breezeFig" viewBox="0 0 360 230" role="img" aria-labelledby="brTitle">
+      <title id="brTitle">A beach seen from the side, sea on the left and land on the right. Arrows show the air moving in a loop. By day the bottom arrow blows from sea to land. At night it reverses.</title>
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"/></marker>
+      </defs>
+      <rect id="brSky" x="0" y="0" width="360" height="230" rx="10" fill="#BFDDF0"/>
+      <circle id="brSun" cx="180" cy="40" r="13" fill="#F7C548"/>
+      <rect x="0" y="160" width="165" height="70" fill="#2D6E92"/>
+      <path d="M160,160 Q175,150 200,152 L360,150 L360,230 L160,230 Z" fill="#C9A66B"/>
+      <rect x="250" y="128" width="14" height="22" fill="#8C97A3"/><rect x="270" y="118" width="16" height="32" fill="#A9B3BE"/><rect x="292" y="132" width="12" height="18" fill="#8C97A3"/>
+      <g id="brLoop" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round">
+        <path id="brBot" class="flow" marker-end="url(#ah)" d=""/>
+        <path id="brUp" class="flow" marker-end="url(#ah)" d=""/>
+        <path id="brTop" class="flow" marker-end="url(#ah)" d=""/>
+        <path id="brDown" class="flow" marker-end="url(#ah)" d=""/>
+      </g>
+      <text x="14" y="184" class="svlab" style="fill:#FFFFFF">Sea</text>
+      <text id="brSeaT" x="14" y="202" class="svlab" style="fill:#FFFFFF">28 &deg;C</text>
+      <text x="346" y="184" text-anchor="end" class="svlab" style="fill:#1C1F23">Land</text>
+      <text id="brLandT" x="346" y="202" text-anchor="end" class="svlab" style="fill:#1C1F23">33 &deg;C</text>
+      <text id="brLab" x="12" y="20" class="svlab" style="fill:#1C1F23"></text>
+    </svg>
+  </div>
+  <label for="hour" class="ctrl">
+    <span><b>Time of day:</b> <span id="hourVal" class="mono">3:00 pm</span></span>
+    <input id="hour" type="range" min="0" max="23.5" step="0.5" value="15">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Land minus sea</div><div class="big"><span id="dT">+5.0</span> &deg;C</div></div>
+    <div class="tile"><div class="small">Push difference, 1 km up</div><div class="big"><span id="dP">190</span> Pa</div></div>
+    <div class="tile"><div class="small">Like this many A4 sheets on your palm</div><div class="big" id="sheets">240</div></div>
+  </div>
+  <div id="brStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Model: land temperature swings from about 21 &deg;C (2 am) to 33 &deg;C (2 pm). The sea stays near 28 &deg;C. For two columns of air 1 km tall, each 1 &deg;C of difference gives about 38 Pa of pressure difference (from the gas law: 101,300 Pa &times; 9.8 &times; 1,000 m &divide; (287 &times; 300&sup2;)). One A4 sheet lying flat presses about 0.8 Pa.</p>
+  <p>The pushes are tiny. A few hundred pascals is less than 1% of the air's normal push of 101,300 Pa. But it acts on huge amounts of air, all day. That is enough to move it.</p>
+  <p class="note">Remember this one rule. It explains the whole monsoon: <b>air flows from cool places towards hot places, along the ground.</b> The hot place's air rises, and the cool air replaces it.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>How does rising air turn into rain?</h2>
+  <p>A cold bottle from the fridge gets wet on the outside. The water came from the air. Cold air cannot hold as much water vapour as warm air. So when air cools, the extra water comes out as drops.</p>
+  <p>Now, how does air get cold in the sky? By <b>rising</b>. Higher up, there is less air pressing down. So rising air spreads out. Air that spreads out gets colder. You saw this on Day 30: the gas in an AC gets cold when it expands. Rising air cools by about <b>10 &deg;C for every km</b>.</p>
+  <p>So: warm, wet sea air rises. It cools. At some height it reaches its <b>dew point</b>, the temperature where it is full. Water comes out as tiny drops. That is the flat bottom of a cloud. Lift a 1 kg bubble of sea air and see:</p>
+  <div class="fig">
+    <svg id="liftFig" viewBox="0 0 360 300" role="img" aria-labelledby="lfTitle">
+      <title id="lfTitle">A bubble of air rising through the sky, with a height scale from 0 to 6 km. Below the cloud base it is clear. Above it, it becomes a cloud and drops fall out.</title>
+      <rect x="0" y="0" width="360" height="300" rx="10" fill="var(--stage)"/>
+      <g id="lfTicks"></g>
+      <rect x="0" y="270" width="360" height="30" fill="#2D6E92"/>
+      <text x="300" y="290" class="svlab" style="fill:#FFFFFF">sea</text>
+      <line id="lfBase" x1="50" x2="350" y1="0" y2="0" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text id="lfBaseT" x="346" y="0" text-anchor="end" class="plotlab">cloud base</text>
+      <line id="lfFreeze" x1="50" x2="350" y1="0" y2="0" stroke="var(--water)" stroke-width="1.2" stroke-dasharray="2 4"/>
+      <text id="lfFreezeT" x="346" y="0" text-anchor="end" class="plotlab" style="fill:var(--water)">0 &deg;C: drops start to freeze</text>
+      <g id="lfDrops"></g>
+      <circle id="lfBub" cx="180" cy="270" r="22" fill="none" stroke="var(--ink)" stroke-width="2"/>
+      <text id="lfBubT" x="180" y="274" text-anchor="middle" class="svlab">30&deg;</text>
+    </svg>
+  </div>
+  <div class="row" id="rhBtns">
+    <span class="small">How wet is the sea air?</span>
+    <button type="button" data-rh="60">60% humid</button>
+    <button type="button" data-rh="80" aria-pressed="true">80% (monsoon)</button>
+    <button type="button" data-rh="95">95%</button>
+  </div>
+  <label for="lift" class="ctrl">
+    <span><b>Lift the bubble to:</b> <span id="liftVal" class="mono">0.0</span> km</span>
+    <input id="lift" type="range" min="0" max="6" step="0.1" value="0">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Bubble temperature</div><div class="big"><span id="lfT">30.0</span> &deg;C</div></div>
+    <div class="tile"><div class="small">Water it can hold</div><div class="big"><span id="lfCap">27.2</span> g</div></div>
+    <div class="tile"><div class="small">Water squeezed out</div><div class="big"><span id="lfOut">0.0</span> g</div></div>
+  </div>
+  <div id="lfStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Model: air starts at 30 &deg;C over the sea. It cools 9.8 &deg;C per km until the cloud forms, then about 6 &deg;C per km (making drops releases heat, so it cools slower). Cloud base height = 125 m &times; (temperature minus dew point). Water it can hold uses the Magnus formula for vapour pressure, with air pressure falling with height.</p>
+  <p>Let us work out one number. Near the ground, a cube of air 1 km on each side weighs about 1 billion kg. If each kg gives up 15 g of water, that is 15 million kg. That is <b>15 million litres</b>, from one cube of sky. Enough to fill six Olympic swimming pools.</p>
+  <p>So rain needs two things: <b>wet air</b>, and a reason for that air to <b>rise</b>. Over India in the monsoon, one big reason is mountains. Let us build them.</p>
+</section>
+
+<!-- CHAPTER 3: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Build the Western Ghats, and see where the rain falls</h2>
+  <p>Mangaluru gets about <b>3,500 mm</b> of rain a year. Bengaluru, only about 300 km east, gets about <b>1,000 mm</b>. Same monsoon, same winds. Why such a big gap?</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn. Tap a part to name it. Use the <b>slice</b> slider to cut the land and see the side view.</p>
+  <div class="stage" id="stage"><span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span></div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="playBtn" aria-pressed="false">Pause wind</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="slice" class="ctrl">
+    <span class="small">Slice the land open (south to north): <span id="sliceVal" class="mono">0</span>%</span>
+    <input id="slice" type="range" min="0" max="85" step="1" value="0">
+  </label>
+  <p class="small">A 360 km wide strip of Karnataka, from the Arabian Sea to past Bengaluru. Heights are stretched about 35 times, or the Ghats would look like a thin line. Peaks here are about 1.4 km; Bengaluru sits about 0.9 km up. The teaching colours are not real. Press "Real colours" at the end.</p>
+  <p>This is called <b>rain shadow</b>. The mountains squeeze out most of the water on the sea side. The air that comes down the other side is drier, and sinking air warms up again, so clouds clear. Agumbe, high in the Ghats, gets about 7,000 mm a year and is one of the wettest places in India. A few hours' drive east, farmers depend on borewells.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Why June? Because India becomes a giant hot beach</h2>
+  <p>Now make Chapter 1 huge. From March to May, the land of north India bakes. Rajasthan crosses 45 &deg;C. The high Tibetan plateau heats the air above it too. The Indian Ocean stays near 28 to 30 &deg;C.</p>
+  <p>So the hot land's air rises over a vast area. Wet air from the ocean is pulled in to replace it. This is a sea breeze the size of a country, that lasts four months. The word <b>monsoon</b> comes from the Arabic <i>mausim</i>, which means <b>season</b>. Sailors used these winds to cross the Arabian Sea for centuries.</p>
+  <p>Why from the <b>southwest</b>? The air starts far south of the equator. As it crosses the equator, the spinning Earth bends its path to the right. So it reaches Kerala from the southwest. Slide through the year:</p>
+  <div class="fig">
+    <svg id="mapFig" viewBox="0 0 360 380" role="img" aria-labelledby="mpTitle">
+      <title id="mpTitle">Map of India with wind arrows and city dots. As the date moves, the dots turn blue when the monsoon has reached each city, and the wind arrows change direction.</title>
+      <rect x="0" y="0" width="360" height="380" rx="10" fill="#CFE3EE"/>
+      <path id="india" d="" stroke="#6B5B3E" stroke-width="1.2"/>
+      <g id="winds" fill="none" stroke-width="3" stroke-linecap="round"></g>
+      <g id="cities"></g>
+      <text x="8" y="262" class="plotlab" style="fill:#2D6E92">Arabian Sea</text>
+      <text x="205" y="270" class="plotlab" style="fill:#2D6E92">Bay of Bengal</text>
+      <text id="mpDate" x="14" y="24" class="svlab" style="font-size:15px">1 June</text>
+      <text id="mpSeason" x="14" y="42" class="plotlab"></text>
+      <text x="346" y="372" text-anchor="end" class="plotlab">shape simplified</text>
+    </svg>
+  </div>
+  <label for="day" class="ctrl">
+    <span><b>Date:</b> <span id="dayVal" class="mono">1 June</span></span>
+    <input id="day" type="range" min="1" max="365" step="1" value="152">
+  </label>
+  <div class="row">
+    <button type="button" class="dayp" data-d="15">January</button>
+    <button type="button" class="dayp" data-d="135">Mid May</button>
+    <button type="button" class="dayp" data-d="152">1 June</button>
+    <button type="button" class="dayp" data-d="196">July</button>
+    <button type="button" class="dayp" data-d="275">October</button>
+    <button type="button" class="dayp" data-d="320">November</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 130" role="img" aria-labelledby="rbTitle">
+      <title id="rbTitle">Bar chart of India's average rain in each month. June to September are far taller than the rest.</title>
+      <g id="mBars"></g>
+      <text x="12" y="14" class="plotlab">Average all-India rain per month (mm)</text>
+    </svg>
+  </div>
+  <div id="mpStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">Dates are the normal (average) dates from IMD, rounded. Kerala 1 June, Chennai 4 June, Mumbai and Kolkata 11 June, Delhi 27 June, whole country 8 July. Withdrawal starts in west Rajasthan around 17 September and ends by 15 October. Bengaluru and Hyderabad dates are approximate. Bars: June to September are IMD normals (1971 to 2020); other months are rounded.</p>
+  <p>Look at Chennai in October and November. The wind turns around. In winter the land is cooler than the sea, so air flows from the land to the sea: from the <b>northeast</b>. On its way to Tamil Nadu it crosses the Bay of Bengal and picks up water. So Chennai gets most of its rain in October to December, from the <b>northeast monsoon</b>. Chennai's December rains end about now.</p>
+  <p>How does IMD decide the monsoon has "arrived" in Kerala? Not with one rainy day. After 10 May, at least 60% of 14 weather stations in Kerala and nearby must get 2.5 mm or more for two days in a row. The west wind must also be deep enough, and satellites must see thick, cold-topped clouds.</p>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (AFTER CHAPTER 4)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/CR7KL6KSlx4" title="Monsoons: Wet, Dry, Repeat, NASA Goddard" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=CR7KL6KSlx4" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Monsoons: Wet, Dry, Repeat...</b><br><span style="color:#C3CAD1;font-size:.9rem">NASA Goddard, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Real satellite rain data over South Asia through a year. Pause when the rain first touches Kerala. Check the date against the slider above. Then watch the rain climb up the west coast and spread north.</span>
+  </a>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>What does "100 mm of rain" mean, and why do some years fall short?</h2>
+  <p>The news says "Mumbai got 100 mm of rain today". What does that mean? Put a straight-sided bucket in the open. If no water drained away, the water would stand 100 mm deep. That is all.</p>
+  <p>That makes a lovely rule. <b>1 mm of rain on 1 m&sup2; = 1 litre.</b> (1 m &times; 1 m &times; 0.001 m = 0.001 m&sup3; = 1 litre.) Try it on a roof:</p>
+  <label for="roof" class="ctrl">
+    <span><b>Roof area:</b> <span id="roofVal" class="mono">100</span> m&sup2; (a typical small house is 80 to 120)</span>
+    <input id="roof" type="range" min="20" max="400" step="10" value="100">
+  </label>
+  <label for="rain" class="ctrl">
+    <span><b>Rain in one day:</b> <span id="rainVal" class="mono">65</span> mm</span>
+    <input id="rain" type="range" min="1" max="300" step="1" value="65">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Water on your roof</div><div class="big"><span id="litres">6,500</span> L</div></div>
+    <div class="tile"><div class="small">15-litre buckets</div><div class="big" id="buckets">433</div></div>
+    <div class="tile"><div class="small">IMD calls this</div><div class="big" id="cat" style="font-size:1.1rem">Heavy rain</div></div>
+  </div>
+  <div id="rainStatus" class="status ok" aria-live="polite"></div>
+  <p class="small">IMD words for rain in one day: heavy 64.5 to 115.5 mm, very heavy 115.6 to 204.4 mm, extremely heavy 204.5 mm or more. On 26 July 2005, Mumbai's Santacruz station got about 944 mm in one day.</p>
+  <p>Over a whole year, Bengaluru's 1,000 mm on a 100 m&sup2; roof is about <b>100,000 litres</b>. A family of four uses roughly 500 litres a day. So one roof can catch more than half a year of water. That is why Bengaluru asks new houses to harvest rainwater.</p>
+  <h3>Why some years fail</h3>
+  <p>The monsoon is reliable in timing, not in amount. In <b>2026</b>, India got only about <b>87%</b> of its normal June to September rain: about 759 mm against 869 mm. It was the weakest since 2015. The main suspect was <b>El Ni&ntilde;o</b>, far away in the Pacific Ocean. Toggle it:</p>
+  <div class="fig">
+    <svg id="ninoFig" viewBox="0 0 360 180" role="img" aria-labelledby="ninoTitle">
+      <title id="ninoTitle">The Pacific Ocean from the side. In a normal year, warm water and rising air sit in the west near Asia. In an El Nino year, they move east towards South America, and sinking air near India means less rain.</title>
+      <rect x="0" y="0" width="360" height="180" rx="10" fill="var(--stage)"/>
+      <rect x="0" y="120" width="360" height="60" fill="#2D6E92"/>
+      <ellipse id="warm" cx="80" cy="122" rx="70" ry="14" fill="#E07A4F"/>
+      <g id="ninoCloud"><circle cx="70" cy="50" r="16" fill="#FFFFFF"/><circle cx="90" cy="44" r="20" fill="#FFFFFF"/><circle cx="110" cy="52" r="14" fill="#FFFFFF"/></g>
+      <path id="ninoUp" class="flow" d="M90,112 L90,74" fill="none" stroke="var(--accent)" stroke-width="3" marker-end="url(#ah)"/>
+      <path id="ninoWind" class="flow" d="M300,110 L150,110" fill="none" stroke="var(--accent)" stroke-width="3" marker-end="url(#ah)"/>
+      <text x="10" y="172" class="plotlab" style="fill:#FFFFFF">Asia, near India</text>
+      <text x="350" y="172" text-anchor="end" class="plotlab" style="fill:#FFFFFF">South America</text>
+      <text id="ninoLab" x="12" y="20" class="svlab"></text>
+    </svg>
+  </div>
+  <div class="row" id="ninoBtns">
+    <button type="button" data-m="normal" aria-pressed="true">Normal year</button>
+    <button type="button" data-m="nino">El Ni&ntilde;o year</button>
+  </div>
+  <p id="ninoInfo" class="note" aria-live="polite"></p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Monsoon clouds come down from the Himalayas."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. The water comes from the Indian Ocean, carried in by winds from the southwest. The Himalayas act as a wall. They stop the wet air from escaping north, so it rains on India.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"The monsoon has arrived the first day it rains heavily in Kerala."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Pre-monsoon storms often bring heavy rain in May. IMD declares onset only when rain is spread over many stations for two days, and the deep west wind and thick clouds are also present.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"100 mm of rain means the water would be 10 cm deep, if none drained away."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="t">True. Rain is measured as a depth. 100 mm = 10 cm. On every square metre, that is 100 litres. A city drain built for 50 mm an hour floods when 100 mm comes in an hour.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four things to try</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Open a weather app. Find today's temperature and dew point. Work out the cloud base: 125 m &times; (temperature minus dew point). Look up. Are the cloud bottoms flat, at about that height?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Measure your roof or flat (length &times; width, in metres). Multiply by your city's yearly rain in mm. That is how many litres fall on you every year.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Install IMD's free "Mausam" app, or open mausam.imd.gov.in. Find your city's forecast and the colour alert map: green, yellow, orange, red.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Put a cold bottle on the table. Watch it "sweat". Explain to someone at home how that is the same as a cloud forming.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why does a sea breeze blow from the sea in the afternoon?</summary><p>The land heats up faster than the sea. Air over the land warms, expands and rises. Cooler, heavier sea air flows in underneath to replace it.</p></details>
+  <details><summary>2. Why does rising air make clouds?</summary><p>As it rises, the pressure around it drops, so it expands and cools, about 10 &deg;C per km. Cold air holds less water vapour. At the dew point, the extra water comes out as tiny drops: a cloud.</p></details>
+  <details><summary>3. Why does Mangaluru get about three times more rain than Bengaluru?</summary><p>The Western Ghats force the wet sea air up, so most of its water falls on the sea side. The air that comes down to Bengaluru's side is drier. That is the rain shadow.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 34, Rockets and satellites):</b></p>
+  <details><summary>4. The space station has about 89% of normal gravity. Why do astronauts float?</summary><p>The station and everyone inside are falling together all the time. It moves sideways at about 28,000 km/h, so the Earth curves away below it as fast as it falls.</p></details>
+  <details><summary>5. India's weather satellites show the whole country all day. Which orbit lets them do that?</summary><p>Geostationary orbit, 35,786 km up. One lap takes as long as one turn of the Earth, so the satellite stays over the same spot.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 28, UPI and digital payments):</b></p>
+  <details><summary>6. Does your money travel inside the QR code or the UPI app?</summary><p>No. The QR code is just text with the shop's UPI ID. Your bank takes the money from your account, and the shop's bank adds it, after NPCI's switch passes the message between them.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 5, Gearbox and clutch):</b></p>
+  <details><summary>7. 1st gear gives you more of what, and less of what?</summary><p>More twist (push at the wheels), less speed. The engine turns many times for each turn of the wheel.</p></details>
+  <details><summary>8. Why does the engine stall if you lift the clutch too fast at a signal?</summary><p>The clutch grips fully while the wheels are still, so it tries to stop the engine. At low rpm the engine cannot twist hard enough, so it is dragged down and stops.</p></details>
+</section>
+
+<!-- WEEKLY EXAM -->
+<section class="card exam">
+  <span class="num">WEEKLY EXAM: WEEK 5, PHYSICS OF DAILY LIFE</span>
+  <h2>Seven questions, one from each day</h2>
+  <p>Say your answer out loud first. Then open it, and be honest: tap "Got it" or "Missed it". Your score is saved in this browser.</p>
+  <div id="examList">
+    <details data-q="e1"><summary>1. (Electricity) A 2,000 W geyser and a 2,000 W induction cooker run on one 16 A circuit at 230 V. Why does the MCB trip?</summary><p>Current = power &divide; voltage. 4,000 &divide; 230 = about 17.4 A, more than 16 A. Too much current heats the wire, so the MCB cuts it off before the wire gets dangerous.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e2"><summary>2. (Heat) Can you cool the kitchen by leaving the fridge door open?</summary><p>No. The fridge only moves heat from inside to the coils at the back, plus the heat from its own motor. With the door open, it moves kitchen heat back into the kitchen, and adds its motor's heat. The kitchen gets warmer.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e3"><summary>3. (Light) Why does a red kurta look black under green light?</summary><p>The red dye soaks up every colour except red, which it bounces back. Green light has no red in it, so nothing bounces back to your eyes. It looks black.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e4"><summary>4. (Sound) You see lightning and count 6 seconds to the thunder. How far away was it?</summary><p>Sound travels about 343 m per second, so roughly 1 km every 3 seconds. 6 seconds = about 2 km. The light arrives almost instantly.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e5"><summary>5. (Flight) In one line: how does a wing hold up a plane?</summary><p>It is tilted and curved so it pushes a lot of air downwards. The air pushes the wing up just as hard. That push is lift.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e6"><summary>6. (Rockets) Why do rockets drop empty stages on the way up?</summary><p>Most of a rocket is fuel, and empty tanks and engines are dead weight. Throwing them away makes the rest lighter, so the remaining fuel gives much more speed.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e7"><summary>7. (Join three days) A monsoon thundercloud is bright white on top and dark grey at the bottom. You see a flash and count 9 seconds. Using Days 31, 32 and 35, explain all three things.</summary><p>The cloud formed because wet air rose and cooled (Day 35). Its water drops scatter all colours equally, so the sunlit top looks white. A thick cloud lets little light through, so the bottom looks grey (Day 31). Thunder came 9 seconds after the flash, so the lightning was about 3 km away (Day 32).</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+  </div>
+  <p class="score" id="examScore" aria-live="polite">Score: 0 / 7</p>
+  <p class="small" id="examNote">Open each question to mark it.</p>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: why air moves from sea to land, how rising air makes rain, why the Ghats make a rain shadow, and why the monsoon comes in June.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Land heats up faster than the sea, so..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 30, heat:</b> the sea stays cool because water needs a lot of heat to warm up. And rising air cools because it expands, just like the gas in your AC.</li>
+    <li><b>Day 34, satellites:</b> the cloud pictures on the TV weather report come from India's INSAT weather satellites, in geostationary orbit. They also measure how cold cloud tops are, one of IMD's onset tests.</li>
+    <li><b>Week 2, money:</b> a weak monsoon means smaller harvests and costlier food. That pushes up inflation (Day 9) and shapes RBI's interest rate decisions (Day 10).</li>
+    <li><b>Tomorrow, a new week: food and drink, starting with coffee.</b> India's coffee grows on the rainy Western Ghats slopes you just built, in Kodagu and Chikkamagaluru. One famous coffee, "Monsooned Malabar", is made by letting beans soak up the damp monsoon winds.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Normal monsoon arrival dates (IMD, rounded)</caption>
+        <thead><tr><th>Place</th><th>Arrives</th><th>Leaves (about)</th></tr></thead>
+        <tbody>
+          <tr><td>Kerala</td><td class="mono">1 June</td><td class="mono">mid October</td></tr>
+          <tr><td>Chennai</td><td class="mono">4 June</td><td class="mono">mid October</td></tr>
+          <tr><td>Mumbai</td><td class="mono">11 June</td><td class="mono">early October</td></tr>
+          <tr><td>Kolkata</td><td class="mono">11 June</td><td class="mono">mid October</td></tr>
+          <tr><td>Delhi</td><td class="mono">27 June</td><td class="mono">25 September</td></tr>
+          <tr><td>Whole country (west Rajasthan last)</td><td class="mono">8 July</td><td class="mono">from 17 September</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Normal June to September rain (LPA):</b> about 87 cm for all India (1971 to 2020 average). IMD calls 96% to 104% of it "normal", below 90% "deficient".</li>
+      <li><b>Seasons:</b> winter (January, February), pre-monsoon or summer (March to May), southwest monsoon (June to September), post-monsoon or northeast monsoon (October to December).</li>
+      <li><b>Rules of thumb:</b> rising air cools about 10 &deg;C per km (dry), about 6 &deg;C per km inside a cloud. Cloud base = 125 m &times; (temperature minus dew point). Warm air holds about 7% more water for every 1 &deg;C.</li>
+      <li><b>Other players:</b> the Indian Ocean Dipole (warmer water in the west Indian Ocean often helps the monsoon), and low-pressure systems from the Bay of Bengal that carry rain inland.</li>
+      <li><b>Alert colours (IMD):</b> green = no action, yellow = be aware, orange = be prepared, red = take action.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://mausam.imd.gov.in/backend/assets/press_release_pdf/IMD_Press_release_new_onset_and_withdrawal_dates%28Final%29.pdf">IMD: new normal onset and withdrawal dates</a></li>
+      <li><a href="https://pib.gov.in/PressReleasePage.aspx?PRID=1628280">PIB / IMD: criteria for monsoon onset over Kerala</a></li>
+      <li><a href="https://internal.imd.gov.in/press_release/20201124_pr_932.pdf">IMD bulletin with rainfall terms (heavy, very heavy, extremely heavy)</a></li>
+      <li><a href="https://insights.dsij.in/dsijarticledetail/indias-2026-monsoon-ends-126-deficient-weakest-since-2015-59820">DSIJ: India's 2026 monsoon ends 12.6% deficient</a> and <a href="https://skymetweather.com/content/monsoon-update/monsoon-2026-curtains-drawn---season-ends-with-drought">Skymet: Monsoon 2026 season end</a></li>
+      <li><a href="https://gpm.nasa.gov/resources/videos/monsoons-wet-dry-repeat">NASA GPM: Monsoons, Wet, Dry, Repeat</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Rainfall_in_Karnataka">Wikipedia: Rainfall in Karnataka</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="034-rockets-and-satellites.html">&larr; Day 34: Rockets and satellites</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 36, Coffee (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl35-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function pressOne(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+  var NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+  function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+  function inView(el) { var v = { on: true }; if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { v.on = en[0].isIntersecting; }).observe(el); return v; }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var guessBtns = all('#guess button');
+  guessBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pressOne(guessBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      $('guessOut').hidden = false;
+      $('guessOut').innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'It is <b>heat</b>. By late May, the land of India is far hotter than the ocean. Hot air rises over the land, and wet ocean air is pulled in to replace it. The Sun heats the land on the same schedule every year, so the monsoon keeps time. Chapter 1 shows the small version, on a beach.';
+    });
+  });
+
+  // ---------- Chapter 1: sea breeze ----------
+  var hour = $('hour');
+  function landT(h) { return 27 + 6 * Math.cos(2 * Math.PI * (h - 14) / 24); }
+  function seaT(h) { return 28 + 0.4 * Math.cos(2 * Math.PI * (h - 16) / 24); }
+  function hhmm(h) { var H = Math.floor(h), m = Math.round((h - H) * 60), ap = H < 12 ? 'am' : 'pm', h12 = H % 12 === 0 ? 12 : H % 12; return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ap; }
+  function updateBreeze() {
+    var h = +hour.value, tl = landT(h), ts = seaT(h), d = tl - ts, dp = 38.5 * Math.abs(d);
+    $('hourVal').textContent = hhmm(h);
+    $('brLandT').textContent = tl.toFixed(1) + ' \u00B0C'; $('brSeaT').textContent = ts.toFixed(1) + ' \u00B0C';
+    $('dT').textContent = (d >= 0 ? '+' : '\u2212') + Math.abs(d).toFixed(1);
+    $('dP').textContent = fmt(dp); $('sheets').textContent = fmt(dp / 0.8);
+    var day = h >= 6 && h <= 18.5, u = clamp01((h - 6) / 12.5);
+    $('brSun').setAttribute('cx', (30 + 300 * u).toFixed(1));
+    $('brSun').setAttribute('cy', (100 - 70 * Math.sin(Math.PI * u)).toFixed(1));
+    $('brSun').setAttribute('fill', day ? '#F7C548' : '#E8E6DA');
+    if (!day) { var nu = ((h + 24 - 18.5) % 24) / 11.5; $('brSun').setAttribute('cx', (30 + 300 * nu).toFixed(1)); $('brSun').setAttribute('cy', (90 - 55 * Math.sin(Math.PI * nu)).toFixed(1)); }
+    $('brSky').setAttribute('fill', day ? '#BFDDF0' : '#2B3A55');
+    $('brLab').style.fill = day ? '#1C1F23' : '#FFFFFF';
+    // loop direction: sea breeze = bottom sea->land, up over land, top land->sea, down over sea
+    var sea = d > 0, L = 70, R = 290, B = 138, T = 70;
+    if (sea) {
+      $('brBot').setAttribute('d', 'M' + L + ',' + B + ' L' + R + ',' + B);
+      $('brUp').setAttribute('d', 'M' + (R + 14) + ',' + (B - 6) + ' L' + (R + 14) + ',' + (T + 8));
+      $('brTop').setAttribute('d', 'M' + R + ',' + T + ' L' + L + ',' + T);
+      $('brDown').setAttribute('d', 'M' + (L - 14) + ',' + (T + 8) + ' L' + (L - 14) + ',' + (B - 6));
+    } else {
+      $('brBot').setAttribute('d', 'M' + R + ',' + B + ' L' + L + ',' + B);
+      $('brUp').setAttribute('d', 'M' + (L - 14) + ',' + (B - 6) + ' L' + (L - 14) + ',' + (T + 8));
+      $('brTop').setAttribute('d', 'M' + L + ',' + T + ' L' + R + ',' + T);
+      $('brDown').setAttribute('d', 'M' + (R + 14) + ',' + (T + 8) + ' L' + (R + 14) + ',' + (B - 6));
+    }
+    var strength = clamp01(Math.abs(d) / 5);
+    $('brLoop').setAttribute('opacity', (0.15 + 0.85 * strength).toFixed(2));
+    all('#brLoop path').forEach(function (p) { p.style.animationDuration = (2.2 - 1.6 * strength).toFixed(2) + 's'; });
+    var s = $('brStatus');
+    if (Math.abs(d) < 1) { s.className = 'status bad'; s.textContent = 'Land and sea are nearly the same temperature. Almost no push. The air is calm. This happens around sunrise and in the evening.'; $('brLab').textContent = 'Calm'; }
+    else if (sea) { s.className = 'status ok'; s.textContent = 'Land is ' + d.toFixed(1) + ' \u00B0C hotter. Air rises over the land. Sea air flows in at the bottom: a sea breeze' + (d > 3.5 ? ', strong and cool.' : '.'); $('brLab').textContent = 'Day: sea breeze, wind from the sea'; }
+    else { s.className = 'status ok'; s.textContent = 'Night. Land is ' + Math.abs(d).toFixed(1) + ' \u00B0C cooler than the sea. Now air rises over the sea, and land air flows out: a land breeze. Fishing boats once used it to sail out before dawn.'; $('brLab').textContent = 'Night: land breeze, wind from the land'; }
+  }
+  hour.addEventListener('input', updateBreeze); updateBreeze();
+
+  // ---------- Chapter 2: lifting a bubble ----------
+  var RH = 80, lift = $('lift'), T0 = 30;
+  function es(T) { return 6.112 * Math.exp(17.67 * T / (T + 243.5)); }
+  function ws(T, p) { var e = es(T); return 622 * e / (p - e); }
+  function pres(z) { return 1013 * Math.exp(-z / 8.4); }
+  function dew(T, rh) { var g = Math.log(rh / 100) + 17.67 * T / (T + 243.5); return 243.5 * g / (17.67 - g); }
+  function zy(z) { return 270 - z * 40; }
+  var ticks = $('lfTicks');
+  for (var km = 0; km <= 6; km++) {
+    ticks.appendChild(svgEl('line', { x1: 40, x2: 48, y1: zy(km), y2: zy(km), stroke: 'var(--muted)', 'stroke-width': 1 }));
+    var tt = svgEl('text', { x: 36, y: zy(km) + 4, 'text-anchor': 'end', class: 'plotlab' }); tt.textContent = km + ' km'; ticks.appendChild(tt);
+  }
+  ticks.appendChild(svgEl('line', { x1: 48, x2: 48, y1: zy(6), y2: zy(0), stroke: 'var(--muted)', 'stroke-width': 1 }));
+  var DROPS = [];
+  for (var di = 0; di < 26; di++) { var dc = svgEl('line', { x1: 0, y1: 0, x2: 0, y2: 0, stroke: 'var(--water)', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0 }); $('lfDrops').appendChild(dc); DROPS.push({ el: dc, dx: (Math.random() - 0.5) * 70, ph: Math.random() }); }
+  var lf = { out: 0, y: 270 };
+  function updateLift() {
+    var z = +lift.value, td = dew(T0, RH), zb = 0.125 * (T0 - td), T, w0 = RH / 100 * ws(T0, 1013);
+    T = z <= zb ? T0 - 9.8 * z : T0 - 9.8 * zb - 6 * (z - zb);
+    var cap = ws(T, pres(z)), out = Math.max(0, w0 - cap);
+    var Tb = T0 - 9.8 * zb, zf = zb + Tb / 6;
+    $('liftVal').textContent = z.toFixed(1); $('lfT').textContent = T.toFixed(1);
+    $('lfCap').textContent = cap.toFixed(1); $('lfOut').textContent = out.toFixed(1);
+    lf.out = out; lf.y = zy(z);
+    $('lfBase').setAttribute('y1', zy(zb)); $('lfBase').setAttribute('y2', zy(zb));
+    $('lfBaseT').setAttribute('y', zy(zb) - 4); $('lfBaseT').textContent = 'cloud base: ' + fmt(zb * 1000) + ' m';
+    $('lfFreeze').setAttribute('y1', zy(zf)); $('lfFreeze').setAttribute('y2', zy(zf)); $('lfFreezeT').setAttribute('y', zy(zf) - 4);
+    var bub = $('lfBub'), inCloud = z > zb;
+    bub.setAttribute('cy', zy(z)); $('lfBubT').setAttribute('y', zy(z) + 4); $('lfBubT').textContent = Math.round(T) + '\u00B0';
+    bub.setAttribute('r', (22 + z * 3).toFixed(1));
+    bub.setAttribute('fill', inCloud ? '#FFFFFF' : 'none'); bub.setAttribute('stroke', inCloud ? '#8C97A3' : 'var(--ink)');
+    bub.setAttribute('stroke-dasharray', inCloud ? '0' : '4 3');
+    var s = $('lfStatus');
+    if (!inCloud) { s.className = 'status bad'; s.textContent = 'Still clear. The bubble is cooling, but it has not reached its dew point (' + td.toFixed(1) + ' \u00B0C) yet. Keep lifting. The cloud starts at ' + fmt(zb * 1000) + ' m.'; }
+    else if (out < 5) { s.className = 'status ok'; s.textContent = 'A cloud! The bubble is full, so ' + out.toFixed(1) + ' g of water came out as tiny drops. Drops this small float. Lift more to make rain.'; }
+    else { s.className = 'status ok'; s.textContent = out.toFixed(1) + ' g of water squeezed out of 1 kg of air. That is ' + Math.round(out / w0 * 100) + '% of all the water it carried. Drops bump, join, get heavy and fall: rain.' + (T < 0 ? ' Up here it is below 0 \u00B0C, so some of it is ice.' : ''); }
+  }
+  var rhBtns = all('#rhBtns button');
+  rhBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(rhBtns, b); RH = +b.getAttribute('data-rh'); updateLift(); }); });
+  lift.addEventListener('input', updateLift); updateLift();
+  var lfVis = inView($('liftFig')), lfLast = performance.now();
+  function lfLoop(t) {
+    requestAnimationFrame(lfLoop);
+    var dt = Math.min(0.05, (t - lfLast) / 1000); lfLast = t;
+    if (!lfVis.on) return;
+    var n = Math.min(DROPS.length, Math.round(lf.out * 1.6));
+    DROPS.forEach(function (d, i) {
+      if (!reduced) { d.ph += dt * 0.6; if (d.ph > 1) d.ph -= 1; }
+      var on = i < n, y = lf.y + 20 + d.ph * (270 - lf.y - 20);
+      d.el.setAttribute('opacity', on ? (0.9 * (1 - d.ph * 0.6)).toFixed(2) : 0);
+      d.el.setAttribute('x1', (180 + d.dx).toFixed(1)); d.el.setAttribute('x2', (180 + d.dx - 1.5).toFixed(1));
+      d.el.setAttribute('y1', y.toFixed(1)); d.el.setAttribute('y2', (y + 7).toFixed(1));
+    });
+  }
+  requestAnimationFrame(lfLoop);
+
+  // ---------- Chapter 4: India map through the year ----------
+  function mx(lon) { return (lon - 68) * 10.5 + 20; }
+  function my(lat) { return (37 - lat) * 11.3 + 10; }
+  var OUT = [[74.5,37],[77.8,35.5],[79,32.5],[81,30.2],[84,28.3],[88,27.2],[89.5,26.8],[92,27.8],[96,29.3],[97.3,28],[95,26],[94.5,24],[93,22.5],[92.3,24.2],[91.5,25.1],[89.8,25.4],[89,22],[87,21.5],[85,19.5],[82.5,17],[80.3,15.5],[80.2,13],[79.8,10.3],[78.2,8.9],[77.5,8.1],[76.5,9.5],[75.8,11.5],[74.8,12.9],[74,15],[72.9,19],[72.6,21.2],[72.3,22.3],[70.5,20.8],[69,22.4],[68.5,23.6],[70,24.5],[71,24.8],[70.3,26.5],[71.5,28],[73.5,30],[74.6,32.5],[74,34.5]];
+  $('india').setAttribute('d', OUT.map(function (p, i) { return (i ? 'L' : 'M') + mx(p[0]).toFixed(1) + ',' + my(p[1]).toFixed(1); }).join(' ') + ' Z');
+  // [name, lon, lat, onset day, withdrawal day, label dx]
+  var CITIES = [
+    ['Kerala', 76.9, 8.6, 152, 288, 8], ['Chennai', 80.27, 13.08, 155, 288, 8], ['Bengaluru', 77.6, 12.97, 156, 288, -8],
+    ['Mumbai', 72.88, 19.08, 162, 281, 8], ['Hyderabad', 78.5, 17.4, 159, 283, 8], ['Kolkata', 88.36, 22.57, 162, 285, 8],
+    ['Delhi', 77.2, 28.6, 178, 268, 8], ['Jaisalmer', 70.9, 26.9, 189, 260, 8]
+  ];
+  var cityEls = CITIES.map(function (c) {
+    var g = svgEl('g', {}), x = mx(c[1]), y = my(c[2]);
+    var dot = svgEl('circle', { cx: x, cy: y, r: 5, class: 'city', fill: '#C9A66B', stroke: '#1C1F23', 'stroke-width': 1 });
+    var t = svgEl('text', { x: x + c[5], y: y + 4, 'text-anchor': c[5] < 0 ? 'end' : 'start', class: 'svlab', style: 'font-size:11px' }); t.textContent = c[0];
+    g.appendChild(dot); g.appendChild(t); $('cities').appendChild(g); return dot;
+  });
+  var MRAIN = [17, 23, 26, 36, 63, 165, 281, 255, 168, 76, 30, 15], MNAME = ['J','F','M','A','M','J','J','A','S','O','N','D'];
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var MDAYS = [31,28,31,30,31,30,31,31,30,31,30,31];
+  var mBars = MRAIN.map(function (r, i) {
+    var x = 24 + i * 28, h = r / 281 * 80;
+    var b = svgEl('rect', { x: x, y: 102 - h, width: 20, height: h, rx: 3, class: 'mbar', fill: 'var(--steel)' });
+    $('mBars').appendChild(b);
+    var t = svgEl('text', { x: x + 10, y: 116, 'text-anchor': 'middle', class: 'plotlab' }); t.textContent = MNAME[i]; $('mBars').appendChild(t);
+    var v = svgEl('text', { x: x + 10, y: 98 - h, 'text-anchor': 'middle', class: 'plotlab', style: 'font-size:9px' }); v.textContent = r; $('mBars').appendChild(v);
+    return b;
+  });
+  function dayToDate(d) { var m = 0; while (d > MDAYS[m]) { d -= MDAYS[m]; m++; } return { m: m, d: d }; }
+  function arrow(x1, y1, x2, y2, col) { return svgEl('path', { d: 'M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2, stroke: col, class: 'flow', 'marker-end': 'url(#ah)' }); }
+  var lastSeason = '';
+  function updateMap() {
+    var d = +$('day').value, dt = dayToDate(d), label = dt.d + ' ' + MONTHS[dt.m];
+    $('dayVal').textContent = label; $('mpDate').textContent = label;
+    var nOn = 0;
+    CITIES.forEach(function (c, i) {
+      var on = d >= c[3] && d < c[4]; if (on) nOn++;
+      cityEls[i].setAttribute('fill', on ? '#2D6E92' : '#C9A66B'); cityEls[i].setAttribute('r', on ? 6.5 : 5);
+    });
+    var wet = MRAIN[dt.m] / 281;
+    var land = 'rgb(' + Math.round(222 - 120 * wet) + ',' + Math.round(196 - 20 * wet) + ',' + Math.round(140 - 40 * wet) + ')';
+    $('india').setAttribute('fill', land);
+    all('.mbar').forEach(function (b, i) { b.setAttribute('fill', i === dt.m ? 'var(--accent)' : 'var(--steel)'); });
+    var season = d < 60 ? 'winter' : (d < 150 ? 'pre' : (d < 270 ? 'sw' : (d < 300 ? 'turn' : 'ne')));
+    if (d >= 335) season = 'ne';
+    if (season !== lastSeason) {
+      lastSeason = season;
+      var w = $('winds'); while (w.firstChild) w.removeChild(w.firstChild);
+      var blue = '#1F5F8A', tan = '#9A6B2F';
+      if (season === 'sw') {
+        [[30, 345, 75, 300], [70, 360, 112, 318], [20, 250, 58, 214], [180, 360, 222, 318], [230, 330, 268, 292], [245, 250, 280, 214]].forEach(function (a) { w.appendChild(arrow(a[0], a[1], a[2], a[3], blue)); });
+      } else if (season === 'ne' || season === 'turn') {
+        [[250, 210, 200, 262], [270, 250, 215, 302], [200, 150, 160, 200]].forEach(function (a) { w.appendChild(arrow(a[0], a[1], a[2], a[3], season === 'ne' ? blue : tan)); });
+      } else if (season === 'winter') {
+        [[200, 120, 150, 170], [150, 160, 100, 215], [230, 190, 190, 240], [120, 210, 70, 260]].forEach(function (a) { w.appendChild(arrow(a[0], a[1], a[2], a[3], tan)); });
+      } else {
+        w.appendChild(svgEl('circle', { cx: mx(72), cy: my(27), r: 28, fill: 'none', stroke: '#B8432F', 'stroke-width': 2, 'stroke-dasharray': '4 4' }));
+        var tl = svgEl('text', { x: mx(72), y: my(27) + 4, 'text-anchor': 'middle', class: 'svlab', style: 'fill:#B8432F;font-size:11px' }); tl.textContent = 'heat'; w.appendChild(tl);
+      }
+    }
+    var S = {
+      winter: ['Winter: dry wind from the land', 'Winter. The land is cooler than the sea. Dry air flows out from the land, from the northeast. Most of India gets very little rain.'],
+      pre: ['Pre-monsoon: the land bakes', 'Summer. North India heats up fast, over 45 \u00B0C in Rajasthan. Hot air rises there. The pull on ocean air builds every week.'],
+      sw: ['Southwest monsoon', nOn === CITIES.length ? 'Full monsoon. Wet ocean air pours in from the southwest over the whole country. July is the rainiest month of all.' : (nOn === 0 ? 'The winds are turning. Rain is about to start.' : 'The monsoon is moving north. It has reached ' + nOn + ' of the 8 cities. Blue dots have it.')],
+      turn: ['Monsoon withdrawing', 'The land is cooling. The monsoon pulls back, starting from the northwest. Winds begin to turn towards the northeast.'],
+      ne: ['Northeast monsoon: Tamil Nadu\'s turn', 'Winter winds blow from the northeast, across the Bay of Bengal. They pick up water and drop it on Tamil Nadu and south Andhra. Chennai\'s rainy season.']
+    }[season];
+    $('mpSeason').textContent = S[0];
+    var s = $('mpStatus'); s.className = (season === 'sw' || season === 'ne') ? 'status ok' : 'status bad'; s.textContent = S[1];
+  }
+  $('day').addEventListener('input', updateMap);
+  all('.dayp').forEach(function (b) { b.addEventListener('click', function () { $('day').value = b.getAttribute('data-d'); updateMap(); }); });
+  updateMap();
+
+  // ---------- Chapter 5: roof and El Nino ----------
+  function updateRoof() {
+    var a = +$('roof').value, r = +$('rain').value, L = a * r;
+    $('roofVal').textContent = a; $('rainVal').textContent = r;
+    $('litres').textContent = fmt(L); $('buckets').textContent = fmt(L / 15);
+    var c = r >= 204.5 ? 'Extremely heavy' : r >= 115.6 ? 'Very heavy' : r >= 64.5 ? 'Heavy rain' : r >= 15.6 ? 'Moderate' : 'Light';
+    $('cat').textContent = c;
+    var s = $('rainStatus'); s.className = r >= 115.6 ? 'status bad' : 'status ok';
+    s.textContent = a + ' m\u00B2 \u00D7 ' + r + ' mm = ' + fmt(L) + ' litres. ' + (r >= 204.5 ? 'Roads flood. Drains cannot take this much, this fast. Expect a red alert.' : r >= 115.6 ? 'Low areas will flood. Expect an orange alert.' : r >= 64.5 ? 'A proper monsoon day. Enough to fill a big water tank more than once.' : 'An ordinary rainy day. Still enough for days of household water.');
+  }
+  $('roof').addEventListener('input', updateRoof); $('rain').addEventListener('input', updateRoof); updateRoof();
+  var ninoBtns = all('#ninoBtns button');
+  function setNino(m) {
+    var nino = m === 'nino';
+    $('warm').setAttribute('cx', nino ? 240 : 80);
+    $('ninoCloud').setAttribute('transform', nino ? 'translate(150,0)' : '');
+    $('ninoUp').setAttribute('d', nino ? 'M240,112 L240,74' : 'M90,112 L90,74');
+    $('ninoWind').setAttribute('d', nino ? 'M300,110 L250,110' : 'M300,110 L150,110');
+    $('ninoWind').setAttribute('opacity', nino ? 0.45 : 1);
+    $('ninoLab').textContent = nino ? 'El Ni\u00F1o: warm water drifts east' : 'Normal: warm water piled up in the west';
+    $('ninoInfo').textContent = nino ?
+      'The trade winds weaken. The warm water slides back east, towards South America. The big rising air and rain move with it. Over the Indian side, air tends to sink instead, and sinking air makes fewer clouds. India\'s monsoon often comes up short. It does not always: 1997 had a strong El Ni\u00F1o, and India still got normal rain.' :
+      'Trade winds blow across the Pacific from east to west. They push warm surface water west, towards Asia. Warm water heats the air above it, so air rises and rains there. This pattern helps the monsoon.';
+  }
+  ninoBtns.forEach(function (b) { b.addEventListener('click', function () { pressOne(ninoBtns, b); setNino(b.getAttribute('data-m')); }); });
+  setNino('normal');
+
+  // ---------- Chapter 3: 3D Western Ghats ----------
+  var STEPS = [
+    { key: 'sea', t: 'The Arabian Sea: the water tank', d: 'Warm sea, about 28 to 30 \u00B0C in May and June. Warm water evaporates fast. The air above it fills with water vapour.', w: 'Without it: there is no water to make rain. The wind would just be hot, dry air.' },
+    { key: 'coast', t: 'The coast: Mangaluru', d: 'A narrow, flat strip of land, about 30 to 60 km wide, between the sea and the hills. The yellow pin is Mangaluru.', w: 'Without the hills behind it, this strip would get far less rain. Flat land gives air no reason to rise.' },
+    { key: 'ghats', t: 'The Western Ghats: a wall of hills', d: 'A chain of hills 1,600 km long, along the whole west coast. Here they are about 1 to 1.5 km high, and climb steeply from the coast.', w: 'Without them: the wet air would not be forced up, so it would not cool and drop its water here.' },
+    { key: 'plateau', t: 'The Deccan plateau: Bengaluru', d: 'Behind the Ghats, high flat land, about 0.9 km up. It slopes gently down to the east. The pin is Bengaluru.', w: '' },
+    { key: 'wind', t: 'The monsoon wind: wet air from the sea', d: 'From June, wet air blows from the southwest onto the coast. Blue dots are wet air. Watch them climb the Ghats. After the top they turn orange: dry air.', w: 'Without it: the rain would stay over the sea.' },
+    { key: 'cloud', t: 'Clouds: the air rises and cools', d: 'Forced up the slope, the air cools about 10 \u00B0C per km. It reaches its dew point and clouds form, piled against the hills (Chapter 2).', w: '' },
+    { key: 'rain', t: 'Rain, and the rain shadow', d: 'Most of the water falls on the sea side of the hills. The air that crosses the top has lost much of its water. As it sinks on the far side, it warms and clouds clear. Bengaluru sits in this rain shadow.', w: 'Result: Mangaluru about 3,500 mm a year. Bengaluru about 1,000 mm.' }
+  ];
+  var INFO = {
+    sea: ['Arabian Sea', 'Warm water. The source of the monsoon\'s moisture.'],
+    coast: ['Coastal plain', 'Narrow, flat strip. Mangaluru is here. Very wet.'],
+    ghats: ['Western Ghats', 'Hills that force the wet air up. The rain falls on this side.'],
+    plateau: ['Deccan plateau', 'High flat land, Bengaluru side. In the rain shadow.'],
+    wind: ['Monsoon wind', 'Wet air from the southwest. Dries out after crossing the hills.'],
+    cloud: ['Clouds', 'Formed where the rising air cools to its dew point.'],
+    rain: ['Rain', 'Heavy on the sea side, light behind the hills.']
+  };
+  var NSTEP = STEPS.length, step = location.hash === '#full' ? NSTEP : 1, selected = null;
+  var stepbar = $('stepbar'), cap = $('cap');
+  for (var si = 0; si < NSTEP; si++) stepbar.appendChild(document.createElement('i'));
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + NSTEP + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === NSTEP) html += '<span class="small">Done. Drag to turn it, slice it open, and tap any part to name it.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected][0] + '</span><span>' + INFO[selected][1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    all('i', stepbar).forEach(function (el, idx) { el.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1; $('nextBtn').disabled = step >= NSTEP;
+  }
+
+  // Land height in km (= scene units), x: west (-6) to east (+6). 1 unit is about 30 km across.
+  var SEA_E = -3.5, COAST_E = -2.7, GHAT_E = -0.9, ZB = -3;
+  function smooth(a, b, x) { var t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
+  function H(x, z) {
+    if (x <= SEA_E) return 0.02;
+    var h = 0.03 + 0.08 * smooth(SEA_E, COAST_E, x);
+    var ridge = 1.35 + 0.18 * Math.sin(z * 1.7 + 0.5) + 0.1 * Math.sin(z * 3.9);
+    h += (ridge - 0.11) * smooth(COAST_E, -1.75, x);
+    h -= (ridge - 0.92) * smooth(-1.75, GHAT_E + 0.2, x);
+    if (x > GHAT_E) h += 0.04 * Math.sin(x * 2.3 + z * 1.3) - 0.03 * (x - GHAT_E) / 7;
+    return h;
+  }
+
+  function init3D() {
+    var stage = $('stage'), renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer || !renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.8));
+    var key = new THREE.DirectionalLight(0xffffff, 0.8); key.position.set(-6, 10, 8); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(8, 3, -6); scene.add(fill);
+    var model = new THREE.Group(); scene.add(model);
+
+    var COL = { sea: [0x2f7fc1, 0x1f5f8a], coast: [0xe3c15a, 0x6f9a45], ghats: [0x3f9e4f, 0x2c5a2a], plateau: [0xd08a3c, 0x9a7b50], wind: [0x47a8ff, 0xcfe8ff], cloud: [0xf4f6f8, 0xdfe3e8], rain: [0x7fc4ff, 0x9fb8cc] };
+    var real = false, MATS = {}, PART = {};
+    STEPS.forEach(function (s, n) { var g = new THREE.Group(); g.userData.step = n + 1; model.add(g); PART[s.key] = g; });
+    ['sea', 'coast', 'ghats', 'plateau'].forEach(function (k) {
+      MATS[k] = new THREE.MeshStandardMaterial({ color: COL[k][0], roughness: 0.85, metalness: 0, side: THREE.DoubleSide, flatShading: false });
+    });
+    MATS.sea.transparent = true; MATS.sea.opacity = 0.85; MATS.sea.roughness = 0.3;
+    var soil = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.95, side: THREE.DoubleSide });
+
+    // Build a solid block of terrain between x0 and x1, from z = ZB to z = zc
+    function terrain(x0, x1, zc, nx) {
+      var nz = 28, pos = [], idx = [], top = [];
+      function v(x, y, z) { pos.push(x, y, z); return pos.length / 3 - 1; }
+      for (var i = 0; i <= nx; i++) { top.push([]); for (var j = 0; j <= nz; j++) { var x = x0 + (x1 - x0) * i / nx, z = ZB + (zc - ZB) * j / nz; top[i].push(v(x, H(x, z), z)); } }
+      for (i = 0; i < nx; i++) for (j = 0; j < nz; j++) { var a = top[i][j], b = top[i + 1][j], c = top[i + 1][j + 1], d = topi(i, j + 1); idx.push(a, d, b, b, d, c); }
+      function topi(i, j) { return top[i][j]; }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      // side walls (soil)
+      var wp = [], wi = [];
+      function wv(x, y, z) { wp.push(x, y, z); return wp.length / 3 - 1; }
+      function wallX(zz) { for (var i = 0; i < nx; i++) { var xa = x0 + (x1 - x0) * i / nx, xb = x0 + (x1 - x0) * (i + 1) / nx; var p = wv(xa, -0.5, zz), q = wv(xb, -0.5, zz), r = wv(xb, H(xb, zz), zz), s = wv(xa, H(xa, zz), zz); wi.push(p, q, r, p, r, s); } }
+      function wallZ(xx) { for (var j = 0; j < nz; j++) { var za = ZB + (zc - ZB) * j / nz, zb = ZB + (zc - ZB) * (j + 1) / nz; var p = wv(xx, -0.5, za), q = wv(xx, -0.5, zb), r = wv(xx, H(xx, zb), zb), s = wv(xx, H(xx, za), za); wi.push(p, q, r, p, r, s); } }
+      wallX(zc); wallX(ZB); wallZ(x0); wallZ(x1);
+      var wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setIndex(wi); wg.computeVertexNormals();
+      return [g, wg];
+    }
+    var zc = 3, LAND = [['coast', SEA_E, COAST_E, 8], ['ghats', COAST_E, GHAT_E, 30], ['plateau', GHAT_E, 6, 50]];
+    function clearGroup(g, keep) { for (var i = g.children.length - 1; i >= 0; i--) { var c = g.children[i]; if (c.userData.terrain) { g.remove(c); c.geometry.dispose(); } } }
+    function buildLand() {
+      LAND.forEach(function (l) {
+        clearGroup(PART[l[0]]);
+        var gs = terrain(l[1], l[2], zc, l[3]);
+        var top = new THREE.Mesh(gs[0], MATS[l[0]]); top.userData = { key: l[0], terrain: true }; PART[l[0]].add(top);
+        var wall = new THREE.Mesh(gs[1], soil); wall.userData = { key: l[0], terrain: true }; PART[l[0]].add(wall);
+      });
+      clearGroup(PART.sea);
+      var depth = zc - ZB, sg = new THREE.BoxGeometry(SEA_E + 6, 0.52, depth);
+      var sm = new THREE.Mesh(sg, MATS.sea); sm.position.set((SEA_E - 6) / 2, -0.24, ZB + depth / 2); sm.userData = { key: 'sea', terrain: true }; PART.sea.add(sm);
+    }
+    buildLand();
+
+    // Pins with labels (sprites)
+    function label(text, x, y, z, parent) {
+      var c = document.createElement('canvas'); c.width = 256; c.height = 64; var ctx = c.getContext('2d');
+      ctx.font = '600 30px Archivo, Arial, sans-serif'; var w = ctx.measureText(text).width + 24;
+      ctx.fillStyle = 'rgba(28,31,35,0.82)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect((256 - w) / 2, 8, w, 46, 12); else ctx.rect((256 - w) / 2, 8, w, 46); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 128, 32);
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+      sp.scale.set(2.8, 0.7, 1); sp.position.set(x, y, z); sp.renderOrder = 10; parent.add(sp); return sp;
+    }
+    function pin(x, z, parent, col) {
+      var h = H(x, z), m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 8), new THREE.MeshBasicMaterial({ color: col }));
+      m.position.set(x, h + 0.3, z); parent.add(m);
+      var b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: col })); b.position.set(x, h + 0.62, z); parent.add(b);
+    }
+    var LBL = new THREE.Group(); model.add(LBL);
+    var lab = {
+      sea: label('Arabian Sea', -4.8, 0.7, 0.5, LBL), coast: label('Mangaluru', -3.1, 1.25, 1.2, LBL),
+      ghats: label('Western Ghats', -1.7, 2.15, 1.6, LBL), plateau: label('Bengaluru', 4.2, 1.85, 0.8, LBL)
+    };
+    var PINS = { coast: new THREE.Group(), plateau: new THREE.Group() };
+    PART.coast.add(PINS.coast); PART.plateau.add(PINS.plateau);
+    Object.keys(lab).forEach(function (k) { lab[k].userData.z = lab[k].position.z; });
+    function placePins() {
+      [['coast', -3.1, 1.2], ['plateau', 4.2, 0.8]].forEach(function (q) {
+        var g = PINS[q[0]]; while (g.children.length) { var c = g.children.pop(); c.geometry.dispose(); }
+        pin(q[1], Math.min(q[2], zc - 0.4), g, 0xffd400);
+      });
+      Object.keys(lab).forEach(function (k) { lab[k].position.z = Math.min(lab[k].userData.z, zc - 0.4); });
+    }
+    placePins();
+
+    // Wind particles
+    var NW = 320, wPos = new Float32Array(NW * 3), wCol = new Float32Array(NW * 3), WP = [];
+    for (var i = 0; i < NW; i++) WP.push({ x: -6 + Math.random() * 12, z: ZB + Math.random() * 6, off: 0.12 + Math.random() * 0.55, sp: 0.8 + Math.random() * 0.5 });
+    var wGeo = new THREE.BufferGeometry(); wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3)); wGeo.setAttribute('color', new THREE.BufferAttribute(wCol, 3));
+    MATS.wind = new THREE.PointsMaterial({ size: 0.14, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
+    var winds = new THREE.Points(wGeo, MATS.wind); winds.userData.key = 'wind'; PART.wind.add(winds);
+    var wet = new THREE.Color(), dry = new THREE.Color(0xf0a24a);
+    function crestH(z) { return H(-1.75, z); }
+    function updWind(dt) {
+      wet.setHex(COL.wind[real ? 1 : 0]);
+      for (var i = 0; i < NW; i++) {
+        var p = WP[i]; p.x += dt * p.sp * 1.2; if (p.x > 6) { p.x = -6; p.z = ZB + Math.random() * 6; }
+        var hide = p.z > zc;
+        var g = H(p.x, p.z), lift = p.x > -2.4 ? 0.25 * smooth(-2.4, -1.75, p.x) : 0;
+        var y = Math.max(0.05, g) + p.off + lift;
+        if (p.x > -1.75) y = Math.max(y, Math.max(g, crestH(p.z) - 0.25 * smooth(-1.75, 2, p.x)) + p.off * 0.8);
+        wPos[i * 3] = p.x; wPos[i * 3 + 1] = hide ? -50 : y; wPos[i * 3 + 2] = p.z;
+        var k = smooth(-1.9, -1.2, p.x), c = wet.clone().lerp(dry, k);
+        wCol[i * 3] = c.r; wCol[i * 3 + 1] = c.g; wCol[i * 3 + 2] = c.b;
+      }
+      wGeo.attributes.position.needsUpdate = true; wGeo.attributes.color.needsUpdate = true;
+    }
+
+    // Clouds
+    MATS.cloud = new THREE.MeshStandardMaterial({ color: COL.cloud[0], roughness: 1, transparent: true, opacity: 0.93 });
+    var CL = [];
+    for (i = 0; i < 26; i++) {
+      var cx = -3.3 + Math.random() * 2.1, cz = ZB + 0.3 + Math.random() * 5.4, r = 0.35 + Math.random() * 0.35;
+      var s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), MATS.cloud);
+      s.position.set(cx, 2.05 + Math.random() * 0.45 + (cx + 3.3) * 0.15, cz); s.scale.y = 0.7; s.userData.key = 'cloud'; PART.cloud.add(s); CL.push(s);
+    }
+    for (i = 0; i < 4; i++) { var s2 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), MATS.cloud); s2.position.set(0.5 + i * 1.3, 2.6, ZB + 1 + i * 1.2); s2.scale.y = 0.6; s2.userData.key = 'cloud'; PART.cloud.add(s2); CL.push(s2); }
+
+    // Rain streaks
+    var NR = 420, rPos = new Float32Array(NR * 6), RP = [];
+    for (i = 0; i < NR; i++) {
+      var heavy = i < 380, x = heavy ? -3.4 + Math.random() * 2.0 : -0.8 + Math.random() * 3;
+      RP.push({ x: x, z: ZB + Math.random() * 6, ph: Math.random(), top: heavy ? 1.9 + (x + 3.4) * 0.15 : 2.4 });
+    }
+    var rGeo = new THREE.BufferGeometry(); rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+    MATS.rain = new THREE.LineBasicMaterial({ color: COL.rain[0], transparent: true, opacity: 0.8 });
+    var rain = new THREE.LineSegments(rGeo, MATS.rain); rain.userData.key = 'rain'; PART.rain.add(rain);
+    function updRain(dt) {
+      for (var i = 0; i < NR; i++) {
+        var p = RP[i]; p.ph += dt * 0.9; if (p.ph > 1) { p.ph -= 1; p.z = ZB + Math.random() * 6; }
+        var g = H(p.x, p.z), y = p.top - (p.top - g) * p.ph, hide = p.z > zc;
+        rPos[i * 6] = p.x; rPos[i * 6 + 1] = hide ? -50 : y; rPos[i * 6 + 2] = p.z;
+        rPos[i * 6 + 3] = p.x - 0.02; rPos[i * 6 + 4] = hide ? -50 : Math.max(g, y - 0.16); rPos[i * 6 + 5] = p.z;
+      }
+      rGeo.attributes.position.needsUpdate = true;
+    }
+    function hideClouds() { CL.forEach(function (c) { c.visible = c.position.z < zc + 0.2; }); }
+
+    function setColours() {
+      Object.keys(COL).forEach(function (k) { if (MATS[k] && k !== 'wind') MATS[k].color.setHex(COL[k][real ? 1 : 0]); });
+      updWind(0);
+    }
+    function applyStep() {
+      Object.keys(PART).forEach(function (k) { PART[k].visible = PART[k].userData.step <= step; });
+      Object.keys(lab).forEach(function (k) { lab[k].visible = PART[k].userData.step <= step; });
+      Object.keys(MATS).forEach(function (k) { if (MATS[k].emissive) MATS[k].emissive.setHex(0); });
+      selected = null; showCaption();
+    }
+
+    var FOC = [
+      { c: [-3.9, 0.2, 0], r: 3.6 }, { c: [-3.1, 0.3, 0], r: 4.4 }, { c: [-1.8, 0.6, 0], r: 4.8 },
+      { c: [0, 0.7, 0], r: 5.9 }, { c: [0, 0.9, 0], r: 5.9 }, { c: [-0.6, 1.1, 0], r: 5.9 }, { c: [0, 1.0, 0], r: 5.9 }
+    ];
+    var az = 0, userAz = 0, baseAz = -0.55, el = 0.42, curT = new THREE.Vector3().fromArray(FOC[step - 1].c), curR = FOC[step - 1].r, tgt = new THREE.Vector3();
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(300, w * 0.8)));
+      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+    function camDist(r) { var half = camera.fov * Math.PI / 360; return r / Math.tan(half) * Math.max(1, 1.1 / camera.aspect); }
+    function placeCamera() {
+      var d = camDist(curR), n = Math.sqrt(1 + el * el);
+      camera.position.set(curT.x + d * Math.sin(az) / n, curT.y + d * el / n, curT.z + d * Math.cos(az) / n);
+      camera.lookAt(curT);
+    }
+
+    var cvs = renderer.domElement, down = false, sx = 0, sAz = 0, moved = 0, touched = false;
+    cvs.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sAz = userAz; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; userAz = sAz - dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === cvs) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    ray.params.Points.threshold = 0.12; ray.params.Line.threshold = 0.06;
+    function shown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+    function pick(e) {
+      var r = cvs.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(model.children, true).filter(function (h) { return h.object.userData.key && shown(h.object); });
+      var solid = hits.filter(function (h) { return h.object.userData.key !== 'wind' && h.object.userData.key !== 'rain'; });
+      var hit = hits[0] && (hits[0].object.userData.key === 'cloud' || hits[0].distance + 0.3 < (solid[0] ? solid[0].distance : 1e9)) ? hits[0] : (solid[0] || hits[0]);
+      Object.keys(MATS).forEach(function (k) { if (MATS[k].emissive) MATS[k].emissive.setHex(0); });
+      selected = hit ? hit.object.userData.key : null;
+      if (selected && MATS[selected] && MATS[selected].emissive) MATS[selected].emissive.setHex(0x5a3a00);
+      showCaption();
+    }
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; applyStep(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(); } });
+    $('realBtn').addEventListener('click', function () { real = !real; this.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var playing = !reduced, playBtn = $('playBtn');
+    function showPlay() { playBtn.textContent = playing ? 'Pause wind' : 'Play wind'; playBtn.setAttribute('aria-pressed', playing ? 'false' : 'true'); }
+    playBtn.addEventListener('click', function () { playing = !playing; showPlay(); });
+    var pend = false;
+    $('slice').addEventListener('input', function () {
+      $('sliceVal').textContent = this.value;
+      zc = 3 - 6 * (+this.value) / 100;
+      if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; buildLand(); placePins(); hideClouds(); updWind(0); updRain(0); }); }
+    });
+
+    var vis = inView(stage), last = performance.now();
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (!vis.on) return;
+      if (playing) { updWind(dt); updRain(dt); }
+      var f = FOC[step - 1], k = reduced ? 1 : Math.min(1, dt * 3);
+      tgt.fromArray(f.c); curT.lerp(tgt, k); curR += (f.r - curR) * k;
+      az = baseAz + userAz + (!touched && !reduced ? Math.sin(t / 2600) * 0.25 : 0);
+      placeCamera();
+      renderer.render(scene, camera);
+    }
+    setColours(); updWind(0); updRain(0); applyStep(); showPlay(); placeCamera(); requestAnimationFrame(loop);
+  }
+  function fail() {
+    $('stage').innerHTML = '<div class="fail">The 3D hills could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['realBtn', 'playBtn', 'slice'].forEach(function (id) { $(id).disabled = true; });
+    $('nextBtn').addEventListener('click', function () { if (step < NSTEP) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal'), btns = all('button', tf);
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pressOne(btns, b);
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Weekly exam
+  function examScore() {
+    var got = 0, done = 0;
+    all('#examList details').forEach(function (d) {
+      var v = store.get(P + d.getAttribute('data-q'));
+      all('button', d).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-r') === v ? 'true' : 'false'); });
+      if (v !== null && v !== undefined && v !== '') { done++; if (v === '1') got++; }
+    });
+    $('examScore').textContent = 'Score: ' + got + ' / 7';
+    $('examNote').textContent = done < 7 ? (7 - done) + ' still to mark.' :
+      (got >= 6 ? 'Excellent. Week 5 physics is solid in your head.' : got >= 4 ? 'Good. Reread the lesson for each one you missed, just its chapter titles and quiz.' : 'Physics takes a few passes. Open the lessons you missed and play with their sliders again this weekend.');
+  }
+  all('#examList details').forEach(function (d) {
+    all('button', d).forEach(function (b) {
+      b.addEventListener('click', function () { store.set(P + d.getAttribute('data-q'), b.getAttribute('data-r')); examScore(); });
+    });
+  });
+  examScore();
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
