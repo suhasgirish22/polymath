@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 37: Tea</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Tea lesson */
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.meter { height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+.meter.cool span { background: var(--good); }
+.bars { display: grid; gap: 10px; }
+.bars .lab { display: flex; justify-content: space-between; font-size: 0.95rem; }
+#leafShape, #liquor, #liquorTop { transition: fill .25s; }
+.tl-dot { cursor: pointer; }
+.steam { animation: steam 3s ease-in-out infinite; }
+@keyframes steam { 0%,100% { transform: translateY(0); opacity: .2; } 50% { transform: translateY(-6px); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) {
+  .steam { animation: none; }
+  .meter span, #leafShape, #liquor, #liquorTop { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 37 of 365</span>
+    <span class="chip">Week 6: Food and drink</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How can one leaf become both green tea and your strong chai?</h1>
+  <p class="lead">Today you will brown a leaf without fire, build a tea leaf cell by cell, brew a virtual cup, and find out why chai feels gentler than coffee.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">In a supermarket you see three packets. A pale green tea for "health". A costly Darjeeling in a fancy tin. And the red packet of strong Assam chai powder your family uses every morning.</p>
+  <p class="say"><b>How many different plants do these three teas come from?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Three different plants, one for each tea</button>
+    <button type="button" data-a="0">Two: one for green tea, one for black tea</button>
+    <button type="button" data-a="1">Just one plant</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>What turns a green leaf brown, without any fire?</h2>
+  <p>All true tea comes from one bush: <b>Camellia sinensis</b>. Workers pick only the top <b>two leaves and a bud</b>. The young leaves are soft and full of flavour.</p>
+  <p>Now think of an apple. Cut it and leave it on the plate. In 10 minutes it goes brown. Nobody cooked it. Air did it.</p>
+  <p>This is called <b>oxidation</b>. Inside the apple, a helper chemical (an <b>enzyme</b>) uses oxygen from the air. It turns colourless chemicals into brown ones.</p>
+  <p>A tea leaf has the same trick. Its colourless chemicals are called <b>catechins</b>. They taste slightly bitter and grassy. Crush the leaf, give it air, and they turn orange, red and brown.</p>
+  <p>The tea maker decides how far to let it go. Then <b>heat</b> stops it, because heat kills the enzyme. Slide it, or press play:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="oTitle">
+      <title id="oTitle">A tea leaf and a cup. As oxidation goes up, the leaf turns from green to dark brown and the tea in the cup turns from pale yellow to deep red-brown.</title>
+      <path id="leafShape" d="M30,160 C30,90 95,35 165,32 C160,100 105,158 30,160 Z" fill="#6E9B3C" stroke="var(--ink)" stroke-width="1.5"/>
+      <path d="M34,156 C80,120 120,80 160,36" fill="none" stroke="var(--ink)" stroke-width="1.5" opacity="0.5"/>
+      <path d="M70,128 L62,100 M95,105 L90,76 M120,82 L118,58 M80,118 L108,124 M104,96 L132,100" fill="none" stroke="var(--ink)" stroke-width="1" opacity="0.35"/>
+      <text x="95" y="188" text-anchor="middle" font-family="var(--font-body)" font-size="11" fill="var(--muted)">the leaf</text>
+      <g opacity="0.8">
+        <path class="steam" d="M250,58 q-8,-10 0,-20 q8,-10 0,-20" fill="none" stroke="var(--muted)" stroke-width="2"/>
+        <path class="steam" style="animation-delay:1.2s" d="M280,58 q-8,-10 0,-20 q8,-10 0,-20" fill="none" stroke="var(--muted)" stroke-width="2"/>
+      </g>
+      <path d="M210,70 L320,70 L308,160 Q306,168 296,168 L234,168 Q224,168 222,160 Z" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+      <path id="liquor" d="M214,84 L316,84 L307,158 Q305,164 296,164 L234,164 Q225,164 223,158 Z" fill="#D9DC8A"/>
+      <ellipse id="liquorTop" cx="265" cy="84" rx="51" ry="5" fill="#D9DC8A" stroke="var(--ink)" stroke-width="0.6" opacity="0.9"/>
+      <path d="M320,88 q24,4 18,30 q-4,16 -22,18" fill="none" stroke="var(--ink)" stroke-width="2"/>
+      <text x="265" y="188" text-anchor="middle" font-family="var(--font-body)" font-size="11" fill="var(--muted)">the tea it makes (no milk)</text>
+      <text id="oxName" x="180" y="20" text-anchor="middle" font-family="var(--font-display)" font-size="15" font-weight="800" fill="var(--ink)">Green tea</text>
+    </svg>
+  </div>
+  <label for="ox" class="ctrl">
+    <span><b>Oxidation:</b> <span id="oxVal" class="mono">0</span>% <span class="small" id="oxTime"></span></span>
+    <input id="ox" type="range" min="0" max="100" step="1" value="0">
+  </label>
+  <div class="row">
+    <button type="button" id="oxPlay" class="primary">Let it oxidise</button>
+    <button type="button" id="oxHeat">Heat it now (stop)</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Catechins left (green, grassy)</div><div class="big"><span id="catLeft">100</span>%</div><div class="meter cool"><span id="catBar"></span></div></div>
+    <div class="tile"><div class="small">Red-brown colour made</div><div class="big"><span id="redMade">0</span>%</div><div class="meter"><span id="redBar"></span></div></div>
+  </div>
+  <p id="oxNote" class="note" aria-live="polite"></p>
+  <details>
+    <summary>Quick check: green tea is made by steaming or pan-frying the leaf right after picking. Why?</summary>
+    <p>Heat kills the browning enzyme before it can work. So the catechins stay green and grassy, and the leaf stays green.</p>
+  </details>
+  <p class="small">Tea makers often call this step "fermentation". That name is wrong. No microbes are involved. It is oxidation, the same as the apple. (Real fermentation is tomorrow.)</p>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>If the enzyme is inside the leaf, why doesn't the leaf go brown on the bush?</h2>
+  <p>Because the leaf keeps them in <b>separate rooms</b>. The catechins sit in one bag inside each cell. The enzyme sits in other small parts. Like two chemicals kept in two closed bottles.</p>
+  <p>To make black tea, you must <b>break the bottles</b>. Let us build a tiny block of leaf, only 0.3 mm wide, and see where everything sits.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn it. Use the <b>pull apart</b> slider to separate the layers.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="explode" class="ctrl">
+    <span class="small">Pull the layers apart: <span id="explodeVal" class="mono">0</span>%</span>
+    <input id="explode" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <div class="row">
+    <button type="button" id="crushBtn">Roll and crush it</button>
+    <button type="button" id="crushReset">Fresh leaf again</button>
+  </div>
+  <p id="crushOut" class="small" aria-live="polite">Build all 8 parts, then press "Roll and crush it".</p>
+  <p class="small">The colours are only for learning. Real leaf cells are clear walls packed with green. The thin wax layer is drawn thicker than it really is so you can see it.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Why does chai powder turn the water dark in one minute?</h2>
+  <p>Look at your chai packet. It is not leaves. It is small round balls, like mustard seeds. That is <b>CTC</b> tea: <b>Crush, Tear, Curl</b>.</p>
+  <p>A CTC machine pushes the wilted leaves between two steel rollers with sharp teeth. The rollers spin at different speeds. They rip every cell open. Then the pieces roll into little balls.</p>
+  <ul class="plain">
+    <li><b>Breaks every cell:</b> enzyme meets catechins fast, so the tea oxidises fully. Without it: you get weak, half-brown tea.</li>
+    <li><b>Makes tiny pieces:</b> much more surface touches the water. Without it: brewing takes much longer.</li>
+  </ul>
+  <p>The numbers: one leaf is about 4 cm long. It is about 2 cm wide. Tear it into 1 mm bits, and you get about 800 tiny pieces. Each one has fresh broken edges. Water gets in from every side.</p>
+  <p>Old-style <b>orthodox</b> tea (like most Darjeeling) is only rolled, gently. The leaf stays big. It brews slower and lighter, with more delicate taste.</p>
+  <p>Now brew your own cup. Change the tea, the water and the time:</p>
+  <div class="row" id="gradeBtns" aria-label="Type of tea">
+    <button type="button" data-k="0.9" aria-pressed="true">CTC (chai powder)</button>
+    <button type="button" data-k="0.45">Broken leaf</button>
+    <button type="button" data-k="0.22">Whole leaf</button>
+  </div>
+  <div class="row" id="tempBtns" aria-label="Water temperature">
+    <button type="button" data-f="1" aria-pressed="true">Boiling (100 &deg;C)</button>
+    <button type="button" data-f="0.75">Hot (90 &deg;C)</button>
+    <button type="button" data-f="0.55">Warm (80 &deg;C)</button>
+  </div>
+  <label for="steep" class="ctrl"><span><b>Brew time:</b> <span id="steepVal" class="mono">3</span> min</span><input id="steep" type="range" min="0.5" max="10" step="0.5" value="3"></label>
+  <label for="leafG" class="ctrl"><span><b>Tea:</b> <span id="leafGVal" class="mono">2</span> g <span class="small">(1 level teaspoon of CTC is about 2 to 2.5 g)</span></span><input id="leafG" type="range" min="1" max="5" step="0.5" value="2"></label>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="eTitle">
+      <title id="eTitle">Graph of caffeine and bitterness coming out of the tea over 10 minutes. Caffeine rises fast, bitterness rises slowly.</title>
+      <g id="exGrid"></g>
+      <path id="exCaf" fill="none" stroke="var(--accent)" stroke-width="3"/>
+      <path id="exTan" fill="none" stroke="var(--warn)" stroke-width="3" stroke-dasharray="6 4"/>
+      <line id="exNow" y1="14" y2="140" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>
+    </svg>
+  </div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>caffeine out of the leaf</span><span><i style="background:var(--warn)"></i>bitter tannins out of the leaf</span></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Caffeine in your cup</div><div class="big"><span id="cafCup">0</span> mg</div></div>
+    <div class="tile"><div class="small">Bitterness</div><div class="big"><span id="bitter">0</span>%</div></div>
+  </div>
+  <div id="brewStatus" class="status ok"></div>
+  <p class="small">The model uses a real kind of formula: amount out = most it can give &times; (1 &minus; e<sup>&minus;k &times; minutes</sup>). Smaller pieces and hotter water make k bigger. Caffeine dissolves fast. The bitter <b>tannins</b> (big polyphenols) come out slowly. Numbers are typical, not exact.</p>
+  <p>See the pattern? After about 4 minutes, almost all the caffeine is already out. Boiling chai for 15 minutes does not add much caffeine. It mostly adds <b>bitterness</b>.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Why does chai feel calmer than coffee?</h2>
+  <p>Remember yesterday? Caffeine blocks the "tired" signal in your brain. Tea has caffeine too. Gram for gram, dry tea leaf even has <b>more</b> caffeine than coffee beans.</p>
+  <p>But you use far less of it. A cup of chai uses about 2 g of tea. A tumbler of filter coffee uses about 10 to 15 g of coffee powder. So the cup ends up with less.</p>
+  <p>Tea also has something coffee does not: <b>L-theanine</b>. It is an amino acid, about 1 to 2% of dry tea leaf. In studies it helps people feel relaxed but alert. It may soften the jumpy feeling caffeine can give.</p>
+  <p>Tap a drink and compare:</p>
+  <div class="row" id="drinkBtns" aria-label="Choose a drink">
+    <button type="button" data-d="chai" aria-pressed="true">Cup of chai</button>
+    <button type="button" data-d="strong">Strong chai (3 g)</button>
+    <button type="button" data-d="green">Green tea bag</button>
+    <button type="button" data-d="coffee">Filter coffee</button>
+  </div>
+  <div class="bars">
+    <div><div class="lab"><span>Caffeine</span><span class="mono" id="dCaf">40 mg</span></div><div class="meter"><span id="dCafBar"></span></div></div>
+    <div><div class="lab"><span>L-theanine</span><span class="mono" id="dThe">10 mg</span></div><div class="meter cool"><span id="dTheBar"></span></div></div>
+  </div>
+  <p id="drinkNote" class="note" aria-live="polite"></p>
+  <p>Be honest about the size of it, though. Many theanine studies give people <b>100 mg or more</b>. One cup has only about 10 to 20 mg. So the biggest reason chai feels gentler is simple: <b>less caffeine per cup</b>. Theanine may add a little on top.</p>
+  <details>
+    <summary>Quick check: squeeze lemon into a cup of black tea. It turns lighter. Why?</summary>
+    <p>The red-brown pigments made during oxidation change colour with acid, a bit like a litmus test. Lemon juice is acidic, so the colour shifts to a lighter orange.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>How did a Chinese drink become India's daily habit?</h2>
+  <p>For thousands of years, only China grew tea. Britain loved it but had to buy it all from China. They paid in silver. That hurt. So they looked for their own tea. Step through the story:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 70" role="img" aria-labelledby="tlTitle">
+      <title id="tlTitle">A timeline of tea with seven points from ancient China to India today</title>
+      <line x1="20" y1="30" x2="340" y2="30" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>
+      <line id="tlFill" x1="20" y1="30" x2="20" y2="30" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>
+      <g id="tlDots"></g>
+    </svg>
+  </div>
+  <div class="cap" id="tlCap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="tlPrev">Back</button>
+    <button type="button" id="tlNext" class="primary">Next</button>
+  </div>
+  <p>So the tea in your cup has a story of wild Assam bushes, smuggled Chinese plants, and a machine invented in Assam.</p>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (5 MIN, AFTER CHAPTER 5)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/LaLvVc1sS20" title="The history of tea, Shunan Teng, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=LaLvVc1sS20" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The history of tea</b><br><span style="color:#C3CAD1;font-size:.9rem">TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Pause when Britain starts paying China in silver. Say out loud what Britain will try next. Then play and check. Notice how green and black tea are explained: does it match Chapter 1?</span>
+  </a>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Green tea has no caffeine."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. It is the same leaf, so it has caffeine too. A cup often has a bit less than chai, mostly because people brew it cooler and shorter. Not because the leaf is different.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"The longer you boil chai, the more caffeine it has."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">Mostly false. Caffeine comes out fast. With CTC tea, most of it is out within about 4 minutes. Long boiling mainly adds bitter tannins and a darker colour. It tastes "stronger", but not much more caffeine.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Herbal teas like chamomile and tulsi are just mild tea."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. They do not come from the tea bush at all, so they are not true tea. Most have no caffeine. Their proper name is "herbal infusion".</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small tests with your own tea</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Read your tea packet. Is it CTC, leaf, or dust? Which region: Assam, Nilgiri, Darjeeling, or a blend?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Taste test: make plain black tea (no milk). Sip at 2 minutes, then again at 6 minutes. Notice the bitter, dry feeling grow. That is tannin.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Squeeze a few drops of lemon into a glass of plain black tea. Watch the colour go lighter.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Cut an apple. Put lemon on one half only. Check after 20 minutes. Which half browned? Lemon slows the browning enzyme.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Green tea and black tea come from the same leaf. What one step makes them different?</summary><p>Oxidation. For black tea, the leaf is crushed and left in air until the catechins turn red-brown. For green tea, heat kills the enzyme straight away, so it stays green.</p></details>
+  <details><summary>2. Why does a leaf on the bush not go brown by itself?</summary><p>The catechins and the browning enzyme are kept in separate parts of each cell. Only when the cells are broken (rolling, crushing) do they meet with air.</p></details>
+  <details><summary>3. You boil chai for 15 minutes instead of 4. What mostly changes?</summary><p>Bitterness and colour. Most caffeine is already out by about 4 minutes. The slow-dissolving tannins keep coming out.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 36, Coffee):</b></p>
+  <details><summary>4. Does caffeine give your body energy? What does it really do?</summary><p>No. It blocks the adenosine "parking spots" in your brain. The tiredness signal is still there, you just cannot feel it until the caffeine leaves.</p></details>
+  <details><summary>5. Caffeine half-life is about 5 hours. You drink 80 mg at 3 pm. About how much is left at 1 am?</summary><p>1 am is 10 hours later: two half-lives. 80 &rarr; 40 &rarr; 20 mg.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 30, Heat, AC and fridges):</b></p>
+  <details><summary>6. Steel and wood are both at 25 &deg;C. Why does the steel feel colder?</summary><p>Steel pulls heat out of your hand much faster. You feel heat leaving your skin, not the temperature of the object.</p></details>
+  <details><summary>7. In an AC, where does the liquid boil, and what does that do to the room?</summary><p>In the evaporator, the indoor coil. Boiling needs heat, so the liquid steals heat from the room air. The compressor and the outdoor condenser then dump that heat outside.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 7, Car safety):</b></p>
+  <details><summary>8. Why is a crumple zone good, even though it wrecks the car?</summary><p>It makes the stop take longer. A longer stop means a smaller force on your body. The crushed metal soaks up the energy, while the hard cabin keeps its shape.</p></details>
+  <details><summary>9. What is the main gift of ABS?</summary><p>You can still steer while braking hard. It stops the wheels locking by releasing and squeezing the brakes many times a second.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: one plant for all teas, what oxidation is, why the leaf must be crushed, why CTC brews fast, and why chai feels calmer than coffee.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Green tea, black tea and chai all come from..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 36, coffee:</b> same caffeine, same adenosine trick. Tea just puts less of it in each cup, and adds L-theanine.</li>
+    <li><b>Your kitchen:</b> the browning of a cut apple, banana or potato is the same enzyme trick as black tea. Lemon juice slows it, which is why it goes on cut fruit.</li>
+    <li><b>Day 35, monsoon:</b> Assam's tea bushes grow fast in the hot, wet monsoon. The best Darjeeling comes in spring ("first flush") and before the rains ("second flush").</li>
+    <li><b>Tomorrow, fermentation:</b> tea "fermentation" is really oxidation. Tomorrow you meet the real thing: tiny living microbes that turn milk into curd and rice batter into fluffy idli.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">One leaf, many teas</caption>
+        <thead><tr><th>Tea</th><th>Oxidation</th><th>How it is made</th></tr></thead>
+        <tbody>
+          <tr><td>Green</td><td class="mono">almost 0%</td><td>Steamed or pan-fried soon after picking, then rolled and dried.</td></tr>
+          <tr><td>White</td><td class="mono">low</td><td>Young buds and leaves, just wilted and dried slowly. Least handling.</td></tr>
+          <tr><td>Oolong</td><td class="mono">partial</td><td>Leaves bruised at the edges, part-oxidised, then heated.</td></tr>
+          <tr><td>Black (orthodox)</td><td class="mono">full</td><td>Wilted, rolled, oxidised, dried. Most Darjeeling.</td></tr>
+          <tr><td>Black (CTC)</td><td class="mono">full</td><td>Wilted, crushed between toothed rollers, oxidised, dried. Most Indian chai.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Factory steps for black tea:</b> pluck, wither (wilt in air to lose water), roll or CTC, oxidise, dry (fire), sort into grades. About 4 to 5 kg of fresh leaf gives 1 kg of made tea.</li>
+      <li><b>Grade words on packets:</b> OP = Orange Pekoe (whole leaf). BOP = Broken Orange Pekoe. Fannings and Dust = the smallest pieces, used in tea bags. "Orange" has nothing to do with the fruit.</li>
+      <li><b>Caffeine:</b> a cup of tea has roughly 15 to 60 mg, depending on leaf amount and brew time. Filter coffee is often 60 to 100 mg.</li>
+      <li><b>L-theanine:</b> about 1 to 2% of dry leaf, roughly 5 to 6.5 mg per gram of tea.</li>
+      <li><b>India's crop:</b> about 1,285 million kg in 2024. Assam alone: about 650 million kg, roughly half. India exported about 255 million kg; Indians drink most of the rest. China is the biggest grower.</li>
+      <li><b>Darjeeling tea</b> was India's first product to get a GI (Geographical Indication) tag, in 2004. Only tea from that hill area can use the name.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://theprint.in/india/indias-2024-tea-output-drops-7-8-lifts-average-prices/2482239">ThePrint (Reuters): India's 2024 tea output drops 7.8%</a></li>
+      <li><a href="https://www.ibef.org/news/tea-exports-from-india-rise-9-92-to-254-67-million-kilograms-in-2024-on-higher-output">IBEF: India's tea exports in 2024</a></li>
+      <li><a href="https://pubmed.ncbi.nlm.nih.gov/19007524/">Chin et al.: Caffeine content of brewed teas (PubMed)</a></li>
+      <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4787341">Boros et al.: Theanine and caffeine content of tea infusions</a></li>
+      <li><a href="https://www.ted.com/talks/shunan_teng_the_history_of_tea">TED-Ed: The history of tea</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="036-coffee.html">&larr; Day 36: Coffee</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 38, Fermentation (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl37-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function press(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+  function hex2rgb(h) { var n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function mix(stops, t) {
+    // stops: [[pos 0..1, '#hex'], ...]
+    for (var i = 1; i < stops.length; i++) {
+      if (t <= stops[i][0]) {
+        var a = stops[i - 1], b = stops[i], k = (t - a[0]) / (b[0] - a[0]);
+        var ca = hex2rgb(a[1]), cb = hex2rgb(b[1]);
+        return 'rgb(' + [0, 1, 2].map(function (j) { return Math.round(ca[j] + (cb[j] - ca[j]) * k); }).join(',') + ')';
+      }
+    }
+    return stops[stops.length - 1][1];
+  }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gBtns = document.querySelectorAll('#guess button'), guessOut = document.getElementById('guessOut');
+  gBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'All three come from <b>one plant</b>, the tea bush. The difference is what happens to the leaf <b>after</b> it is picked. Chapter 1 shows the one step that changes everything.';
+    });
+  });
+
+  // ---------- Chapter 1: oxidation ----------
+  var ox = document.getElementById('ox'), oxPlay = document.getElementById('oxPlay'), oxHeat = document.getElementById('oxHeat');
+  var LEAF = [[0, '#6E9B3C'], [0.3, '#8C8A3A'], [0.65, '#9A6A2C'], [1, '#5A3418']];
+  var LIQ = [[0, '#D9DC8A'], [0.3, '#E2BE5E'], [0.65, '#C9792E'], [1, '#8A3B16']];
+  function teaName(o) {
+    if (o < 3) return ['Green tea', 'Almost no oxidation. Heat it now and you get green tea: light, grassy, a little bitter.'];
+    if (o < 15) return ['White tea (about here)', 'A little oxidation, from slow wilting. White tea is made from young buds that are just dried gently.'];
+    if (o < 75) return ['Oolong tea', 'Partly oxidised. Oolong sits between green and black. Its taste can be flowery or toasty.'];
+    return ['Black tea', 'Fully oxidised. This is Assam, Darjeeling and your chai. Strong, malty, red-brown in the cup.'];
+  }
+  var oxRun = null, oxT0 = 0, oxFrom = 0;
+  function updateOx() {
+    var o = +ox.value, t = o / 100;
+    document.getElementById('oxVal').textContent = o;
+    document.getElementById('oxTime').textContent = '(about ' + Math.round(t * 90) + ' min in warm, damp air after crushing)';
+    document.getElementById('leafShape').setAttribute('fill', mix(LEAF, t));
+    var lc = mix(LIQ, t);
+    document.getElementById('liquor').setAttribute('fill', lc);
+    document.getElementById('liquorTop').setAttribute('fill', lc);
+    var cat = Math.round(100 - 85 * t), red = Math.round(85 * t);
+    document.getElementById('catLeft').textContent = cat;
+    document.getElementById('redMade').textContent = red;
+    document.getElementById('catBar').style.width = cat + '%';
+    document.getElementById('redBar').style.width = red + '%';
+    var n = teaName(o);
+    document.getElementById('oxName').textContent = n[0];
+    document.getElementById('oxNote').textContent = n[1];
+  }
+  function stopOx(heated) {
+    if (oxRun) { cancelAnimationFrame(oxRun); oxRun = null; }
+    oxPlay.textContent = 'Let it oxidise';
+    if (heated) {
+      var n = teaName(+ox.value);
+      document.getElementById('oxNote').innerHTML = '<b>Heated at ' + ox.value + '%.</b> The enzyme is dead, so the colour is locked. You made: <b>' + n[0].replace(' (about here)', '') + '</b>.';
+    }
+  }
+  function stepOx(now) {
+    var o = Math.min(100, oxFrom + (now - oxT0) / 60);
+    ox.value = Math.round(o); updateOx();
+    if (o >= 100) { stopOx(false); return; }
+    oxRun = requestAnimationFrame(stepOx);
+  }
+  oxPlay.addEventListener('click', function () {
+    if (oxRun) { stopOx(false); return; }
+    if (+ox.value >= 100) ox.value = 0;
+    if (reduced) { ox.value = 100; updateOx(); return; }
+    oxFrom = +ox.value; oxT0 = performance.now(); oxPlay.textContent = 'Pause';
+    oxRun = requestAnimationFrame(stepOx);
+  });
+  oxHeat.addEventListener('click', function () { stopOx(true); });
+  ox.addEventListener('input', function () { stopOx(false); updateOx(); });
+  updateOx();
+
+  // ---------- Chapter 2: 3D leaf block ----------
+  var STEPS = [
+    { key: 'lower', t: 'Lower skin with tiny mouths', d: 'The bottom skin of the leaf. The green pairs are guard cells. They open and close tiny holes called stomata, to let air in and water vapour out.', w: 'Without it: the leaf would dry out. Without the holes: no air for the cells.' },
+    { key: 'vein', t: 'Vein: the water pipe', d: 'A bundle of thin tubes. It brings water up from the roots and carries sugar away to the rest of the bush.', w: 'Without it: the leaf would wilt and die in hours.' },
+    { key: 'spongy', t: 'Spongy layer: loose cells and air', d: 'Round cells with lots of air gaps between them. Air from the stomata spreads through these gaps to every cell.', w: 'Without the gaps: the cells above could not get carbon dioxide to make food.' },
+    { key: 'wall', t: 'Palisade cells: the food factories', d: 'Tall cells packed side by side, like pencils in a box. Each one has a firm wall around it. Most of the leaf\'s food is made here.', w: 'Without the wall: the cell would burst or collapse.' },
+    { key: 'vac', t: 'Vacuole: the first bottle', d: 'A big bag inside each cell. It stores the catechins and the caffeine. The caffeine is the bush\'s bitter pest spray, like in coffee.', w: 'Without it: the catechins would touch the enzyme, and the leaf would brown on the bush.' },
+    { key: 'chl', t: 'Chloroplasts: the second bottle', d: 'Small green parts around the vacuole. They catch sunlight to make sugar. They also hold the browning enzyme (polyphenol oxidase).', w: 'Without them: no green colour and no food from sunlight.' },
+    { key: 'upper', t: 'Upper skin', d: 'A single tight layer of clear cells on top. Light passes straight through to the palisade cells below.', w: 'Without it: insects and germs could walk straight into the soft cells.' },
+    { key: 'cuticle', t: 'Wax coat (cuticle)', d: 'A thin shiny wax on top. It is why a fresh tea leaf looks glossy and water rolls off it.', w: 'Without it: the leaf would lose water fast in the sun.' }
+  ];
+  var INFO = {
+    lower: 'Lower skin: bottom layer, with stomata (tiny air holes).',
+    guard: 'Guard cells: open and close each stoma.',
+    vein: 'Vein: pipes for water in, sugar out.',
+    spongy: 'Spongy cells: loose cells with air gaps.',
+    wall: 'Palisade cell wall: holds each tall cell in shape.',
+    vac: 'Vacuole: stores catechins and caffeine.',
+    chl: 'Chloroplast: green, makes sugar, holds the browning enzyme.',
+    upper: 'Upper skin: clear protective layer.',
+    cuticle: 'Wax coat: keeps water in.'
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Now press "Roll and crush it" and watch the two bottles break.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (e, idx) { e.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= N;
+  }
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var keyL = new THREE.DirectionalLight(0xffffff, 0.85); keyL.position.set(4, 8, 6); scene.add(keyL);
+    var fillL = new THREE.DirectionalLight(0xffffff, 0.35); fillL.position.set(-6, -1, 4); scene.add(fillL);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var leaf = new THREE.Group(); pivot.add(leaf);
+    var baseY = -0.45; pivot.rotation.y = baseY;
+
+    // 1 unit = 100 micrometres (0.1 mm). Block is 0.3 mm wide, 0.2 mm deep, about 0.21 mm thick.
+    var NX = 11, NZ = 7, SP = 0.27, X0 = -(NX - 1) * SP / 2, Z0 = -(NZ - 1) * SP / 2;
+    var BROWN = new THREE.Color(0x6b3a1c);
+    // explode order: 0 lower, 1 vein+spongy, 2 palisade, 3 upper, 4 cuticle
+    var PARTS = {
+      lower:   { step: 1, lvl: 0, col: 0xbfe0ea, real: 0xd6ead0, alpha: 0 },
+      guard:   { step: 1, lvl: 0, col: 0x4f9a3a, real: 0x5d9f45, alpha: 0 },
+      vein:    { step: 2, lvl: 1, col: 0xe38b3a, real: 0xa9c98a, alpha: 0 },
+      spongy:  { step: 3, lvl: 1, col: 0x9fd07a, real: 0x7fb95c, alpha: 0 },
+      wall:    { step: 4, lvl: 2, col: 0xf4f1e6, real: 0xd9ecd0, alpha: 0.28 },
+      vac:     { step: 5, lvl: 2, col: 0xe9b949, real: 0xe4f0dc, alpha: 0 },
+      chl:     { step: 6, lvl: 2, col: 0x2f8a3a, real: 0x3f8f36, alpha: 0 },
+      upper:   { step: 7, lvl: 3, col: 0xbfe0ea, real: 0xdcefe2, alpha: 0.55 },
+      cuticle: { step: 8, lvl: 4, col: 0xdff4ff, real: 0xf2fbff, alpha: 0.35 }
+    };
+    var LV = [new THREE.Group(), new THREE.Group(), new THREE.Group(), new THREE.Group(), new THREE.Group()];
+    LV.forEach(function (g) { leaf.add(g); });
+    Object.keys(PARTS).forEach(function (k) {
+      var p = PARTS[k];
+      p.mat = new THREE.MeshStandardMaterial({ color: p.col, roughness: k === 'cuticle' ? 0.15 : 0.7, metalness: 0, transparent: !!p.alpha, opacity: p.alpha || 1, depthWrite: !p.alpha, side: THREE.DoubleSide });
+      p.group = new THREE.Group(); LV[p.lvl].add(p.group);
+    });
+    var dummy = new THREE.Object3D();
+    function inst(key, geo, list) {
+      var m = new THREE.InstancedMesh(geo, PARTS[key].mat, list.length);
+      list.forEach(function (o, i) {
+        dummy.position.set(o[0], o[1], o[2]); dummy.rotation.set(o[6] || 0, o[7] || 0, o[8] || 0);
+        dummy.scale.set(o[3] || 1, o[4] || 1, o[5] || 1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+      });
+      m.userData.key = key; PARTS[key].group.add(m); return m;
+    }
+    // Lower skin tiles, with gaps where stomata sit
+    var STOM = { '2,1': 1, '5,4': 1, '8,2': 1, '3,5': 1, '9,5': 1, '6,1': 1 };
+    var lowerT = [], guards = [];
+    for (var ix = 0; ix < NX; ix++) for (var iz = 0; iz < NZ; iz++) {
+      var x = X0 + ix * SP, z = Z0 + iz * SP;
+      if (STOM[ix + ',' + iz]) {
+        guards.push([x - 0.045, 0.07, z, 1, 1, 1]); guards.push([x + 0.045, 0.07, z, 1, 1, 1]);
+      } else lowerT.push([x, 0.07, z]);
+    }
+    inst('lower', new THREE.BoxGeometry(0.255, 0.12, 0.255), lowerT);
+    var gGeo = new THREE.SphereGeometry(0.06, 14, 10); gGeo.scale(0.6, 0.8, 1.7);
+    inst('guard', gGeo, guards);
+    // Vein bundle running front to back
+    var veinGeo = new THREE.CylinderGeometry(0.2, 0.2, NZ * SP, 24); veinGeo.rotateX(Math.PI / 2);
+    inst('vein', veinGeo, [[0.68, 0.5, 0]]);
+    // Spongy cells: loose, with air gaps (fixed pseudo-random layout)
+    var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    var sp = [];
+    for (var n = 0; sp.length < 70 && n < 2000; n++) {
+      var cx = -1.38 + rnd() * 2.76, cz = -0.82 + rnd() * 1.64, cy = 0.26 + rnd() * 0.8, r = 0.11 + rnd() * 0.05;
+      if (Math.hypot(cx - 0.68, cy - 0.5) < 0.2 + r) continue;
+      var ok = true;
+      for (var j = 0; j < sp.length; j++) if (Math.hypot(cx - sp[j][0], cy - sp[j][1], cz - sp[j][2]) < (r + sp[j][3]) * 0.95) { ok = false; break; }
+      if (ok) sp.push([cx, cy, cz, r]);
+    }
+    inst('spongy', new THREE.SphereGeometry(1, 14, 10), sp.map(function (s) { return [s[0], s[1], s[2], s[3], s[3] * 0.85, s[3]]; }));
+    // Palisade cells: tall cylinders, each with a vacuole and chloroplasts
+    var walls = [], vacs = [], chls = [], PY = 1.54;
+    for (ix = 0; ix < NX; ix++) for (iz = 0; iz < NZ; iz++) {
+      x = X0 + ix * SP; z = Z0 + iz * SP;
+      walls.push([x, PY, z]); vacs.push([x, PY, z]);
+      for (var c = 0; c < 6; c++) {
+        var a = c / 6 * Math.PI * 2 + (ix + iz) * 0.5, yy = PY - 0.24 + (c % 3) * 0.24;
+        chls.push([x + Math.cos(a) * 0.1, yy, z + Math.sin(a) * 0.1, 1, 1, 1, 0, -a, 0]);
+      }
+    }
+    inst('wall', new THREE.CylinderGeometry(0.125, 0.125, 0.7, 18), walls);
+    var vacMesh = inst('vac', new THREE.CylinderGeometry(0.075, 0.075, 0.6, 14), vacs);
+    var cGeo = new THREE.SphereGeometry(0.03, 10, 8); cGeo.scale(0.6, 1.6, 1.2);
+    inst('chl', cGeo, chls);
+    // Upper skin and wax
+    var upperT = [];
+    for (ix = 0; ix < NX; ix++) for (iz = 0; iz < NZ; iz++) upperT.push([X0 + ix * SP, 1.99, Z0 + iz * SP]);
+    inst('upper', new THREE.BoxGeometry(0.26, 0.13, 0.26), upperT);
+    inst('cuticle', new THREE.BoxGeometry(NX * SP, 0.04, NZ * SP), [[0, 2.08, 0]]);
+    leaf.position.y = -1.05;
+
+    var real = false, explode = 0, crush = 0, oxid = 0;
+    function setColours() {
+      Object.keys(PARTS).forEach(function (k) {
+        var p = PARTS[k], c = new THREE.Color(real ? p.real : p.col);
+        var b = (k === 'vac' || k === 'chl' || k === 'spongy' || k === 'wall') ? oxid : oxid * 0.5;
+        c.lerp(BROWN, b * 0.85); p.mat.color.copy(c);
+      });
+    }
+    function layout() {
+      LV.forEach(function (g, i) { g.position.y = explode * i * 0.38; });
+      leaf.scale.set(1 + crush * 0.12, 1 - crush * 0.38, 1 + crush * 0.06);
+      vacs.forEach(function (o, i) {
+        dummy.position.set(o[0], o[1], o[2]); dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1 + crush * 0.5, 1 - crush * 0.15, 1 + crush * 0.5); dummy.updateMatrix(); vacMesh.setMatrixAt(i, dummy.matrix);
+      });
+      vacMesh.instanceMatrix.needsUpdate = true;
+      PARTS.vac.mat.transparent = crush > 0 || !!PARTS.vac.alpha; PARTS.vac.mat.opacity = 1 - crush * 0.45;
+    }
+    var fadeKeys = null, fadeStart = 0;
+    function applyStep(animate) {
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].group.visible = PARTS[k].step <= step; PARTS[k].mat.emissive.setHex(0); });
+      fadeKeys = null;
+      if (animate && !reduced) {
+        fadeKeys = Object.keys(PARTS).filter(function (k) { return PARTS[k].step === step; }); fadeStart = performance.now();
+        fadeKeys.forEach(function (k) { PARTS[k].mat.transparent = true; PARTS[k].mat.opacity = 0; });
+      }
+      selected = null; showCaption();
+    }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(280, w * 0.85)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = w / h < 1.1 ? 42 : 34; camera.updateProjectionMatrix(); frame();
+    }
+    function frame() {
+      var d = 1.12 + explode * 0.36;
+      camera.position.set(3.1 * d, 3.0 * d, 4.4 * d);
+      camera.lookAt(0, -0.4 + explode * 0.75, 0);
+    }
+    window.addEventListener('resize', size); size();
+
+    var cv = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    cv.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === cv) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function pick(e) {
+      var r = cv.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var hits = ray.intersectObjects(leaf.children, true).filter(function (h) { return h.object.parent.visible; });
+      var solid = hits.filter(function (h) { var k = h.object.userData.key; return k !== 'cuticle' && k !== 'wall'; });
+      var hit = solid[0] || hits[0];
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.emissive.setHex(0); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      PARTS[selected].mat.emissive.setHex(0x6a4500);
+      showCaption();
+    }
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var exIn = document.getElementById('explode');
+    exIn.addEventListener('input', function () { document.getElementById('explodeVal').textContent = exIn.value; explode = +exIn.value / 100; layout(); frame(); });
+
+    // Roll and crush: play / pause
+    var crushBtn = document.getElementById('crushBtn'), crushOut = document.getElementById('crushOut');
+    var playing = false, prog = 0, lastT = 0;
+    function crushText() {
+      var broken = Math.round(Math.min(1, prog / 0.35) * 100);
+      if (prog <= 0) crushOut.textContent = 'Build all 8 parts, then press "Roll and crush it".';
+      else crushOut.textContent = 'Cells broken: ' + broken + '%. Oxidation: ' + Math.round(oxid * 100) + '%. ' +
+        (prog < 0.35 ? 'The rollers squash the cells. The bottles split open.' : (prog < 1 ? 'Catechins leak out and meet the enzyme and air. Browning has started.' : 'Done: the inside has turned copper-brown. This is black tea, before drying.'));
+    }
+    function setProg(p) {
+      prog = Math.max(0, Math.min(1, p));
+      crush = Math.min(1, prog / 0.35); oxid = Math.max(0, (prog - 0.2) / 0.8);
+      layout(); setColours(); crushText();
+    }
+    crushBtn.addEventListener('click', function () {
+      if (step < N) { step = N; applyStep(false); }
+      if (reduced) { setProg(1); return; }
+      if (prog >= 1) setProg(0);
+      playing = !playing; touched = true;
+      crushBtn.textContent = playing ? 'Pause' : 'Roll and crush it';
+      crushBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      lastT = performance.now();
+    });
+    document.getElementById('crushReset').addEventListener('click', function () {
+      playing = false; crushBtn.textContent = 'Roll and crush it'; crushBtn.setAttribute('aria-pressed', 'false'); setProg(0);
+    });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      if (playing) {
+        setProg(prog + (t - lastT) / 9000); lastT = t;
+        if (prog >= 1) { playing = false; crushBtn.textContent = 'Roll and crush it'; crushBtn.setAttribute('aria-pressed', 'false'); }
+      }
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.3;
+      if (fadeKeys) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeKeys.forEach(function (key) { var p = PARTS[key]; p.mat.opacity = k * (p.alpha || 1); p.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0); });
+        if (t - fadeStart > 1400) {
+          fadeKeys.forEach(function (key) { var p = PARTS[key]; p.mat.opacity = p.alpha || 1; p.mat.transparent = !!p.alpha; p.mat.emissive.setHex(0); });
+          fadeKeys = null; layout();
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    layout(); setColours(); applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D leaf could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['explode', 'realBtn', 'crushBtn', 'crushReset'].forEach(function (id) { document.getElementById(id).disabled = true; });
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 3: brewing ----------
+  var kGrade = 0.9, fTemp = 1;
+  var gradeBtns = document.querySelectorAll('#gradeBtns button'), tempBtns = document.querySelectorAll('#tempBtns button');
+  var steep = document.getElementById('steep'), leafG = document.getElementById('leafG');
+  var EX0 = 34, EX1 = 344, EY0 = 140, EY1 = 18;
+  function ex(tm) { return EX0 + tm / 10 * (EX1 - EX0); }
+  function ey(f) { return EY0 - f * (EY0 - EY1); }
+  var grid = document.getElementById('exGrid');
+  [0, 0.5, 1].forEach(function (f) {
+    el('line', { x1: EX0, x2: EX1, y1: ey(f), y2: ey(f), stroke: 'var(--line)', 'stroke-width': 1 }, grid);
+    el('text', { x: EX0 - 4, y: ey(f) + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--muted)', 'font-family': 'var(--font-body)' }, grid).textContent = Math.round(f * 100) + '%';
+  });
+  [0, 2, 4, 6, 8, 10].forEach(function (m) {
+    el('text', { x: ex(m), y: EY0 + 16, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)', 'font-family': 'var(--font-body)' }, grid).textContent = m + ' min';
+  });
+  var CAF_PER_G = 30 * 0.9; // about 3% caffeine in black tea, about 90% can come out
+  function updateBrew() {
+    var tm = +steep.value, g = +leafG.value, k = kGrade * fTemp, kt = k * 0.35;
+    document.getElementById('steepVal').textContent = tm;
+    document.getElementById('leafGVal').textContent = g;
+    var dC = '', dT = '';
+    for (var i = 0; i <= 50; i++) {
+      var m = i / 5, c = 1 - Math.exp(-k * m), tn = 1 - Math.exp(-kt * m);
+      dC += (i ? 'L' : 'M') + ex(m).toFixed(1) + ',' + ey(c).toFixed(1);
+      dT += (i ? 'L' : 'M') + ex(m).toFixed(1) + ',' + ey(tn).toFixed(1);
+    }
+    document.getElementById('exCaf').setAttribute('d', dC);
+    document.getElementById('exTan').setAttribute('d', dT);
+    var nx = ex(tm); var nl = document.getElementById('exNow'); nl.setAttribute('x1', nx); nl.setAttribute('x2', nx);
+    var caf = g * CAF_PER_G * (1 - Math.exp(-k * tm));
+    var bit = (1 - Math.exp(-kt * tm)) * Math.min(1.6, g / 2.5) * 100;
+    document.getElementById('cafCup').textContent = Math.round(caf);
+    document.getElementById('bitter').textContent = Math.round(Math.min(100, bit));
+    var st = document.getElementById('brewStatus');
+    if (caf < 15) { st.className = 'status bad'; st.textContent = 'Weak. Pale, thin tea. Give it more time, hotter water, or more tea.'; }
+    else if (bit > 60) { st.className = 'status bad'; st.textContent = 'Very bitter and dry in the mouth. Too much tannin. Brew shorter or use less tea.'; }
+    else { st.className = 'status ok'; st.textContent = 'A good cup. Strong enough, not too bitter. Caffeine about ' + Math.round(caf) + ' mg, about ' + Math.round(caf / 90 * 10) * 10 + '% of a filter coffee tumbler (90 mg).'; }
+  }
+  gradeBtns.forEach(function (b) { b.addEventListener('click', function () { press(gradeBtns, b); kGrade = +b.getAttribute('data-k'); updateBrew(); }); });
+  tempBtns.forEach(function (b) { b.addEventListener('click', function () { press(tempBtns, b); fTemp = +b.getAttribute('data-f'); updateBrew(); }); });
+  [steep, leafG].forEach(function (i) { i.addEventListener('input', updateBrew); });
+  updateBrew();
+
+  // ---------- Chapter 4: compare drinks ----------
+  var DRINKS = {
+    chai: [40, 10, 'A normal cup of chai: about 2 g of CTC tea boiled with milk. Moderate caffeine, a little theanine.'],
+    strong: [60, 15, 'Extra tea leaf means more of everything. Three cups of strong chai a day is about 180 mg of caffeine.'],
+    green: [25, 12, 'A green tea bag in water at about 80 &deg;C for 2 to 3 minutes. Cooler, shorter brewing pulls out less caffeine.'],
+    coffee: [90, 0, 'A tumbler of South Indian filter coffee. More than twice the caffeine of chai, and no theanine at all.']
+  };
+  var dBtns = document.querySelectorAll('#drinkBtns button');
+  function showDrink(k) {
+    var d = DRINKS[k];
+    document.getElementById('dCaf').textContent = d[0] + ' mg';
+    document.getElementById('dThe').textContent = d[1] + ' mg';
+    document.getElementById('dCafBar').style.width = (d[0] / 100 * 100) + '%';
+    document.getElementById('dTheBar').style.width = (d[1] / 20 * 100) + '%';
+    document.getElementById('drinkNote').innerHTML = d[2];
+  }
+  dBtns.forEach(function (b) { b.addEventListener('click', function () { press(dBtns, b); showDrink(b.getAttribute('data-d')); }); });
+  showDrink('chai');
+
+  // ---------- Chapter 5: timeline ----------
+  var TL = [
+    ['Ancient China', 'Tea starts in China', 'Chinese legend says an emperor, Shennong, found tea when leaves blew into his boiling water. Whatever the truth, China grew and drank tea for thousands of years. For a long time nobody else knew how to make it.'],
+    ['1600s', 'Tea reaches Europe', 'Dutch and English traders bring tea home by ship. Over the next century it becomes the favourite drink in Britain. But only China sells it, and China wants silver for it.'],
+    ['1823', 'Wild tea found in Assam', 'A Scottish trader, Robert Bruce, is shown wild tea bushes growing in Assam by a local Singpho chief. Experts doubt it at first. It is a separate, large-leaf kind of the same tea plant: <b>Assam tea</b>.'],
+    ['1839', 'First Assam tea in London', 'The first chests of Assam tea are sold at auction in London. Indian tea is now a business.'],
+    ['1848', 'Plants smuggled from China', 'The East India Company sends a plant hunter, Robert Fortune, into China in disguise. He takes out thousands of tea plants and seeds, plus skilled tea workers. Many go to the Darjeeling hills.'],
+    ['1930s', 'The CTC machine', 'In Assam, William McKercher builds the Crush, Tear, Curl machine. It makes strong, fast-brewing tea. Today it is how most chai powder is made.'],
+    ['Today', 'India drinks its own tea', 'India grows about 1,285 million kg a year (2024). Assam gives about half. Only about one fifth is exported. Most is drunk at home, mostly as milky, sweet chai.']
+  ];
+  var tl = 0, tlDots = document.getElementById('tlDots');
+  TL.forEach(function (e, i) {
+    var x = 20 + i * (320 / (TL.length - 1));
+    var g = el('g', { 'class': 'tl-dot', tabindex: 0, role: 'button', 'aria-label': e[0] + ': ' + e[1] }, tlDots);
+    el('circle', { cx: x, cy: 30, r: 9, fill: 'var(--surface)', stroke: 'var(--accent)', 'stroke-width': 3 }, g);
+    var t = el('text', { x: x, y: 58, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--muted)', 'font-family': 'var(--font-body)' }, g);
+    t.textContent = e[0].replace('Ancient ', '');
+    g.addEventListener('click', function () { tl = i; showTL(); });
+    g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tl = i; showTL(); } });
+  });
+  function showTL() {
+    var e = TL[tl];
+    document.getElementById('tlCap').innerHTML = '<span class="small">' + e[0] + ' (' + (tl + 1) + ' of ' + TL.length + ')</span><span class="t">' + e[1] + '</span><span>' + e[2] + '</span>';
+    tlDots.querySelectorAll('circle').forEach(function (c, i) { c.setAttribute('fill', i <= tl ? 'var(--accent)' : 'var(--surface)'); });
+    document.getElementById('tlFill').setAttribute('x2', 20 + tl * (320 / (TL.length - 1)));
+    document.getElementById('tlPrev').disabled = tl <= 0;
+    document.getElementById('tlNext').disabled = tl >= TL.length - 1;
+  }
+  document.getElementById('tlPrev').addEventListener('click', function () { if (tl > 0) { tl--; showTL(); } });
+  document.getElementById('tlNext').addEventListener('click', function () { if (tl < TL.length - 1) { tl++; showTL(); } });
+  showTL();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
