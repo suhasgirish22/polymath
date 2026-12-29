@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 38: Fermentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+/* Fermentation lesson */
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.9rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.meter { height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.meter.cool span { background: var(--good); }
+.meter.hot span { background: var(--warn); }
+.flowbox { transition: opacity .3s; }
+#batter, #batterTop { transition: y .3s, height .3s; }
+.bub { animation: bub 2.4s ease-in infinite; }
+@keyframes bub { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .9; } 100% { transform: translateY(-26px); opacity: 0; } }
+.links line { transition: opacity .3s; }
+@media (prefers-reduced-motion: reduce) {
+  .bub { animation: none; }
+  .meter span, #batter, #batterTop, .links line { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 38 of 365</span>
+    <span class="chip">Week 6: Food and drink</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How does one spoon of curd turn a whole pot of milk into curd?</h1>
+  <p class="lead">Today you will meet the tiny workers behind curd, idli and beer. You will set curd on a slider, make batter rise, build a yeast cell in 3D and feed it sugar.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">At night your mother warms half a litre of milk. She drops in one spoon of old curd and stirs. She covers it and leaves it on the counter.</p>
+  <p class="say">In the morning, the whole bowl is thick, sour curd. One spoon changed 100 spoons of milk.</p>
+  <p class="say"><b>What was in that one spoon?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">A chemical that slowly thickens milk, like cornflour</button>
+    <button type="button" data-a="1">Tiny living things that eat and multiply all night</button>
+    <button type="button" data-a="0">Nothing special. Milk turns into curd by itself if you wait</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Who are the workers, and what do they eat?</h2>
+  <p>The spoon holds <b>bacteria</b>. They are living cells, far too small to see. About 1,000 of them in a line would fit across one millimetre.</p>
+  <p>One spoon of good curd can hold billions of them. They are asleep in the cold. In warm milk, they wake up and start eating.</p>
+  <p>Their food is <b>sugar</b>. Milk has its own sugar, called lactose. Rice and grains have sugar too, locked inside starch.</p>
+  <p>Here is the key idea. These microbes eat sugar <b>without needing air</b>. Eating this way gives them very little energy. So they eat a lot, fast. And they throw out waste.</p>
+  <p>That waste is what we want. Sour acid. Bubbles of gas. Alcohol. This whole process is called <b>fermentation</b>.</p>
+  <p>Different microbes make different waste. Tap a food to see who does the work:</p>
+  <div class="row" id="menuBtns" aria-label="Choose a food">
+    <button type="button" data-m="curd" aria-pressed="true">Curd</button>
+    <button type="button" data-m="idli">Idli and dosa</button>
+    <button type="button" data-m="bread">Bread and pav</button>
+    <button type="button" data-m="beer">Beer</button>
+    <button type="button" data-m="toddy">Toddy</button>
+    <button type="button" data-m="vinegar">Vinegar</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 150" role="img" aria-labelledby="mTitle">
+      <title id="mTitle">A flow: the food's sugar goes into a microbe, and the microbe gives out its waste products</title>
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="var(--muted)"/></marker></defs>
+      <rect x="6" y="45" width="100" height="60" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="56" y="38" text-anchor="middle" font-family="var(--font-display)" font-size="11" font-weight="600" fill="var(--muted)">FOOD (SUGAR)</text>
+      <text id="mIn1" x="56" y="72" text-anchor="middle" font-family="var(--font-body)" font-size="12" font-weight="700" fill="var(--ink)"></text>
+      <text id="mIn2" x="56" y="89" text-anchor="middle" font-family="var(--font-body)" font-size="11" fill="var(--muted)"></text>
+      <line x1="108" y1="75" x2="134" y2="75" stroke="var(--muted)" stroke-width="2" marker-end="url(#arr)"/>
+      <g id="mBug"></g>
+      <text x="180" y="20" text-anchor="middle" font-family="var(--font-display)" font-size="11" font-weight="600" fill="var(--muted)">MICROBE</text>
+      <text id="mWho" x="180" y="140" text-anchor="middle" font-family="var(--font-body)" font-size="11" font-weight="700" fill="var(--ink)"></text>
+      <line x1="226" y1="75" x2="252" y2="75" stroke="var(--muted)" stroke-width="2" marker-end="url(#arr)"/>
+      <rect x="254" y="45" width="100" height="60" rx="10" fill="var(--surface)" stroke="var(--good)" stroke-width="2"/>
+      <text x="304" y="38" text-anchor="middle" font-family="var(--font-display)" font-size="11" font-weight="600" fill="var(--muted)">WASTE WE WANT</text>
+      <text id="mOut1" x="304" y="72" text-anchor="middle" font-family="var(--font-body)" font-size="12" font-weight="700" fill="var(--ink)"></text>
+      <text id="mOut2" x="304" y="89" text-anchor="middle" font-family="var(--font-body)" font-size="11" fill="var(--muted)"></text>
+    </svg>
+  </div>
+  <p id="menuNote" class="note" aria-live="polite"></p>
+  <p class="small">For thousands of years people made curd, bread and toddy without knowing why it worked. In the 1850s and 1860s, the French scientist <b>Louis Pasteur</b> showed that living microbes do the work. No microbes, no fermentation.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Why does milk suddenly go thick?</h2>
+  <p>The curd bacteria are called <b>lactic acid bacteria</b>. They eat milk sugar and make <b>lactic acid</b>. That is the sour taste of curd.</p>
+  <p>But why does acid make milk thick? Milk is full of tiny protein balls called <b>casein</b>. Normally each ball has a small electric charge. Same charges push apart, like two magnets facing the wrong way. So the balls float freely and milk stays liquid.</p>
+  <p>Acid cancels that charge. Near <b>pH 4.6</b>, the balls stop pushing apart. They stick together, hand in hand, into one big net. The net traps the water. Now you have a soft solid: curd.</p>
+  <p>Now set your own curd. Change the warmth, the starter and the hours:</p>
+  <div class="row" id="starterBtns" aria-label="How much starter">
+    <button type="button" data-s="0.5">Half a spoon</button>
+    <button type="button" data-s="1" aria-pressed="true">1 spoon</button>
+    <button type="button" data-s="4">4 spoons</button>
+  </div>
+  <label for="cTemp" class="ctrl"><span><b>Milk warmth:</b> <span id="cTempVal" class="mono">35</span> &deg;C <span class="small" id="cTempHint"></span></span><input id="cTemp" type="range" min="5" max="55" step="1" value="35"></label>
+  <label for="cHrs" class="ctrl"><span><b>Hours left on the counter:</b> <span id="cHrsVal" class="mono">8</span> h</span><input id="cHrs" type="range" min="0" max="24" step="0.5" value="8"></label>
+  <div class="fig">
+    <svg viewBox="0 0 360 130" role="img" aria-labelledby="cTitle">
+      <title id="cTitle">Casein protein balls in milk. As the milk gets more acidic, they link up into a net.</title>
+      <rect x="4" y="4" width="352" height="122" rx="12" fill="var(--bg)"/>
+      <g class="links" id="cLinks" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"></g>
+      <g id="cBalls"></g>
+      <text id="cLabel" x="14" y="120" font-family="var(--font-display)" font-size="12" font-weight="600" fill="var(--ink)"></text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Bacteria in each mL</div><div class="big"><span id="cBugs">0</span></div></div>
+    <div class="tile"><div class="small">Acidity (pH)</div><div class="big"><span id="cPh">6.6</span></div><div class="meter hot"><span id="cPhBar"></span></div></div>
+    <div class="tile"><div class="small">Time for one bacterium to become two</div><div class="big"><span id="cDouble">0</span></div></div>
+  </div>
+  <div id="cStatus" class="status ok"></div>
+  <p class="small">The model uses real rules. Bacteria double again and again: number = start &times; 2<sup>hours &divide; doubling time</sup>, until the milk is crowded. Warmth sets the doubling time. Acid builds up as they eat. Numbers are typical, not exact.</p>
+  <p>See why the first hours look like nothing? Bacteria grow slowly at first, then explode. 1 becomes 2, 4, 8... After 20 doublings, 1 becomes about 1 million. The acid comes almost all at the end.</p>
+  <details>
+    <summary>Quick check: why does curd set in 5 hours in May but takes a whole day in January?</summary>
+    <p>Warmth sets the doubling speed. In warm milk the bacteria double about every half hour. In a cold kitchen they may take two hours or more. Same bacteria, slower clock.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Who puts the air into idli?</h2>
+  <p>Idli has no baking soda and usually no yeast added. Yet the batter rises overnight. It can even overflow the vessel in summer. Where does the gas come from?</p>
+  <p>Again, from bacteria. They come in on the rice and urad dal, and on your hands and vessel. The main one, identified by scientists in the 1960s, is a lactic acid bacterium called <b>Leuconostoc</b>. Unlike curd bacteria, it makes two things from sugar:</p>
+  <ul class="plain">
+    <li><b>Acid:</b> the light sour taste. It also keeps bad germs away. Without it: the batter could spoil.</li>
+    <li><b>Carbon dioxide gas:</b> tiny bubbles that puff the batter up. Without it: idli would be flat and hard, like a rice cake.</li>
+  </ul>
+  <p>But gas alone is not enough. Something must <b>trap</b> it. That is the job of <b>urad dal</b>. Its proteins and gummy parts make the batter thick and stretchy, like soap film. Each bubble gets held inside.</p>
+  <p>Try it. Pick a kitchen, then slide the hours. Turn off the urad dal to see what it does:</p>
+  <div class="row" id="placeBtns" aria-label="Where the batter sits">
+    <button type="button" data-t="5">Fridge (5 &deg;C)</button>
+    <button type="button" data-t="20">Bengaluru winter (20 &deg;C)</button>
+    <button type="button" data-t="30" aria-pressed="true">Chennai (30 &deg;C)</button>
+    <button type="button" data-t="38">Very hot kitchen (38 &deg;C)</button>
+  </div>
+  <div class="row"><button type="button" id="uradBtn" aria-pressed="true">Urad dal in the batter</button></div>
+  <label for="iHrs" class="ctrl"><span><b>Hours since grinding:</b> <span id="iHrsVal" class="mono">0</span> h</span><input id="iHrs" type="range" min="0" max="24" step="0.5" value="0"></label>
+  <div class="row"><button type="button" id="iPlay" class="primary">Play the night</button></div>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="iTitle">
+      <title id="iTitle">A steel vessel of idli batter. The batter level rises as gas bubbles are made and trapped.</title>
+      <path d="M100,30 L100,180 Q100,190 110,190 L250,190 Q260,190 260,180 L260,30" fill="var(--surface)" stroke="var(--steel)" stroke-width="4"/>
+      <line x1="96" y1="130" x2="108" y2="130" stroke="var(--muted)" stroke-width="2"/>
+      <text x="92" y="134" text-anchor="end" font-family="var(--font-body)" font-size="10" fill="var(--muted)">start</text>
+      <line x1="96" y1="70" x2="108" y2="70" stroke="var(--muted)" stroke-width="2"/>
+      <text x="92" y="74" text-anchor="end" font-family="var(--font-body)" font-size="10" fill="var(--muted)">doubled</text>
+      <rect id="batter" x="102" y="130" width="156" height="58" fill="#EDE4CC"/>
+      <rect id="batterTop" x="102" y="128" width="156" height="5" rx="2" fill="#F7F1E1"/>
+      <g id="iBubbles"></g>
+      <text x="300" y="60" text-anchor="middle" font-family="var(--font-display)" font-size="11" font-weight="600" fill="var(--muted)">SOURNESS</text>
+      <rect x="290" y="70" width="20" height="110" rx="6" fill="var(--line)"/>
+      <rect id="iSour" x="290" y="180" width="20" height="0" rx="6" fill="var(--warn)"/>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Batter volume</div><div class="big"><span id="iVol">1.0</span>&times;</div></div>
+    <div class="tile"><div class="small">Gas bubbles trapped</div><div class="big"><span id="iTrap">high</span></div></div>
+  </div>
+  <div id="iStatus" class="status ok"></div>
+  <p>Notice two things. In the fridge, nothing happens: cold puts the bacteria to sleep. That is why you keep batter in the fridge <b>after</b> it rises, not before. And in a very hot kitchen, it rises fast, then gets too sour and sinks. The bubbles burst.</p>
+  <p class="small">The salt matters too. A little salt slows the wrong microbes more than the right ones. Many families also grind in a spoon of fenugreek (methi) seeds. It makes the batter more gummy, so it holds gas better.</p>
+</section>
+
+<!-- CHAPTER 4: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>What does a yeast cell look like inside?</h2>
+  <p>Bread and beer use a different worker: <b>yeast</b>. Yeast is not a bacterium. It is a tiny fungus, a cousin of mushrooms. One cell is about 5 thousandths of a millimetre long. That is about 3 to 5 times bigger than a curd bacterium.</p>
+  <p>It is a complete living machine in one cell. Let us build one. Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn it. Use the <b>cut</b> slider to look inside.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Cut it open: <span id="cutVal" class="mono">50</span>%</span>
+    <input id="cut" type="range" min="0" max="100" step="5" value="50">
+  </label>
+  <div class="row">
+    <button type="button" id="feedBtn">Feed it sugar</button>
+  </div>
+  <p id="feedOut" class="small" aria-live="polite">Build all 8 parts, then press "Feed it sugar". White = sugar going in. Clear = carbon dioxide bubbles. Green = alcohol.</p>
+  <p class="small">The colours are only for learning. A real yeast cell is almost see-through, pale cream. Sizes are roughly right: 1 unit in the model is about 1 thousandth of a millimetre.</p>
+  <p>Here is the clever part. Yeast can live <b>two ways</b>. With air, it burns sugar fully in its mitochondria and gets about 30 units of energy from each sugar. Without air, it can only split sugar in its jelly. It gets just 2 units. So it must eat about 15 times more sugar. And it throws out <b>alcohol and gas</b>.</p>
+  <p>In a sealed beer tank, or deep inside dough, there is little air. So yeast ferments.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>How much alcohol can sugar make?</h2>
+  <p>Yeast follows a fixed recipe. One sugar molecule splits into two alcohol molecules and two carbon dioxide molecules. By weight:</p>
+  <p class="note"><b>180 g sugar &rarr; 92 g alcohol + 88 g carbon dioxide</b><br>So about half the sugar becomes alcohol. The other half flies off as gas.</p>
+  <p>In real life the yeast keeps a little sugar for growing. So brewers expect about 47 g of alcohol from 100 g of sugar. Alcohol is light: 1 mL weighs 0.79 g. So 47 g is about 60 mL. In a litre, that is about <b>6% alcohol</b>.</p>
+  <p>Beer starts as barley. Barley has starch, not sugar. So it is first soaked until it sprouts. This is called <b>malting</b>. Sprouting wakes up enzymes that cut starch into sugar. Without malting: the yeast would starve, because it cannot eat starch.</p>
+  <p>Pick a sweet liquid, or slide the sugar:</p>
+  <div class="row" id="liqBtns" aria-label="Choose a liquid">
+    <button type="button" data-g="100" aria-pressed="true">Beer wort (malted barley)</button>
+    <button type="button" data-g="120">Palm sap (toddy)</button>
+    <button type="button" data-g="220">Grape juice (wine)</button>
+  </div>
+  <label for="sug" class="ctrl"><span><b>Sugar:</b> <span id="sugVal" class="mono">100</span> g in each litre</span><input id="sug" type="range" min="0" max="300" step="5" value="100"></label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Alcohol made</div><div class="big"><span id="abv">6.0</span>%</div><div class="meter"><span id="abvBar"></span></div></div>
+    <div class="tile"><div class="small">Gas made (per litre)</div><div class="big"><span id="co2L">25</span> L</div></div>
+    <div class="tile"><div class="small">Sugar left over</div><div class="big"><span id="left">0</span> g</div></div>
+  </div>
+  <div id="sugStatus" class="status ok"></div>
+  <p class="small">Formula: alcohol % = sugar (g/L) &times; 0.47 &divide; 7.9. Gas: about 0.45 g per gram of sugar, and 44 g of the gas fills about 24 litres.</p>
+  <p>Look at the gas. One litre of beer makes about <b>25 litres</b> of gas while it ferments. That is why brewers let it escape. A sealed bottle at the wrong time can burst.</p>
+  <p>And see the top limit? Past about 15%, the alcohol poisons the yeast itself. It stops working. So no brewed drink goes much above that. Stronger drinks like whisky or rum need <b>distillation</b>: boiling off the alcohol and catching it.</p>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (4.5 MIN, AFTER CHAPTER 5)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/eksagPy5tmQ" title="The beneficial bacteria that make delicious food, Erez Garty, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=eksagPy5tmQ" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The beneficial bacteria that make delicious food</b><br><span style="color:#C3CAD1;font-size:.9rem">Erez Garty, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Pause each time a new food appears (bread, yogurt, vinegar, cheese). Say out loud: which microbe, and what waste? Then play and check. Notice the holes in Swiss cheese: same gas trick as idli.</span>
+  </a>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Fermented food is food that has started to go bad."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Fermentation is controlled. The good microbes fill the food and make acid or alcohol. That makes it hard for bad germs to grow. This is why curd keeps longer than milk, and why pickles last for months.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Yeast in bread dough makes alcohol too."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="t">True. It is the same recipe as beer: sugar to alcohol and gas. In bread we want the gas. Most of the alcohol boils off in the oven. That is part of the smell of baking bread.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Tea 'fermentation' and curd fermentation are the same thing."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Remember yesterday? Black tea is made by oxidation: the leaf's own enzyme and air, no microbes at all. Curd needs living bacteria. Only that is true fermentation.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small tests in your own kitchen</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Set curd in two small cups with the same starter. Keep one on the counter, one in the fridge. Check both in the morning.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Next time idli batter is made, stick a piece of tape at its level. Check the level the next morning. How many times bigger did it get?</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Taste curd on day 1 and again on day 3 from the fridge. It gets more sour. The bacteria are still working, just slowly.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Read a packet of curd or bread. Look for "culture", "live culture" or "yeast" in the ingredients.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why does acid turn milk thick?</summary><p>Casein protein balls normally carry a charge and push apart. Acid cancels the charge near pH 4.6. The balls stick together into a net that traps the water.</p></details>
+  <details><summary>2. In idli batter, what makes the gas, and what traps it?</summary><p>Lactic acid bacteria such as Leuconostoc make carbon dioxide from sugar. The thick, gummy urad dal batter holds the bubbles in.</p></details>
+  <details><summary>3. Why does yeast make alcohol when there is no air?</summary><p>Without air it cannot burn sugar fully in its mitochondria. It only splits sugar in its jelly, which gives little energy, and throws out alcohol and carbon dioxide as waste.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 37, Tea):</b></p>
+  <details><summary>4. Green tea and black tea come from the same leaf. What one step makes them different?</summary><p>Oxidation. For black tea the leaf is crushed and left in air until it turns red-brown. For green tea, heat kills the enzyme right away.</p></details>
+  <details><summary>5. Why does CTC chai powder colour the water so fast?</summary><p>The rollers break every cell and cut the leaf into tiny pieces. Much more surface touches the water, so everything comes out faster.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 31, Light and colour):</b></p>
+  <details><summary>6. Why does a red kurta look black under green light?</summary><p>The dye only throws back red light. Green light has no red in it, so almost nothing bounces back to your eye.</p></details>
+  <details><summary>7. Why is the sun orange at sunset?</summary><p>Its light crosses much more air. Air scatters short blue waves far more than red ones, so the blue is lost on the way and mostly red and orange reach you.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 8, How money is created):</b></p>
+  <details><summary>8. A bank gives Ravi a &#8377;6 lakh loan. Whose savings went down?</summary><p>Nobody's. The bank created a new &#8377;6 lakh deposit and a &#8377;6 lakh loan at the same time. When Ravi repays, that money disappears.</p></details>
+  <details><summary>9. Why can't the RBI just print money to make everyone rich?</summary><p>Printing makes more rupees, not more goods. More money chasing the same goods pushes prices up. That is inflation.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what fermentation is, why curd goes thick, why warmth matters, where idli gets its air, and what yeast makes without air.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Fermentation is when tiny microbes..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 37, tea:</b> tea "fermentation" is really oxidation, done by the leaf's own enzyme. Today was the real thing, done by living microbes.</li>
+    <li><b>Day 15, digestion:</b> your gut holds trillions of bacteria. Some of them ferment the fibre you cannot digest, and make gas. Same idea as idli batter.</li>
+    <li><b>Day 30, heat and fridges:</b> a fridge does not kill microbes. It slows their clock, like the 5 &deg;C setting in the curd model.</li>
+    <li><b>Tomorrow, spices:</b> many spices, like clove, mustard and turmeric, slow down microbes. Pickles use both tricks: acid and spice.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Who makes what</caption>
+        <thead><tr><th>Food</th><th>Main microbe</th><th>Waste we want</th></tr></thead>
+        <tbody>
+          <tr><td>Curd, buttermilk</td><td>Lactic acid bacteria</td><td>Lactic acid</td></tr>
+          <tr><td>Idli, dosa, dhokla</td><td>Lactic acid bacteria (Leuconostoc first), some wild yeast</td><td>Carbon dioxide, lactic acid</td></tr>
+          <tr><td>Bread, pav</td><td>Baker's yeast</td><td>Carbon dioxide (alcohol bakes off)</td></tr>
+          <tr><td>Beer, wine</td><td>Brewer's or wine yeast</td><td>Alcohol, carbon dioxide</td></tr>
+          <tr><td>Toddy</td><td>Wild yeasts and bacteria from the air</td><td>Alcohol, then acid if left long</td></tr>
+          <tr><td>Vinegar</td><td>Acetic acid bacteria (need air)</td><td>Acetic acid from alcohol</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Yeast recipe:</b> C<sub>6</sub>H<sub>12</sub>O<sub>6</sub> &rarr; 2 C<sub>2</sub>H<sub>5</sub>OH + 2 CO<sub>2</sub>. 180 g sugar &rarr; 92 g alcohol + 88 g gas.</li>
+      <li><b>Curd:</b> fresh milk is about pH 6.6. Casein clumps near pH 4.6. Dairies incubate at about 42 &deg;C for 4 to 6 hours until about pH 4.7.</li>
+      <li><b>Energy per sugar for yeast:</b> about 2 units (ATP) by fermentation, about 30 with air.</li>
+      <li><b>Microbe sizes:</b> curd bacteria are about 1 thousandth of a mm wide. Yeast cells are about 5 thousandths of a mm.</li>
+      <li><b>Yeast limit:</b> most yeasts stop at about 12 to 15% alcohol.</li>
+      <li><b>Fridge:</b> slows microbes but does not kill them. Boiling kills most of them.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://pubmed.ncbi.nlm.nih.gov/14325884/">Mukherjee et al. (1965): Role of Leuconostoc mesenteroides in leavening idli batter (PubMed)</a></li>
+      <li><a href="https://niftem.ac.in/newsite/wp-content/themes/niftm/assets/pmfme/processing/curdprocessing.pdf">NIFTEM: Curd (dahi) processing guide</a></li>
+      <li><a href="https://ed.ted.com/lessons/why-is-bread-fluffy-vinegar-sour-and-swiss-cheese-holey-erez-garty">TED-Ed: Why is bread fluffy, vinegar sour and Swiss cheese holey?</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="037-tea.html">&larr; Day 37: Tea</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 39, Spices (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl38-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function press(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gBtns = document.querySelectorAll('#guess button'), guessOut = document.getElementById('guessOut');
+  gBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'The spoon holds billions of <b>living bacteria</b>. All night they eat the milk sugar and multiply. Their waste, an acid, is what turns the milk into curd. Plain milk left alone usually just spoils, because random germs grow instead.';
+    });
+  });
+
+  // ---------- Chapter 1: microbe menu ----------
+  var MENU = {
+    curd: ['Milk', 'lactose (milk sugar)', 'rod', 'Lactic acid bacteria', 'Lactic acid', 'sour, thick', 'The bacteria from yesterday\'s curd eat milk sugar and make lactic acid. Acid makes milk sour and thick (Chapter 2).'],
+    idli: ['Rice + urad dal', 'sugars from starch', 'ball', 'Leuconostoc and friends', 'CO\u2082 gas + acid', 'fluffy, a bit sour', 'Bacteria that come in on the grains make gas and acid at the same time. The gas puffs the batter (Chapter 3).'],
+    bread: ['Wheat flour', 'sugars from starch', 'yeast', 'Baker\'s yeast', 'CO\u2082 gas', '+ a little alcohol', 'Yeast makes gas bubbles that the stretchy wheat dough holds. The oven sets the bubbles and boils off the alcohol.'],
+    beer: ['Malted barley', 'malt sugar', 'yeast', 'Brewer\'s yeast', 'Alcohol', '+ CO\u2082 gas', 'Same yeast recipe as bread, but here we keep the alcohol (Chapter 5).'],
+    toddy: ['Palm sap', 'sucrose', 'yeast', 'Wild yeasts + bacteria', 'Alcohol', 'then acid if left', 'Fresh palm sap (neera) is sweet. Wild microbes from the air start fermenting it within hours. By evening it can turn sour.'],
+    vinegar: ['Alcohol', '(already fermented)', 'rod', 'Acetic acid bacteria', 'Acetic acid', 'very sour', 'A second step. These bacteria need air. They turn alcohol into acetic acid. This is why old toddy or wine goes sour.']
+  };
+  var mBug = document.getElementById('mBug'), mBtns = document.querySelectorAll('#menuBtns button');
+  function drawBug(kind) {
+    while (mBug.firstChild) mBug.removeChild(mBug.firstChild);
+    if (kind === 'rod') {
+      [[-24, -18, -20], [6, -4, 10], [-10, 18, 35], [22, 20, -35]].forEach(function (p) {
+        el('rect', { x: 180 + p[0] - 15, y: 75 + p[1] - 6, width: 30, height: 12, rx: 6, fill: '#E9B949', stroke: 'var(--ink)', 'stroke-width': 1.2, transform: 'rotate(' + p[2] + ' ' + (180 + p[0]) + ' ' + (75 + p[1]) + ')' }, mBug);
+      });
+    } else if (kind === 'ball') {
+      [[-30, -10], [-18, -10], [-6, -10], [6, 10], [18, 10], [-20, 22], [-8, 22], [20, -22], [32, -22]].forEach(function (p) {
+        el('circle', { cx: 180 + p[0], cy: 75 + p[1], r: 6, fill: '#9FD07A', stroke: 'var(--ink)', 'stroke-width': 1.2 }, mBug);
+      });
+    } else {
+      el('ellipse', { cx: 172, cy: 78, rx: 26, ry: 21, fill: '#F2D9A0', stroke: 'var(--ink)', 'stroke-width': 1.5 }, mBug);
+      el('circle', { cx: 203, cy: 66, r: 11, fill: '#F2D9A0', stroke: 'var(--ink)', 'stroke-width': 1.5 }, mBug);
+      el('circle', { cx: 166, cy: 74, r: 7, fill: '#8E6BBF', opacity: 0.8 }, mBug);
+      el('circle', { cx: 180, cy: 84, r: 8, fill: '#9CC7E6', opacity: 0.8 }, mBug);
+    }
+  }
+  function showMenu(k) {
+    var m = MENU[k];
+    document.getElementById('mIn1').textContent = m[0];
+    document.getElementById('mIn2').textContent = m[1];
+    drawBug(m[2]);
+    document.getElementById('mWho').textContent = m[3];
+    document.getElementById('mOut1').textContent = m[4];
+    document.getElementById('mOut2').textContent = m[5];
+    document.getElementById('menuNote').textContent = m[6];
+  }
+  mBtns.forEach(function (b) { b.addEventListener('click', function () { press(mBtns, b); showMenu(b.getAttribute('data-m')); }); });
+  showMenu('curd');
+
+  // ---------- Chapter 2: curd simulator ----------
+  // Growth speed factor vs temperature: 0 below 8 C, best near 40 to 44 C, 0 at 50 C and above.
+  function speed(T) {
+    if (T <= 8 || T >= 50) return 0;
+    var r = Math.pow(Math.min(T - 8, 34) / 32, 1.5);
+    if (T > 44) r *= (50 - T) / 6;
+    return r;
+  }
+  var MU = 1.4, NMAX = 1e9, ACID_K = 0.35, starter = 1;
+  function curdAt(T, hrs, s) {
+    // simple step simulation: logistic growth, acid made by the crowd
+    var N = 1e7 * s, A = 0, dt = 0.05, r = speed(T);
+    for (var t = 0; t < hrs - 1e-9; t += dt) {
+      N += MU * r * N * (1 - N / NMAX) * dt;
+      A += ACID_K * r * (N / NMAX) * Math.max(0, 1 - A / 2) * dt;
+    }
+    return { N: N, A: A, ph: 6.6 - 2.6 * A / (A + 0.2), r: r };
+  }
+  // casein balls (fixed layout)
+  var BALLS = [], cBalls = document.getElementById('cBalls'), cLinks = document.getElementById('cLinks');
+  var seed = 11; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  for (var bi = 0; bi < 26; bi++) BALLS.push([24 + rnd() * 312, 16 + rnd() * 86]);
+  var LINKS = [];
+  for (var a = 0; a < BALLS.length; a++) for (var b2 = a + 1; b2 < BALLS.length; b2++) {
+    var d = Math.hypot(BALLS[a][0] - BALLS[b2][0], BALLS[a][1] - BALLS[b2][1]);
+    if (d < 62) LINKS.push(el('line', { x1: BALLS[a][0], y1: BALLS[a][1], x2: BALLS[b2][0], y2: BALLS[b2][1], opacity: 0 }, cLinks));
+  }
+  BALLS.forEach(function (p) { el('circle', { cx: p[0], cy: p[1], r: 7, fill: '#F7F1E1', stroke: 'var(--muted)', 'stroke-width': 1.5 }, cBalls); });
+  function fmtN(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(1) + ' billion';
+    if (n >= 1e6) return Math.round(n / 1e6) + ' million';
+    return Math.round(n / 1e3) + ' thousand';
+  }
+  var cTemp = document.getElementById('cTemp'), cHrs = document.getElementById('cHrs'), sBtns = document.querySelectorAll('#starterBtns button');
+  function updateCurd() {
+    var T = +cTemp.value, h = +cHrs.value, c = curdAt(T, h, starter);
+    document.getElementById('cTempVal').textContent = T;
+    document.getElementById('cHrsVal').textContent = h;
+    document.getElementById('cTempHint').textContent = T < 12 ? '(fridge cold)' : T < 25 ? '(cold winter kitchen)' : T <= 44 ? '(warm, like fresh milk you can touch)' : T < 50 ? '(hot)' : '(too hot to touch)';
+    document.getElementById('cBugs').textContent = fmtN(c.N);
+    document.getElementById('cPh').textContent = c.ph.toFixed(1);
+    document.getElementById('cPhBar').style.width = Math.max(0, Math.min(100, (6.6 - c.ph) / 2.4 * 100)) + '%';
+    document.getElementById('cDouble').textContent = c.r > 0.02 ? (function (m) { return m < 90 ? Math.round(m) + ' min' : (m / 60).toFixed(1) + ' h'; })(Math.LN2 / (MU * c.r) * 60) : 'stopped';
+    var net = Math.max(0, Math.min(1, (5.4 - c.ph) / 0.8));
+    LINKS.forEach(function (l) { l.setAttribute('opacity', net.toFixed(2)); });
+    document.getElementById('cLabel').textContent = net <= 0 ? 'Casein balls float apart: liquid milk' : net < 1 ? 'Balls start to stick: getting thicker' : 'One big net traps the water: curd';
+    var st = document.getElementById('cStatus');
+    if (T >= 50) { st.className = 'status bad'; st.textContent = 'Too hot. Above about 50 \u00B0C the bacteria die. The milk will not set at all. Let hot milk cool till you can keep a finger in it.'; }
+    else if (c.r === 0) { st.className = 'status bad'; st.textContent = 'Too cold. The bacteria are asleep. Nothing happens, even after a whole day. This is how a fridge keeps curd from getting more sour.'; }
+    else if (c.ph > 5.2) { st.className = 'status bad'; st.textContent = 'Still runny milk. The bacteria are multiplying, but not enough acid yet. Wait longer, or keep it warmer.'; }
+    else if (c.ph > 4.6) { st.className = 'status ok'; st.textContent = 'Getting thick, like a soft custard. Almost set.'; }
+    else if (c.ph > 4.3) { st.className = 'status ok'; st.textContent = 'Set. Firm, mildly sour curd. Put it in the fridge now to slow the bacteria down.'; }
+    else { st.className = 'status bad'; st.textContent = 'Over-set. Very sour, and yellow water (whey) leaks out as the net squeezes tight. Good for kadhi, not for eating plain.'; }
+  }
+  sBtns.forEach(function (b) { b.addEventListener('click', function () { press(sBtns, b); starter = +b.getAttribute('data-s'); updateCurd(); }); });
+  [cTemp, cHrs].forEach(function (i) { i.addEventListener('input', updateCurd); });
+  updateCurd();
+
+  // ---------- Chapter 3: idli batter ----------
+  var iT = 30, urad = true, iHrs = document.getElementById('iHrs'), pBtns = document.querySelectorAll('#placeBtns button');
+  var uradBtn = document.getElementById('uradBtn'), iPlay = document.getElementById('iPlay');
+  var BUBS = [], iBubbles = document.getElementById('iBubbles');
+  for (var k = 0; k < 22; k++) {
+    var c = el('circle', { cx: 110 + rnd() * 140, cy: 0, r: 2 + rnd() * 3, fill: 'none', stroke: '#B9AD8C', 'stroke-width': 1.2, 'class': 'bub', style: 'animation-delay:' + (rnd() * 2.4).toFixed(2) + 's' }, iBubbles);
+    BUBS.push([c, rnd()]);
+  }
+  function idliSpeed(T) { if (T <= 8) return 0; return Math.min(1.35, Math.pow((T - 8) / 24, 1.5)); }
+  function updateIdli() {
+    var h = +iHrs.value, r = idliSpeed(iT);
+    document.getElementById('iHrsVal').textContent = h;
+    var t50 = r > 0 ? 7.5 / r : 1e9, kk = 0.9 * r;
+    var gas = r > 0 ? 1 / (1 + Math.exp(-kk * (h - t50))) - 1 / (1 + Math.exp(kk * t50)) : 0;
+    var sour = Math.min(1, r * h / 16);
+    var over = r > 0 && h > t50 + 6 / r;
+    var trap = urad ? 1 : 0.2;
+    var vol = 1 + 1.15 * gas * trap;
+    if (over) vol -= Math.min(0.5, (h - t50 - 6 / r) * 0.12 * r) * trap;
+    document.getElementById('iVol').textContent = vol.toFixed(1);
+    document.getElementById('iTrap').textContent = urad ? 'most' : 'few (they escape)';
+    var top = 188 - 58 * vol;
+    var bt = document.getElementById('batter'), btop = document.getElementById('batterTop');
+    bt.setAttribute('y', top.toFixed(1)); bt.setAttribute('height', (188 - top).toFixed(1));
+    btop.setAttribute('y', (top - 2).toFixed(1));
+    var nB = Math.round(gas * BUBS.length * (urad ? 1 : 0.35));
+    BUBS.forEach(function (p, i) { p[0].setAttribute('cy', (top + 12 + p[1] * (186 - top - 16)).toFixed(1)); p[0].style.display = i < nB ? '' : 'none'; });
+    var sh = sour * 110; var s = document.getElementById('iSour'); s.setAttribute('y', (180 - sh).toFixed(1)); s.setAttribute('height', sh.toFixed(1));
+    var st = document.getElementById('iStatus');
+    if (r === 0) { st.className = 'status bad'; st.textContent = 'Too cold. The bacteria are asleep. The batter will not rise. Ferment first, then refrigerate.'; }
+    else if (over) { st.className = 'status bad'; st.textContent = 'Over-fermented. Too sour, and the bubbles have started to burst. The batter sinks back. Idli will come out flat and sour.'; }
+    else if (!urad && gas > 0.5) { st.className = 'status bad'; st.textContent = 'Lots of gas was made, but rice batter alone cannot hold it. The bubbles escape. You get hard, flat idli.'; }
+    else if (vol >= 1.8) { st.className = 'status ok'; st.textContent = 'Ready. Nearly double, light, with a gentle sour smell. Steam it now, or put it in the fridge.'; }
+    else { st.className = 'status bad'; st.textContent = 'Not ready yet. The bacteria are still multiplying. Wait longer.'; }
+  }
+  pBtns.forEach(function (b) { b.addEventListener('click', function () { press(pBtns, b); iT = +b.getAttribute('data-t'); updateIdli(); }); });
+  uradBtn.addEventListener('click', function () {
+    urad = !urad; uradBtn.setAttribute('aria-pressed', urad ? 'true' : 'false');
+    uradBtn.textContent = urad ? 'Urad dal in the batter' : 'Rice only (no urad dal)'; updateIdli();
+  });
+  var iRun = null, iLast = 0;
+  function stepIdli(now) {
+    var h = Math.min(24, +iHrs.value + (now - iLast) / 400); iLast = now;
+    iHrs.value = h; updateIdli();
+    if (h >= 24) { stopIdli(); return; }
+    iRun = requestAnimationFrame(stepIdli);
+  }
+  function stopIdli() { if (iRun) cancelAnimationFrame(iRun); iRun = null; iPlay.textContent = 'Play the night'; }
+  iPlay.addEventListener('click', function () {
+    if (iRun) { stopIdli(); return; }
+    if (+iHrs.value >= 24) iHrs.value = 0;
+    if (reduced) { iHrs.value = 12; updateIdli(); return; }
+    iLast = performance.now(); iPlay.textContent = 'Pause'; iRun = requestAnimationFrame(stepIdli);
+  });
+  iHrs.addEventListener('input', function () { stopIdli(); updateIdli(); });
+  updateIdli();
+
+  // ---------- Chapter 4: 3D yeast cell ----------
+  var STEPS = [
+    { key: 'wall', t: 'Cell wall: the tough shell', d: 'A firm outer coat made of sugars and proteins. It gives the cell its egg shape. Bakers\' yeast powder is billions of these dried shells, with the life paused inside.', w: 'Without it: the cell would swell with water and burst.' },
+    { key: 'mem', t: 'Membrane: the gatekeeper', d: 'A thin, oily skin just inside the wall. It lets sugar in through special doors, and lets alcohol and gas out.', w: 'Without it: everything inside would leak away.' },
+    { key: 'cyto', t: 'Cytoplasm: the jelly where fermentation happens', d: 'A watery jelly that fills the cell. Here, enzymes split each sugar into alcohol and carbon dioxide, step by step.', w: 'Without it: there is no place to split sugar. No bread rise, no beer.' },
+    { key: 'nuc', t: 'Nucleus: the instruction book', d: 'Holds the DNA, about 6,000 genes. It decides which enzymes the cell builds, for example more fermenting enzymes when there is lots of sugar.', w: 'Without it: the cell could not make new parts or new cells.' },
+    { key: 'vac', t: 'Vacuole: the store room', d: 'A big bag of watery liquid. It stores food and salts, and breaks down old parts. It keeps the cell firm.', w: 'Without it: the cell would have no stock for hard times.' },
+    { key: 'mito', t: 'Mitochondria: the furnaces (used with air)', d: 'Small sausage shapes. With air, they burn sugar fully to water and carbon dioxide and get about 15 times more energy. With no air, they mostly rest.', w: 'Without air reaching them: the yeast falls back to fermenting. That is exactly what brewers want.' },
+    { key: 'scar', t: 'Bud scars: birth marks', d: 'Each time the cell has a baby, a ring-shaped scar stays on its wall. Count the rings and you know how many children it has had.', w: '' },
+    { key: 'bud', t: 'Bud: a new cell growing', d: 'Yeast has babies by budding. A small bump grows, gets a copy of the DNA, then pinches off. In good food this takes about 90 minutes.', w: 'Without budding: one cell would stay one cell. With it, 1 becomes a billion in about 2 days.' }
+  ];
+  var INFO = {
+    wall: 'Cell wall: tough outer shell.',
+    mem: 'Membrane: oily skin with doors for sugar in, alcohol and gas out.',
+    cyto: 'Cytoplasm: jelly where sugar is split by fermentation.',
+    nuc: 'Nucleus: holds the DNA instructions.',
+    vac: 'Vacuole: store room for food and water.',
+    mito: 'Mitochondrion: burns sugar fully when there is air.',
+    scar: 'Bud scar: a ring left after each baby cell.',
+    bud: 'Bud: a new daughter cell growing.',
+    sugar: 'Sugar: food going into the cell.',
+    co2: 'Carbon dioxide: the gas that puffs up bread and idli.',
+    eth: 'Alcohol: the other waste of fermentation.'
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Now press "Feed it sugar" and watch it work.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (e, idx) { e.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= N;
+  }
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.localClippingEnabled = true;
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var keyL = new THREE.DirectionalLight(0xffffff, 0.85); keyL.position.set(4, 8, 7); scene.add(keyL);
+    var fillL = new THREE.DirectionalLight(0xffffff, 0.35); fillL.position.set(-6, -2, 5); scene.add(fillL);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var cell = new THREE.Group(); pivot.add(cell);
+    cell.position.x = -0.9;
+    var baseY = 0.35; pivot.rotation.y = baseY;
+
+    // Clipping plane in world space: keeps z <= d, so the half nearest the camera is cut away.
+    var clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 3);
+    // 1 unit = 1 micrometre. Mother cell about 5 x 4.2 x 4.2 um.
+    var PARTS = {
+      wall: { step: 1, col: 0xe0a64a, real: 0xe8dcc0, clip: true },
+      mem:  { step: 2, col: 0x3f8fc0, real: 0xd8c9a6, clip: true },
+      cyto: { step: 3, col: 0xbfe6d0, real: 0xf3ead6, clip: true, alpha: 0.35 },
+      nuc:  { step: 4, col: 0x8e6bbf, real: 0xcdbb98 },
+      vac:  { step: 5, col: 0x7cc0ea, real: 0xebe4d2, alpha: 0.85 },
+      mito: { step: 6, col: 0xc8503c, real: 0xc6b088 },
+      scar: { step: 7, col: 0x6b4a1c, real: 0xb8a37b },
+      bud:  { step: 8, col: 0xf0c060, real: 0xe8dcc0 },
+      sugar:{ step: 99, col: 0xffffff, real: 0xffffff },
+      co2:  { step: 99, col: 0xdff2ff, real: 0xdff2ff, alpha: 0.55 },
+      eth:  { step: 99, col: 0x5fc08a, real: 0x5fc08a }
+    };
+    Object.keys(PARTS).forEach(function (k) {
+      var p = PARTS[k];
+      p.mat = new THREE.MeshStandardMaterial({ color: p.col, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, transparent: !!p.alpha, opacity: p.alpha || 1, depthWrite: !p.alpha, clippingPlanes: p.clip ? [clip] : [] });
+      p.group = new THREE.Group(); cell.add(p.group);
+    });
+    function add(key, geo, pos, scl, rot) {
+      var m = new THREE.Mesh(geo, PARTS[key].mat);
+      if (pos) m.position.set(pos[0], pos[1], pos[2]);
+      if (scl) m.scale.set(scl[0], scl[1], scl[2]);
+      if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+      m.userData.key = key; PARTS[key].group.add(m); return m;
+    }
+    var sph = new THREE.SphereGeometry(1, 48, 32);
+    add('wall', sph, [0, 0, 0], [2.5, 2.1, 2.1]);
+    add('mem', sph, [0, 0, 0], [2.36, 1.96, 1.96]);
+    add('cyto', sph, [0, 0, 0], [2.32, 1.92, 1.92]);
+    add('nuc', sph, [-0.7, 0.35, -0.2], [0.75, 0.75, 0.75]);
+    add('nuc', new THREE.SphereGeometry(1, 20, 14), [-0.55, 0.55, 0.25], [0.25, 0.25, 0.25]);
+    add('vac', sph, [0.75, -0.3, 0.1], [1.05, 0.95, 0.95]);
+    var mGeo = new THREE.SphereGeometry(1, 20, 14);
+    [[-1.4, -0.6, 0.6, 0.3, 0.7], [-0.2, 1.25, 0.4, 1.2, 0.2], [0.9, 0.9, -0.8, 0.4, 1.1], [-1.2, -0.3, -1.0, 1.5, 0.4], [0.2, -1.3, 0.5, 0.2, 1.4], [1.5, 0.4, 0.7, 0.9, 0.9]].forEach(function (m) {
+      add('mito', mGeo, [m[0], m[1], m[2]], [0.17, 0.17, 0.5], [m[3], m[4], 0]);
+    });
+    var tor = new THREE.TorusGeometry(0.32, 0.07, 10, 28);
+    // scars on the wall surface near the left pole
+    [[-2.38, 0.5, 0.35], [-2.2, -0.75, -0.6], [-1.85, 0.4, -1.25]].forEach(function (s) {
+      var m = add('scar', tor, s);
+      var n = new THREE.Vector3(s[0] / 6.25, s[1] / 4.41, s[2] / 4.41).normalize();
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    });
+    var budMesh = add('bud', sph, [3.15, 0.5, 0], [1.35, 1.2, 1.2]);
+    var budNeck = add('bud', new THREE.CylinderGeometry(0.55, 0.75, 0.8, 24), [2.45, 0.35, 0], [1, 1, 1], [0, 0, -1.35]);
+
+    // Feeding particles
+    var parts = [], pGeo = new THREE.OctahedronGeometry(0.16), bGeo = new THREE.SphereGeometry(0.17, 12, 8), eGeo = new THREE.SphereGeometry(0.11, 10, 8);
+    for (var q = 0; q < 14; q++) {
+      var ang = q / 14 * Math.PI * 2;
+      var sm = add('sugar', pGeo); sm.userData.ph = q / 14; sm.userData.dir = new THREE.Vector3(Math.cos(ang), Math.sin(ang) * 0.8, Math.sin(ang * 3) * 0.5).normalize(); parts.push(sm);
+      var cm = add('co2', bGeo); cm.userData.ph = (q / 14 + 0.5) % 1; cm.userData.dir = new THREE.Vector3(Math.cos(ang + 1), Math.sin(ang + 1) * 0.8 + 0.3, Math.cos(ang * 2) * 0.5).normalize(); parts.push(cm);
+      var em = add('eth', eGeo); em.userData.ph = (q / 14 + 0.25) % 1; em.userData.dir = new THREE.Vector3(Math.cos(ang - 1), Math.sin(ang - 1) * 0.8 - 0.2, Math.sin(ang) * 0.5).normalize(); parts.push(em);
+    }
+
+    var real = false, cutK = 0.5, feeding = false, feedT = 0, budGrow = 1;
+    function setColours() { Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.color.setHex(real ? PARTS[k].real : PARTS[k].col); }); }
+    function setCut() { clip.constant = 3 - cutK * 3.4; }
+    function setBud(g) {
+      budGrow = g;
+      var s = 0.25 + 0.75 * g;
+      budMesh.scale.set(1.35 * s, 1.2 * s, 1.2 * s);
+      budMesh.position.set(2.2 + 0.95 * s, 0.35 + 0.15 * s, 0);
+      budNeck.scale.set(s, 1, s);
+    }
+    var fadeKeys = null, fadeStart = 0;
+    function applyStep(animate) {
+      Object.keys(PARTS).forEach(function (k) { var p = PARTS[k]; p.group.visible = p.step <= step || (p.step === 99 && feeding); p.mat.emissive.setHex(0); });
+      fadeKeys = null;
+      if (animate && !reduced) {
+        fadeKeys = Object.keys(PARTS).filter(function (k) { return PARTS[k].step === step; }); fadeStart = performance.now();
+        fadeKeys.forEach(function (k) { PARTS[k].mat.transparent = true; PARTS[k].mat.opacity = 0; });
+      }
+      selected = null; showCaption();
+    }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(280, w * 0.85)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = w / h < 1.1 ? 44 : 34; camera.updateProjectionMatrix();
+      camera.position.set(2.2, 3.6, 12.5); camera.lookAt(0.3, -0.3, 0);
+    }
+    window.addEventListener('resize', size); size();
+
+    var cv = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    cv.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === cv) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function pick(e) {
+      var r = cv.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var hits = ray.intersectObjects(cell.children, true).filter(function (h) {
+        if (!h.object.parent.visible) return false;
+        var p = PARTS[h.object.userData.key];
+        return !(p.clip && h.point.z > clip.constant);
+      });
+      var solid = hits.filter(function (h) { return h.object.userData.key !== 'cyto'; });
+      var hit = solid[0] || hits[0];
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.emissive.setHex(0); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      PARTS[selected].mat.emissive.setHex(0x6a4500);
+      showCaption();
+    }
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var cutIn = document.getElementById('cut');
+    cutIn.addEventListener('input', function () { document.getElementById('cutVal').textContent = cutIn.value; cutK = +cutIn.value / 100; setCut(); });
+
+    var feedBtn = document.getElementById('feedBtn'), feedOut = document.getElementById('feedOut');
+    function placeParticles(t) {
+      parts.forEach(function (m) {
+        var k = m.userData.key, ph = ((t / 4000) + m.userData.ph) % 1, d = m.userData.dir, c = new THREE.Vector3(0.1, 0, 0), pos;
+        if (k === 'sugar') pos = d.clone().multiplyScalar(5.2 - ph * 5.0).add(c);
+        else pos = d.clone().multiplyScalar(0.4 + ph * 5.0).add(c);
+        m.position.copy(pos);
+        var fade = ph < 0.15 ? ph / 0.15 : ph > 0.85 ? (1 - ph) / 0.15 : 1;
+        m.scale.setScalar(Math.max(0.05, fade));
+      });
+    }
+    feedBtn.addEventListener('click', function () {
+      if (step < N) { step = N; applyStep(false); }
+      feeding = !feeding; touched = true;
+      feedBtn.textContent = feeding ? 'Pause' : 'Feed it sugar';
+      feedBtn.setAttribute('aria-pressed', feeding ? 'true' : 'false');
+      ['sugar', 'co2', 'eth'].forEach(function (k) { PARTS[k].group.visible = feeding || feedT > 0; });
+      if (feeding && budGrow >= 1) setBud(0);
+      if (reduced && feeding) { placeParticles(1500); setBud(1); }
+      feedOut.textContent = feeding ? 'Sugar flows in. In the jelly it splits into alcohol and gas, which flow out. With the energy, the bud grows into a new cell.' : 'Paused. Tap any particle or part to name it.';
+    });
+
+    var visible = true, lastT = 0;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      var dt = t - lastT; lastT = t;
+      if (!visible) return;
+      if (feeding && !reduced) {
+        feedT += dt; placeParticles(feedT);
+        var g = budGrow + dt / 14000;
+        if (g >= 1.15) g = 0;
+        setBud(Math.min(1, g)); if (g > 1) budGrow = g;
+      }
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.3;
+      if (fadeKeys) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeKeys.forEach(function (key) { var p = PARTS[key]; p.mat.opacity = k * (p.alpha || 1); p.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0); });
+        if (t - fadeStart > 1400) {
+          fadeKeys.forEach(function (key) { var p = PARTS[key]; p.mat.opacity = p.alpha || 1; p.mat.transparent = !!p.alpha; p.mat.emissive.setHex(0); });
+          fadeKeys = null;
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    setCut(); setBud(1); setColours(); applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D yeast cell could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['cut', 'realBtn', 'feedBtn'].forEach(function (id) { document.getElementById(id).disabled = true; });
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 5: sugar to alcohol ----------
+  var sug = document.getElementById('sug'), lBtns = document.querySelectorAll('#liqBtns button');
+  var LIMIT = 15;
+  function updateSug() {
+    var g = +sug.value;
+    document.getElementById('sugVal').textContent = g;
+    var abv = g * 0.47 / 7.9, used = g;
+    if (abv > LIMIT) { abv = LIMIT; used = LIMIT * 7.9 / 0.47; }
+    var co2 = used * 0.45 / 44 * 24;
+    document.getElementById('abv').textContent = abv.toFixed(1);
+    document.getElementById('abvBar').style.width = (abv / LIMIT * 100) + '%';
+    document.getElementById('co2L').textContent = Math.round(co2);
+    document.getElementById('left').textContent = Math.round(g - used);
+    var st = document.getElementById('sugStatus');
+    if (g === 0) { st.className = 'status bad'; st.textContent = 'No sugar, no food. The yeast starves. Nothing happens.'; }
+    else if (abv >= LIMIT) { st.className = 'status bad'; st.textContent = 'The yeast hit its limit at about 15% alcohol and died. ' + Math.round(g - used) + ' g of sugar stays behind, so the drink tastes sweet. This is how sweet dessert wines are made.'; }
+    else if (abv < 3) { st.className = 'status ok'; st.textContent = 'A light drink. Fresh toddy in the morning or a light homemade brew is often in this range.'; }
+    else if (abv <= 7) { st.className = 'status ok'; st.textContent = 'Beer range. Most beers are about 4 to 6% alcohol.'; }
+    else { st.className = 'status ok'; st.textContent = 'Wine range. Most wines are about 11 to 14% alcohol.'; }
+  }
+  lBtns.forEach(function (b) { b.addEventListener('click', function () { press(lBtns, b); sug.value = b.getAttribute('data-g'); updateSug(); }); });
+  sug.addEventListener('input', function () { lBtns.forEach(function (x) { x.setAttribute('aria-pressed', x.getAttribute('data-g') === sug.value ? 'true' : 'false'); }); updateSug(); });
+  updateSug();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
