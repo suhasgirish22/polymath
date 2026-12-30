@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 39: Spices</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+/* Spices lesson */
+.nerve .gate { transition: transform .35s; transform-box: fill-box; }
+.nerve.hotOn .gL, .nerve.coldOn .cL { transform: translateX(-6px); }
+.nerve.hotOn .gR, .nerve.coldOn .cR { transform: translateX(6px); }
+.ion { opacity: 0; }
+.nerve.hotOn .ionH, .nerve.coldOn .ionC { opacity: 1; animation: ion 1.2s linear infinite; }
+@keyframes ion { 0% { transform: translateY(-14px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+.sig { stroke-dasharray: 6 10; opacity: .15; }
+.nerve.hotOn .sigH, .nerve.coldOn .sigC { opacity: 1; animation: sig .6s linear infinite; }
+@keyframes sig { to { stroke-dashoffset: -32; } }
+.bars button { width: 100%; text-align: left; display: grid; grid-template-columns: 7.5em 1fr 3em; gap: 8px; align-items: center; }
+.bars .track { height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; }
+.bars .track span { display: block; height: 100%; width: 0; background: var(--good); transition: width .5s; }
+.bars .pc { font-family: var(--font-mono); font-size: 0.85rem; text-align: right; }
+.bars { display: grid; gap: 6px; }
+.leg { transition: opacity .4s; }
+@media (prefers-reduced-motion: reduce) {
+  .nerve .gate, .bars .track span, .leg { transition: none; }
+  .nerve.hotOn .ionH, .nerve.coldOn .ionC, .nerve.hotOn .sigH, .nerve.coldOn .sigC { animation: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 39 of 365</span>
+    <span class="chip">Week 6: Food and drink</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why does a cold green chilli burn your mouth?</h1>
+  <p class="lead">Today you will trick a heat sensor, cut open a chilli in 3D, measure heat with water, grind a peppercorn, and follow the pepper that made Europe sail to Kerala.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">You take a green chilli straight from the fridge. It is cold. You bite it.</p>
+  <p class="say">Ten seconds later, your mouth is on fire. You sweat. Your nose runs. But nothing hot touched you.</p>
+  <p class="say"><b>So why does it feel like burning?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The chilli is acidic, and the acid burns your tongue</button>
+    <button type="button" data-a="1">A chemical in the chilli switches on your tongue's heat alarm</button>
+    <button type="button" data-a="0">The chilli really damages your tongue, like a small cut</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>How do you trick a heat alarm?</h2>
+  <p>Your tongue has nerve endings. On them sit tiny gates called <b>heat sensors</b>. Scientists call this one <b>TRPV1</b>.</p>
+  <p>Normally it stays shut. It opens only when something touches it hotter than about <b>43 &deg;C</b>. That is the heat that starts to hurt, like tea that is too hot.</p>
+  <p>When the gate opens, a signal runs to your brain. The brain says: "Burning! Spit it out!"</p>
+  <p>Chilli has a chemical called <b>capsaicin</b>. It sticks to the gate and makes it open much more easily. Now normal mouth warmth, about 36 &deg;C, is enough. The alarm rings with no fire at all.</p>
+  <p>Mint does the same trick on a different gate, the <b>cold sensor</b>. That is why mint feels cool even in warm water. Try it:</p>
+  <div class="row" id="foodBtns" aria-label="What is in your mouth">
+    <button type="button" data-f="plain">Plain rice</button>
+    <button type="button" data-f="green" aria-pressed="true">Green chilli</button>
+    <button type="button" data-f="ghost">Bhut jolokia</button>
+    <button type="button" data-f="mint">Mint</button>
+  </div>
+  <label for="fT" class="ctrl"><span><b>Food temperature:</b> <span id="fTVal" class="mono">5</span> &deg;C <span class="small" id="fTHint"></span></span><input id="fT" type="range" min="0" max="70" step="1" value="5"></label>
+  <div class="fig">
+    <svg viewBox="0 0 360 190" role="img" aria-labelledby="nTitle" class="nerve" id="nerve">
+      <title id="nTitle">A nerve ending with a heat gate and a cold gate. A gate opens when its alarm is triggered, and a signal runs to the brain.</title>
+      <rect x="10" y="70" width="230" height="56" rx="28" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="96" y="114" font-family="var(--font-display)" font-size="10" font-weight="600" fill="var(--muted)">NERVE ENDING</text>
+      <rect class="gate gL" x="54" y="62" width="12" height="24" rx="4" fill="var(--warn)"/>
+      <rect class="gate gR" x="70" y="62" width="12" height="24" rx="4" fill="var(--warn)"/>
+      <text x="68" y="146" text-anchor="middle" font-family="var(--font-body)" font-size="11" font-weight="700" fill="var(--warn)">heat gate</text>
+      <text x="68" y="160" text-anchor="middle" font-family="var(--font-body)" font-size="10" fill="var(--muted)" id="hThr">opens at 43 &deg;C</text>
+      <circle class="ion ionH" cx="68" cy="66" r="3.5" fill="var(--warn)"/>
+      <circle class="ion ionH" cx="68" cy="66" r="3" fill="var(--warn)" style="animation-delay:.4s"/>
+      <circle class="ion ionH" cx="68" cy="66" r="3" fill="var(--warn)" style="animation-delay:.8s"/>
+      <rect class="gate cL" x="144" y="62" width="12" height="24" rx="4" fill="var(--water)"/>
+      <rect class="gate cR" x="160" y="62" width="12" height="24" rx="4" fill="var(--water)"/>
+      <text x="158" y="146" text-anchor="middle" font-family="var(--font-body)" font-size="11" font-weight="700" fill="var(--water)">cold gate</text>
+      <text x="158" y="160" text-anchor="middle" font-family="var(--font-body)" font-size="10" fill="var(--muted)" id="cThr">opens below 28 &deg;C</text>
+      <circle class="ion ionC" cx="158" cy="66" r="3.5" fill="var(--water)"/>
+      <circle class="ion ionC" cx="158" cy="66" r="3" fill="var(--water)" style="animation-delay:.4s"/>
+      <circle class="ion ionC" cx="158" cy="66" r="3" fill="var(--water)" style="animation-delay:.8s"/>
+      <line class="sig sigH" x1="240" y1="92" x2="300" y2="92" stroke="var(--warn)" stroke-width="4" stroke-linecap="round"/>
+      <line class="sig sigC" x1="240" y1="104" x2="300" y2="104" stroke="var(--water)" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="326" cy="98" r="26" fill="var(--surface)" stroke="var(--muted)" stroke-width="2"/>
+      <text x="326" y="102" text-anchor="middle" font-family="var(--font-display)" font-size="11" font-weight="800" fill="var(--ink)">BRAIN</text>
+      <text id="brainSays" x="350" y="30" text-anchor="end" font-family="var(--font-display)" font-size="16" font-weight="800" fill="var(--ink)"></text>
+      <text x="14" y="184" font-family="var(--font-body)" font-size="10" fill="var(--muted)" id="tongueT">your tongue: 27 &deg;C</text>
+    </svg>
+  </div>
+  <div id="fStatus" class="status ok"></div>
+  <p class="small">Model: your tongue's temperature is about 30% the food and 70% your body (36 &deg;C). Capsaicin lowers the heat gate's opening point. Menthol raises the cold gate's opening point. Real numbers vary from person to person.</p>
+  <p>Notice two things. Ice-cold chilli still burns a little, but less. And very hot tea burns even with no chilli. The same gate does both jobs.</p>
+  <p class="note">In 2021, <b>David Julius</b> won the Nobel Prize in Medicine for finding this heat gate. He found it by using capsaicin as bait. He shared the prize with Ardem Patapoutian, who studied touch.</p>
+</section>
+
+<!-- CHAPTER 2: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Where does a chilli keep its fire?</h2>
+  <p>Most people say "the seeds". Let us check. We will build a fat bajji chilli, part by part. It is about 10 cm long and 2.5 cm wide.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn it. Use the <b>cut</b> slider to open it.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Cut it open: <span id="cutVal" class="mono">0</span>%</span>
+    <input id="cut" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small">The colours are only for learning. A real green chilli is green outside and white and cream inside. Press "Real colours" at the end to see.</p>
+  <p>So the fire is made in the <b>white core and ribs</b>. Seeds only get some because they touch the core. To make a chilli milder, scrape out the white ribs, not just the seeds.</p>
+  <details>
+    <summary>Quick check: why would a plant make a chemical that hurts?</summary>
+    <p>To protect its seeds. Mammals chew seeds and kill them, so capsaicin keeps them away. Birds do not feel capsaicin. They swallow the seeds whole and spread them far away in their droppings.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>How do you measure "hot"?</h2>
+  <p>In 1912, a chemist named <b>Wilbur Scoville</b> had a simple idea. Mix the chilli extract with sugar water. Keep adding water. Stop when tasters can no longer feel any burn.</p>
+  <p>The number of times you diluted it is the score. These are <b>Scoville heat units</b> (SHU). A score of 36,000 means: 1 drop needs 36,000 drops of water before the burn is gone.</p>
+  <p>Today labs measure the capsaicin by machine. The rule: <b>1% capsaicin = about 160,000 SHU</b>. Pick a chilli, or slide the capsaicin:</p>
+  <div class="row" id="chiliBtns" aria-label="Choose a chilli">
+    <button type="button" data-c="0">Shimla mirch</button>
+    <button type="button" data-c="0.03">Byadgi</button>
+    <button type="button" data-c="0.226" aria-pressed="true">Guntur Sannam</button>
+    <button type="button" data-c="0.589">Mizo bird's eye</button>
+    <button type="button" data-c="6.26">Bhut jolokia</button>
+    <button type="button" data-c="16.8">Pepper X</button>
+  </div>
+  <label for="cap2" class="ctrl"><span><b>Capsaicin in the dry chilli:</b> <span id="capVal" class="mono">0.226</span>%</span><input id="cap2" type="range" min="0" max="1000" step="1" value="0"></label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Scoville score</div><div class="big"><span id="shu">36,000</span></div></div>
+    <div class="tile"><div class="small">Water to kill the burn of 1 g</div><div class="big"><span id="water">36 L</span></div></div>
+    <div class="tile"><div class="small">That is about</div><div class="big" style="font-size:1.15rem"><span id="waterAs">2 buckets</span></div></div>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 110" role="img" aria-labelledby="sTitle">
+      <title id="sTitle">A heat scale with marks for common chillies. A pointer shows the chosen chilli.</title>
+      <rect x="20" y="40" width="320" height="16" rx="8" fill="var(--line)"/>
+      <rect id="sFill" x="20" y="40" width="0" height="16" rx="8" fill="var(--warn)"/>
+      <g id="sTicks" font-family="var(--font-body)" font-size="9" fill="var(--muted)" text-anchor="middle"></g>
+      <path id="sPtr" d="M0,0 L-7,-12 L7,-12 Z" fill="var(--ink)" transform="translate(20,38)"/>
+      <text x="20" y="104" font-family="var(--font-body)" font-size="9" fill="var(--muted)">Each step to the right is 10 times hotter</text>
+    </svg>
+  </div>
+  <p id="chiliNote" class="note" aria-live="polite"></p>
+  <p>Now the fix. Capsaicin is an oily chemical. It does not mix with water. Water just spreads it around your mouth. <b>Milk, curd or ghee</b> dissolve it and wash it off. Milk's protein (casein, from Day 38) grabs it too. That is why raita sits next to biryani.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Why grind spices fresh, and why fry them in oil?</h2>
+  <p>Smell a whole clove. Not much. Now crush it. The smell jumps out. Why?</p>
+  <p>Most spice flavour lives in tiny drops of <b>aroma oil</b>, locked inside cells. These oils are light. They fly into the air easily. That is how they reach your nose.</p>
+  <p>Grinding breaks the cells and makes many small pieces. More surface touches the air. So more smell comes out now. But it also escapes faster while the powder sits in the jar.</p>
+  <p>Grind one black peppercorn (5 mm wide) into smaller and smaller pieces:</p>
+  <label for="grind" class="ctrl"><span><b>Grind:</b> <span id="grindName">whole peppercorn</span></span><input id="grind" type="range" min="0" max="6" step="0.1" value="0"></label>
+  <div class="fig">
+    <svg viewBox="0 0 360 150" role="img" aria-labelledby="gTitle">
+      <title id="gTitle">One peppercorn split into many smaller pieces. The total outside surface grows.</title>
+      <rect x="4" y="4" width="352" height="142" rx="12" fill="var(--bg)"/>
+      <g id="gPieces"></g>
+      <text x="250" y="40" font-family="var(--font-display)" font-size="11" font-weight="600" fill="var(--muted)">SURFACE IN AIR</text>
+      <rect x="250" y="50" width="90" height="80" rx="6" fill="var(--line)"/>
+      <rect id="gBar" x="250" y="130" width="90" height="0" rx="6" fill="var(--accent)"/>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Pieces</div><div class="big"><span id="gN">1</span></div></div>
+    <div class="tile"><div class="small">Size of each piece</div><div class="big"><span id="gD">5 mm</span></div></div>
+    <div class="tile"><div class="small">Total surface</div><div class="big"><span id="gX">1</span>&times;</div></div>
+  </div>
+  <p class="small">Formula: cut one ball into N equal balls and the total surface grows by the cube root of N. 1,000 pieces = 10 times the surface. 1 million pieces = 100 times.</p>
+  <p>So: buy <b>whole spices</b>, grind small amounts, and keep the jar shut and dark. Whole pepper keeps its smell far longer than powder.</p>
+  <p>Now, the <b>tadka</b>. Many flavour chemicals in spices are like capsaicin: they dissolve in <b>fat</b>, not water. Turmeric's yellow (curcumin) and pepper's bite (piperine) are two of them.</p>
+  <ul class="plain">
+    <li><b>Hot oil</b> pulls these chemicals out of the seeds and spreads them through the whole dal. Without it: the flavour stays trapped in the seeds.</li>
+    <li><b>Heat</b> also makes new flavours. Cumin turns nutty. Mustard seeds pop as the water inside them turns to steam.</li>
+    <li><b>Too hot</b> and the oils burn. Burnt cumin tastes bitter. That is why whole seeds go in first and powders go in last, for a few seconds.</li>
+  </ul>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Do spices fight germs? And why did the world sail to Kerala?</h2>
+  <p>In 1998, two biologists at Cornell University read <b>4,570 recipes from 36 countries</b>. They found that hot countries use more spices in meat dishes. Then they checked which spices stop bacteria in the lab.</p>
+  <p>Guess first. Which spice stops the most kinds of bacteria? Tap each one to see:</p>
+  <div class="bars" id="bars"></div>
+  <p class="small">"Up to" means the share of bacteria types the spice killed or slowed in lab tests. This is not the same as curing an illness. Spices help, but cooking, salt, acid and the fridge do most of the work.</p>
+  <p>Their idea: before fridges, spices helped food last in hot places. Garlic and onion, the base of so many Indian dishes, are the strongest. Pickles stack the tricks: salt, acid, oil and spice together.</p>
+  <h3>The spice that changed history</h3>
+  <p>Black pepper grows wild in the <b>Western Ghats</b> of Kerala. For 2,000 years it was one of the world's most wanted goods. Press <b>Next stop</b> to follow it:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 230" role="img" aria-labelledby="rTitle">
+      <title id="rTitle">A simple map, not to scale, of the pepper route from Kerala to Europe, and Vasco da Gama's sea route around Africa.</title>
+      <rect x="4" y="4" width="352" height="222" rx="12" fill="var(--water)" opacity="0.15"/>
+      <path d="M150,20 L250,20 L262,60 L240,70 L230,110 L205,150 L190,220 L140,220 L120,160 L105,110 L115,70 L130,50 Z" fill="var(--surface)" stroke="var(--line)"/>
+      <path d="M20,20 L140,20 L130,50 L110,60 L60,62 L30,56 Z" fill="var(--surface)" stroke="var(--line)"/>
+      <path d="M262,60 L320,60 L340,90 L318,130 L300,150 L285,120 L270,90 Z" fill="var(--surface)" stroke="var(--line)"/>
+      <text x="165" y="190" font-family="var(--font-body)" font-size="9" fill="var(--muted)">AFRICA</text><text x="348" y="220" text-anchor="end" font-family="var(--font-body)" font-size="8" fill="var(--muted)">not to scale</text>
+      <text x="56" y="38" font-family="var(--font-body)" font-size="9" fill="var(--muted)">EUROPE</text>
+      <text x="298" y="80" font-family="var(--font-body)" font-size="9" fill="var(--muted)">INDIA</text>
+      <path class="leg" id="leg1" d="M300,140 C285,140 270,110 258,92" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="5 4"/>
+      <path class="leg" id="leg2" d="M258,92 C240,70 225,45 205,30" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="5 4"/>
+      <path class="leg" id="leg3" d="M205,30 C170,25 130,28 100,40" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="5 4"/>
+      <path class="leg" id="leg4" d="M40,48 C10,90 70,180 120,215 C200,240 220,200 230,170 C250,150 280,150 300,140" fill="none" stroke="var(--warn)" stroke-width="3"/>
+      <circle cx="300" cy="140" r="5" fill="var(--warn)"/><text x="296" y="160" text-anchor="end" font-family="var(--font-body)" font-size="9" font-weight="700" fill="var(--ink)">Kozhikode</text>
+      <circle cx="258" cy="92" r="4" fill="var(--ink)"/><text x="252" y="96" text-anchor="end" font-family="var(--font-body)" font-size="9" fill="var(--ink)">Red Sea</text>
+      <circle cx="205" cy="30" r="4" fill="var(--ink)"/><text x="205" y="16" text-anchor="middle" font-family="var(--font-body)" font-size="9" fill="var(--ink)">Alexandria</text>
+      <circle cx="100" cy="40" r="4" fill="var(--ink)"/><text x="98" y="56" text-anchor="middle" font-family="var(--font-body)" font-size="9" fill="var(--ink)">Venice</text>
+      <circle cx="40" cy="48" r="4" fill="var(--ink)"/><text x="40" y="70" text-anchor="middle" font-family="var(--font-body)" font-size="9" fill="var(--ink)">Lisbon</text>
+    </svg>
+  </div>
+  <div class="cap" id="routeCap" aria-live="polite" style="min-height:6.5em"></div>
+  <div class="row">
+    <button type="button" id="rPrev">Back</button>
+    <button type="button" id="rNext" class="primary">Next stop</button>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (4 MIN, AFTER CHAPTER 3)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/qD0_yWgifDM" title="The science of spiciness, Rose Eveleth, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=qD0_yWgifDM" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The science of spiciness</b><br><span style="color:#C3CAD1;font-size:.9rem">Rose Eveleth, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Pause when she asks how to stop the burn. Say your answer out loud first (hint: Chapter 3). Then pause at the Scoville scale and check it against the slider above.</span>
+  </a>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"The seeds are the hottest part of a chilli."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Capsaicin is made in the white core and ribs. Seeds just touch the core and pick some up.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Cold water is the best way to stop chilli burn."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Cold helps for a moment, but capsaicin does not dissolve in water. Water spreads it. Milk, curd or a bite of something oily washes it away.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Chilli has always been part of Indian food."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Chilli comes from the Americas. The Portuguese brought it to India in the 1500s. Before that, Indian food got its bite from black pepper, ginger and long pepper (pippali).</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small tests in your own kitchen</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Cut a green chilli in half. Lick a seed, then (carefully) touch the white rib to your lip. Which one burns more? Wash your hands after.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Next time food is too spicy, try water first, then curd or milk. Notice which works faster.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Smell a spoon of old jeera powder. Then crush a few whole jeera seeds and smell them. Is there a difference?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Read the label on a packet of chilli powder. Does it say which chilli (Guntur, Byadgi, Kashmiri)? Is it for heat or for colour?</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why does a cold chilli feel hot?</summary><p>Capsaicin sticks to the heat sensor (TRPV1) and lowers the temperature at which it opens. Normal mouth warmth is then enough to fire it, so the brain feels burning.</p></details>
+  <details><summary>2. A chilli is 36,000 SHU. What does that number mean?</summary><p>Its extract must be diluted about 36,000 times in sugar water before tasters stop feeling the burn. Today it is worked out from the capsaicin: 1% capsaicin is about 160,000 SHU.</p></details>
+  <details><summary>3. Why do we fry spices in oil for tadka?</summary><p>Many flavour chemicals in spices dissolve in fat, not water. Hot oil pulls them out of the seeds and carries them through the whole dish. Heat also creates new nutty flavours.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 38, Fermentation):</b></p>
+  <details><summary>4. In idli batter, what makes the gas, and what traps it?</summary><p>Lactic acid bacteria such as Leuconostoc make carbon dioxide from sugar. The thick, gummy urad dal batter holds the bubbles in.</p></details>
+  <details><summary>5. Why does curd set fast in May but slowly in January?</summary><p>Warmth sets how fast the bacteria double. In warm milk they double about every half hour. In a cold kitchen they may take two hours or more.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 32, Sound):</b></p>
+  <details><summary>6. You count 9 seconds from flash to thunder. How far is the lightning?</summary><p>About 3 km. Sound travels about 343 m each second. Shortcut: 3 seconds = 1 km.</p></details>
+  <details><summary>7. Why does hearing loss usually start with high notes?</summary><p>High notes shake the start of the cochlea's strip. Every sound passes there, so those hair cells get the most wear, and they do not grow back.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 9, Inflation):</b></p>
+  <details><summary>8. Inflation is 6%. Roughly how many years until prices double?</summary><p>About 12 years. Rule of 72: 72 &divide; 6 = 12.</p></details>
+  <details><summary>9. Your FD pays 7% and inflation is 6%. What is your real return?</summary><p>About 1% a year. Your money grows 7%, but prices grow 6%, so you can buy only about 1% more.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: why chilli feels hot, where the fire sits, how Scoville measures it, why milk helps, and why we fry spices in oil.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Chilli feels hot because..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 38, fermentation:</b> pickles use acid from microbes plus salt, oil and spice. Several germ-stoppers at once.</li>
+    <li><b>Day 20, brain basics:</b> burning chilli is a false alarm. The tongue is fine. The brain only trusts the signal from the nerve.</li>
+    <li><b>Week 7, history:</b> the hunt for pepper pushed Portugal around Africa in 1498. It started the age of sea trade and empires.</li>
+    <li><b>Tomorrow, sugar:</b> sweetness has its own sensor on your tongue too. Why is sugar so easy to love, and so hard to stop?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">How hot (Scoville heat units, typical)</caption>
+        <thead><tr><th>Chilli</th><th>SHU</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Shimla mirch (capsicum)</td><td class="mono">0</td><td>No capsaicin gene working</td></tr>
+          <tr><td>Byadgi (Karnataka)</td><td class="mono">very low</td><td>Bought for deep red colour</td></tr>
+          <tr><td>Guntur Sannam (Andhra)</td><td class="mono">~36,000</td><td>Everyday chilli powder</td></tr>
+          <tr><td>Mizo bird's eye</td><td class="mono">~94,000</td><td>Small, very hot</td></tr>
+          <tr><td>Bhut jolokia (Northeast India)</td><td class="mono">~1,000,000</td><td>World's hottest in 2007</td></tr>
+          <tr><td>Carolina Reaper (USA)</td><td class="mono">~1,570,000</td><td>Record 2013</td></tr>
+          <tr><td>Pepper X (USA)</td><td class="mono">~2,693,000</td><td>Record since 2023</td></tr>
+          <tr><td>Pure capsaicin</td><td class="mono">~16,000,000</td><td>1% capsaicin = 160,000 SHU</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Where spices first came from</caption>
+        <thead><tr><th>Spice</th><th>Home</th><th>Main flavour chemical</th></tr></thead>
+        <tbody>
+          <tr><td>Black pepper</td><td>Western Ghats, Kerala</td><td>Piperine</td></tr>
+          <tr><td>Cardamom</td><td>Western Ghats</td><td>Cineole (aroma oil)</td></tr>
+          <tr><td>Turmeric</td><td>South and Southeast Asia</td><td>Curcumin (fat-soluble)</td></tr>
+          <tr><td>Cinnamon</td><td>Sri Lanka</td><td>Cinnamaldehyde</td></tr>
+          <tr><td>Clove, nutmeg</td><td>Maluku islands, Indonesia</td><td>Eugenol (clove)</td></tr>
+          <tr><td>Chilli</td><td>The Americas (to India in the 1500s)</td><td>Capsaicin</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Heat sensor TRPV1:</b> opens above about 43 &deg;C, or with capsaicin. <b>Cold sensor TRPM8:</b> opens with cold, or with menthol.</li>
+      <li><b>Spiciness is not a taste.</b> It is a pain and heat signal. Tastes are sweet, salty, sour, bitter and umami.</li>
+      <li><b>Tadka order:</b> whole seeds first (mustard, jeera), then curry leaves, then powders for a few seconds only.</li>
+      <li><b>Storage:</b> whole spices keep their aroma much longer than powders. Keep jars shut, dry and out of light.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://www.nobelprize.org/prizes/medicine/2021/press-release/">Nobel Prize 2021 in Physiology or Medicine: press release</a></li>
+      <li><a href="https://news.cornell.edu/stories/1998/03/food-bacteria-spice-survey-shows-why-some-cultures-it-hot">Cornell Chronicle (1998): Food bacteria-spice survey shows why some cultures like it hot</a></li>
+      <li><a href="https://www.youtube.com/shorts/x4-jn2IIxic">Guinness World Records: Pepper X, 2,693,000 SHU</a></li>
+      <li><a href="https://roadhook.in/foodblog/hottest-indian-chillies-scoville">Indian chillies by Scoville, using Spices Board capsaicin data</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="038-fermentation.html">&larr; Day 38: Fermentation</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 40, Sugar (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl39-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function press(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+  function fmt(n) { return Math.round(n).toLocaleString('en-IN'); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gBtns = document.querySelectorAll('#guess button'), guessOut = document.getElementById('guessOut');
+  gBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'A chemical called <b>capsaicin</b> switches on the heat sensor in your tongue. Your brain gets the same signal as from real fire. Nothing is burnt. Chapter 1 shows how.';
+    });
+  });
+
+  // ---------- Chapter 1: heat and cold gates ----------
+  var FOODS = {
+    plain: { h: 43, c: 28, name: 'plain rice' },
+    green: { h: 32, c: 28, name: 'green chilli' },
+    ghost: { h: 26, c: 28, name: 'bhut jolokia' },
+    mint:  { h: 43, c: 34, name: 'mint' }
+  };
+  var food = 'green', fT = document.getElementById('fT'), fBtns = document.querySelectorAll('#foodBtns button'), nerve = document.getElementById('nerve');
+  function updateGate() {
+    var T = +fT.value, f = FOODS[food], tongue = 0.3 * T + 0.7 * 36;
+    document.getElementById('fTVal').textContent = T;
+    document.getElementById('fTHint').textContent = T < 8 ? '(from the fridge)' : T < 32 ? '(room temperature)' : T < 50 ? '(warm)' : '(very hot, like fresh tea)';
+    document.getElementById('tongueT').textContent = 'your tongue: ' + tongue.toFixed(0) + ' \u00B0C';
+    document.getElementById('hThr').textContent = 'opens at ' + f.h + ' \u00B0C';
+    document.getElementById('cThr').textContent = 'opens below ' + f.c + ' \u00B0C';
+    var hot = tongue >= f.h, cold = tongue <= f.c;
+    nerve.classList.toggle('hotOn', hot); nerve.classList.toggle('coldOn', cold);
+    var says = document.getElementById('brainSays');
+    says.textContent = hot && cold ? '"Hot AND cold?!"' : hot ? '"BURNING!"' : cold ? '"Cool!"' : '"All calm"';
+    says.setAttribute('fill', hot ? 'var(--warn)' : cold ? 'var(--water)' : 'var(--ink)');
+    var st = document.getElementById('fStatus');
+    var real = T >= 50 ? 'real' : 'fake';
+    if (hot && food !== 'plain' && food !== 'mint' && T < 50) { st.className = 'status bad'; st.textContent = 'False alarm. Your tongue is only ' + tongue.toFixed(0) + ' \u00B0C, but capsaicin has pulled the heat gate down to ' + f.h + ' \u00B0C. The brain feels fire that is not there.'; }
+    else if (hot) { st.className = 'status bad'; st.textContent = 'Real heat. ' + tongue.toFixed(0) + ' \u00B0C is above the gate\u2019s opening point. This alarm protects you from scalding.'; }
+    else if (cold && food === 'mint' && T > 15) { st.className = 'status ok'; st.textContent = 'Fake cool. The food is not cold, but menthol pushed the cold gate up to ' + f.c + ' \u00B0C. That is why mint toothpaste feels icy.'; }
+    else if (cold) { st.className = 'status ok'; st.textContent = 'Real cold. The cold gate fires. Notice: with chilli this cold, the heat gate stays shut. Cold drinks calm chilli for a moment, then it comes back as your mouth warms.'; }
+    else { st.className = 'status ok'; st.textContent = 'No alarm. Your tongue is ' + tongue.toFixed(0) + ' \u00B0C, between the two gates. You feel ' + f.name + ' only as taste and smell.'; }
+  }
+  fBtns.forEach(function (b) { b.addEventListener('click', function () { press(fBtns, b); food = b.getAttribute('data-f'); updateGate(); }); });
+  fT.addEventListener('input', updateGate);
+  fT.value = 25; updateGate();
+
+  // ---------- Chapter 2: 3D chilli ----------
+  var STEPS = [
+    { key: 'wall', t: 'Skin and flesh: the wall', d: 'A thick, juicy wall around a hollow space. Outside is a waxy skin that keeps water in. This is the part you mostly eat. It has very little capsaicin.', w: 'Without it: the seeds would dry out and be eaten before they are ready.' },
+    { key: 'stem', t: 'Stem and cap', d: 'The stem joined the chilli to the plant. It carried in water and sugar. The green cap holds the fruit firmly at the top.', w: 'Without it: the fruit would get no food and would drop off early.' },
+    { key: 'plac', t: 'Placenta: the white core', d: 'A soft white core just below the stem. It feeds the seeds. And it is where most of the capsaicin is made.', w: 'Without it: no seeds, and almost no fire.' },
+    { key: 'rib', t: 'Ribs: thin white walls', d: 'Thin white walls run from the core along the inside of the chilli. They hold the inside in shape. They are full of capsaicin too.', w: 'Without them: the chilli would be much milder. Cooks scrape them out for that reason.' },
+    { key: 'gland', t: 'Capsaicin glands: the fire factories', d: 'Tiny yellow-orange blisters on the core and ribs. They make capsaicin and store it like little oil drops. In a very hot chilli you can sometimes see them shine.', w: 'Without them: a chilli would taste like shimla mirch.' },
+    { key: 'seed', t: 'Seeds: the reason for all of it', d: 'Flat cream seeds stuck to the core. Each can grow a new plant. They are hot only because they touch the core and the glands.', w: 'Without them: the plant could not make new plants. Protecting them is the whole job of the fire.' }
+  ];
+  var INFO = {
+    wall: 'Wall: skin and flesh. Very little capsaicin.',
+    stem: 'Stem and cap: joined the fruit to the plant.',
+    plac: 'Placenta: white core. Most capsaicin is made here.',
+    rib: 'Rib: thin white wall. Also full of capsaicin.',
+    gland: 'Capsaicin gland: tiny factory that makes the fire.',
+    seed: 'Seed: grows a new plant. Hot only from touching the core.'
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Now drag to turn it, slide the cut, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (e, idx) { e.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= N;
+  }
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.localClippingEnabled = true;
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var keyL = new THREE.DirectionalLight(0xffffff, 0.85); keyL.position.set(4, 8, 7); scene.add(keyL);
+    var fillL = new THREE.DirectionalLight(0xffffff, 0.35); fillL.position.set(-6, -2, 5); scene.add(fillL);
+
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var tilt = new THREE.Group(); tilt.rotation.z = 0.32; pivot.add(tilt);
+    var chili = new THREE.Group(); tilt.add(chili);
+    // Lathe axis is Y. Turn it so the chilli lies along X, stem on the left.
+    chili.rotation.z = -Math.PI / 2; chili.position.x = -3.4;
+    var baseY = 0.25; pivot.rotation.y = baseY;
+
+    // 1 unit = about 12 mm. Body 8 units long (about 10 cm), 1.0 radius (2.5 cm wide).
+    var L = 8, R = 1.0;
+    function rOut(t) { return R * Math.pow(Math.sin(Math.min(1, t / 0.15) * Math.PI / 2), 0.5) * Math.pow(Math.max(0, 1 - t), 0.55); }
+    var clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.1);
+    var PARTS = {
+      wall:  { step: 1, col: 0xd9603b, real: 0x3f8f2f, clip: true },
+      stem:  { step: 2, col: 0x3f7f4a, real: 0x4c7a2a },
+      plac:  { step: 3, col: 0x8e6bbf, real: 0xf1efe2 },
+      rib:   { step: 4, col: 0x6fb3e0, real: 0xe9eedb, clip: true },
+      gland: { step: 5, col: 0xffa400, real: 0xf3e6a0 },
+      seed:  { step: 6, col: 0xf2d9a0, real: 0xefe3bd }
+    };
+    Object.keys(PARTS).forEach(function (k) {
+      var p = PARTS[k];
+      p.mat = new THREE.MeshStandardMaterial({ color: p.col, roughness: k === 'wall' ? 0.45 : 0.7, metalness: 0, side: THREE.DoubleSide, clippingPlanes: p.clip ? [clip] : [] });
+      p.group = new THREE.Group(); chili.add(p.group);
+    });
+    function add(key, geo, pos, scl, rot) {
+      var m = new THREE.Mesh(geo, PARTS[key].mat);
+      if (pos) m.position.set(pos[0], pos[1], pos[2]);
+      if (scl) m.scale.set(scl[0], scl[1], scl[2]);
+      if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+      m.userData.key = key; PARTS[key].group.add(m); return m;
+    }
+    // Wall: closed outline of outer skin and inner surface, turned on a lathe
+    var outer = [], inner = [], n = 60, th = 0.13;
+    for (var k = 0; k <= n; k++) {
+      var t = k / n, y = t * L, r = rOut(t);
+      outer.push(new THREE.Vector2(Math.max(0.001, r), y));
+      if (k > 2 && k < n - 2) inner.push(new THREE.Vector2(Math.max(0.001, r - th), y + 0.04));
+    }
+    var wallPts = outer.concat(inner.reverse()); wallPts.push(outer[0].clone());
+    add('wall', new THREE.LatheGeometry(wallPts, 72));
+    // Stem: curved tube; cap: flattened cone over the shoulder
+    var curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(0, -0.6, 0), new THREE.Vector3(0.25, -1.3, 0), new THREE.Vector3(0.7, -1.8, 0)]);
+    add('stem', new THREE.TubeGeometry(curve, 24, 0.13, 10, false));
+    var capPts = [new THREE.Vector2(0.14, -0.1)];
+    [0.02, 0.1, 0.2, 0.32, 0.45].forEach(function (cy) { capPts.push(new THREE.Vector2(rOut(cy / L) + 0.04, cy)); });
+    [0.45, 0.32, 0.2, 0.1, 0.02].forEach(function (cy) { capPts.push(new THREE.Vector2(Math.max(0.1, rOut(cy / L) - 0.02), cy - 0.04)); });
+    capPts.push(capPts[0].clone());
+    add('stem', new THREE.LatheGeometry(capPts, 48));
+    // Placenta: white core below the stem
+    var pl = [new THREE.Vector2(0.001, 0.4), new THREE.Vector2(0.42, 0.5), new THREE.Vector2(0.5, 0.8), new THREE.Vector2(0.36, 1.4), new THREE.Vector2(0.22, 2.2), new THREE.Vector2(0.1, 2.8), new THREE.Vector2(0.001, 3.0)];
+    add('plac', new THREE.LatheGeometry(pl, 40));
+    // Ribs: three thin walls from core to inner wall
+    var ribShape = new THREE.Shape();
+    ribShape.moveTo(0.3, 0.7);
+    for (var ry = 0.7; ry <= L * 0.72; ry += 0.2) ribShape.lineTo(rOut(ry / L) - th - 0.02, ry);
+    ribShape.lineTo(rOut(0.72) - th - 0.05, L * 0.72);
+    ribShape.lineTo(0.12, 2.9);
+    ribShape.lineTo(0.3, 0.7);
+    var ribGeo = new THREE.ShapeGeometry(ribShape);
+    [0.35, 0.35 + 2.094, 0.35 + 4.189].forEach(function (a) { add('rib', ribGeo, [0, 0, 0], null, [0, a, 0]); });
+    // Glands and seeds, placed with a fixed pseudo-random pattern
+    var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    function plR(y) { return y < 0.6 ? 0.52 : y < 1.4 ? 0.5 - (y - 0.6) * 0.175 : y < 2.2 ? 0.36 - (y - 1.4) * 0.175 : 0.22 - (y - 2.2) * 0.2; }
+    var gGeo = new THREE.SphereGeometry(0.045, 8, 6);
+    for (var g = 0; g < 46; g++) {
+      var gy = 0.7 + rnd() * 1.9, ga = rnd() * Math.PI * 2, gr = plR(gy) + 0.02;
+      add('gland', gGeo, [Math.cos(ga) * gr, gy, Math.sin(ga) * gr]);
+    }
+    [0.35, 0.35 + 2.094, 0.35 + 4.189].forEach(function (a) {
+      for (var q = 0; q < 8; q++) {
+        var qy = 0.6 + q * 0.6, qr = 0.25 + rnd() * (rOut(qy / L) - th - 0.35);
+        add('gland', gGeo, [Math.sin(a) * qr, qy, Math.cos(a) * qr]);
+      }
+    });
+    var sGeo = new THREE.SphereGeometry(1, 14, 10);
+    for (var s = 0; s < 34; s++) {
+      var sy = 0.75 + rnd() * 1.8, sa = rnd() * Math.PI * 2, sr = plR(sy) + 0.1;
+      var m = add('seed', sGeo, [Math.cos(sa) * sr, sy, Math.sin(sa) * sr], [0.15, 0.15, 0.04]);
+      m.lookAt(new THREE.Vector3(Math.cos(sa) * 3, sy, Math.sin(sa) * 3));
+    }
+
+    var real = false, cutK = 0;
+    function setColours() { Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.color.setHex(real ? PARTS[k].real : PARTS[k].col); }); }
+    function setCut() { clip.constant = 1.1 - cutK * 1.15; }
+    var fadeKeys = null, fadeStart = 0;
+    function applyStep(animate) {
+      Object.keys(PARTS).forEach(function (k) { var p = PARTS[k]; p.group.visible = p.step <= step; p.mat.emissive.setHex(0); p.mat.opacity = 1; p.mat.transparent = false; });
+      fadeKeys = null;
+      if (animate && !reduced) {
+        fadeKeys = Object.keys(PARTS).filter(function (k) { return PARTS[k].step === step; }); fadeStart = performance.now();
+        fadeKeys.forEach(function (k) { PARTS[k].mat.transparent = true; PARTS[k].mat.opacity = 0; });
+      }
+      selected = null; showCaption();
+    }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(440, Math.max(270, w * 0.8)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      camera.fov = w / h < 1.4 ? 40 : 32; camera.updateProjectionMatrix();
+      var dist = w / h < 1.4 ? 12.5 / Math.min(1.25, w / h) : 11;
+      camera.position.set(0.6, 2.4, dist); camera.lookAt(0, -0.1, 0);
+    }
+    window.addEventListener('resize', size); size();
+
+    var cv = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    cv.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === cv) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function pick(e) {
+      var r = cv.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var hits = ray.intersectObjects(chili.children, true).filter(function (h) {
+        if (!h.object.parent.visible) return false;
+        var p = PARTS[h.object.userData.key];
+        return !(p.clip && h.point.z > clip.constant);
+      });
+      var hit = hits[0];
+      Object.keys(PARTS).forEach(function (k) { PARTS[k].mat.emissive.setHex(0); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      PARTS[selected].mat.emissive.setHex(0x6a4500);
+      showCaption();
+    }
+    var cutIn = document.getElementById('cut');
+    function openUp() { if (step >= 3 && cutK === 0) { cutIn.value = 85; document.getElementById('cutVal').textContent = 85; cutK = 0.85; setCut(); } }
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; openUp(); applyStep(true); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    cutIn.addEventListener('input', function () { document.getElementById('cutVal').textContent = cutIn.value; cutK = +cutIn.value / 100; setCut(); });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.3;
+      if (fadeKeys) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeKeys.forEach(function (key) { var p = PARTS[key]; p.mat.opacity = k; p.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0); });
+        if (t - fadeStart > 1400) {
+          fadeKeys.forEach(function (key) { var p = PARTS[key]; p.mat.opacity = 1; p.mat.transparent = false; p.mat.emissive.setHex(0); });
+          fadeKeys = null;
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    if (step >= 3) { cutK = 0.85; cutIn.value = 85; document.getElementById('cutVal').textContent = 85; }
+    setCut(); setColours(); applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D chilli could not load on this device. Use the steps below: each one describes the next part.</div>';
+    ['cut', 'realBtn'].forEach(function (id) { document.getElementById(id).disabled = true; });
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 3: Scoville ----------
+  var NOTES = {
+    '0': 'Shimla mirch has zero capsaicin. Its plant carries a broken copy of the gene that makes it. Same family as chilli, no fire.',
+    '0.03': 'Byadgi from Karnataka has very little capsaicin. People buy it for its deep red colour. Your red tandoori colour often comes from chillies like this.',
+    '0.226': 'Guntur Sannam from Andhra Pradesh is India\u2019s everyday chilli powder. Andhra and Telangana grow most of India\u2019s chillies.',
+    '0.589': 'The small bird\u2019s eye chilli of Mizoram is the hottest of the Spices Board\u2019s regular trade chillies.',
+    '6.26': 'Bhut jolokia from Assam and Nagaland was the world\u2019s hottest chilli in 2007, at about 1 million SHU. Its extract is used in some pepper sprays.',
+    '16.8': 'Pepper X, grown in the USA, is the record holder since 2023, at about 2.7 million SHU. People who ate a whole one felt the burn for hours.'
+  };
+  var cap2 = document.getElementById('cap2'), cBtns = document.querySelectorAll('#chiliBtns button');
+  var LOGMIN = Math.log10(0.003), LOGMAX = Math.log10(20);
+  function sliderToPct(v) { return v <= 0 ? 0 : Math.pow(10, LOGMIN + (LOGMAX - LOGMIN) * v / 1000); }
+  function pctToSlider(p) { return p <= 0 ? 0 : Math.round((Math.log10(p) - LOGMIN) / (LOGMAX - LOGMIN) * 1000); }
+  function xFor(shu) { return 20 + Math.max(0, Math.min(1, (Math.log10(Math.max(shu, 100)) - 2) / 5.3)) * 320; }
+  var ticks = document.getElementById('sTicks');
+  [[100, '100'], [1000, '1k'], [1e4, '10k'], [1e5, '100k'], [1e6, '1M'], [1e7, '10M']].forEach(function (tk) {
+    var x = xFor(tk[0]);
+    el('line', { x1: x, y1: 58, x2: x, y2: 64, stroke: 'var(--muted)' }, ticks);
+    var tx = el('text', { x: x, y: 76 }, ticks); tx.textContent = tk[1];
+  });
+  [[36000, 'Guntur'], [1e6, 'Bhut jolokia'], [1.6e7, 'pure']].forEach(function (tk) {
+    var tx = el('text', { x: xFor(tk[0]), y: 90, 'font-weight': '700', fill: 'var(--ink)' }, ticks); tx.textContent = tk[1];
+  });
+  var curPct = 0.226;
+  function updateShu(fromBtn) {
+    var p = curPct, shu = p * 160000, litres = shu / 1000;
+    document.getElementById('capVal').textContent = p === 0 ? '0' : p < 0.1 ? p.toFixed(3) : p < 2 ? p.toFixed(3).replace(/0+$/, '') : p.toFixed(1);
+    document.getElementById('shu').textContent = shu < 1 ? '0' : fmt(shu < 1000 ? shu : Math.round(shu / 100) * 100);
+    document.getElementById('water').textContent = litres <= 0 ? '0' : litres < 1 ? fmt(litres * 1000) + ' mL' : litres < 100 ? litres.toFixed(litres < 10 ? 1 : 0) + ' L' : fmt(litres) + ' L';
+    var as;
+    if (litres <= 0) as = 'nothing needed';
+    else if (litres < 0.4) as = (litres * 4).toFixed(1) + ' glasses';
+    else if (litres < 15) as = Math.round(litres * 4) + ' glasses';
+    else if (litres < 1000) as = Math.round(litres / 15) + ' buckets';
+    else as = (litres / 1000).toFixed(1) + ' rooftop tanks';
+    document.getElementById('waterAs').textContent = as;
+    var x = xFor(shu);
+    document.getElementById('sFill').setAttribute('width', shu < 100 ? 0 : (x - 20).toFixed(1));
+    document.getElementById('sPtr').setAttribute('transform', 'translate(' + x.toFixed(1) + ',38)');
+    var key = null; cBtns.forEach(function (b) { if (Math.abs(+b.getAttribute('data-c') - p) < 1e-9) key = b.getAttribute('data-c'); });
+    cBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-c') === key ? 'true' : 'false'); });
+    document.getElementById('chiliNote').textContent = key !== null ? NOTES[key] : 'Your own chilli: ' + fmt(shu) + ' SHU. 1 gram of it needs ' + (litres < 1 ? fmt(litres * 1000) + ' mL' : fmt(litres) + ' litres') + ' of water before the burn is gone.';
+  }
+  cBtns.forEach(function (b) { b.addEventListener('click', function () { curPct = +b.getAttribute('data-c'); cap2.value = pctToSlider(curPct); updateShu(); }); });
+  cap2.addEventListener('input', function () { curPct = +sliderToPct(+cap2.value).toPrecision(3); updateShu(); });
+  cap2.value = pctToSlider(curPct); updateShu();
+
+  // ---------- Chapter 4: grinding ----------
+  var grind = document.getElementById('grind'), gPieces = document.getElementById('gPieces');
+  function updateGrind() {
+    var e = +grind.value, Np = Math.pow(10, e), f = Math.cbrt(Np), d = 5 / f;
+    document.getElementById('grindName').textContent = Np < 2 ? 'whole peppercorn' : Np < 30 ? 'cracked (kootu)' : Np < 2000 ? 'coarse powder' : Np < 1e5 ? 'fine powder' : 'very fine dust';
+    document.getElementById('gN').textContent = Np < 1e5 ? fmt(Np) : (Np / 1e6 >= 1 ? (Np / 1e6).toFixed(1) + ' million' : fmt(Np));
+    document.getElementById('gD').textContent = d >= 1 ? d.toFixed(1) + ' mm' : d >= 0.1 ? d.toFixed(2) + ' mm' : Math.round(d * 1000) + ' \u00B5m';
+    document.getElementById('gX').textContent = f < 10 ? f.toFixed(1) : Math.round(f);
+    var bh = 80 * Math.min(1, Math.log10(f) / 2) + (f > 1 ? 2 : 0);
+    var gb = document.getElementById('gBar'); gb.setAttribute('y', (130 - bh).toFixed(1)); gb.setAttribute('height', bh.toFixed(1));
+    while (gPieces.firstChild) gPieces.removeChild(gPieces.firstChild);
+    var side = Math.max(1, Math.min(16, Math.round(f))), box = 110, cell = box / side, x0 = 70 - box / 2, y0 = 75 - box / 2;
+    for (var a = 0; a < side; a++) for (var b = 0; b < side; b++) {
+      el('circle', { cx: (x0 + cell * (a + 0.5)).toFixed(1), cy: (y0 + cell * (b + 0.5)).toFixed(1), r: (cell * 0.42).toFixed(2), fill: '#3B3029', stroke: 'var(--accent)', 'stroke-width': Math.min(2, cell * 0.08).toFixed(2) }, gPieces);
+    }
+    if (f > 16) { var tx = el('text', { x: 70, y: 145, 'text-anchor': 'middle', 'font-family': 'var(--font-body)', 'font-size': 9, fill: 'var(--muted)' }, gPieces); tx.textContent = '(only some pieces drawn)'; }
+  }
+  grind.addEventListener('input', updateGrind); updateGrind();
+
+  // ---------- Chapter 5: germs and route ----------
+  var SP = [['Garlic', 100], ['Onion', 100], ['Oregano', 100], ['Cinnamon', 80], ['Cumin (jeera)', 80], ['Chilli', 75], ['Black pepper', 25], ['Ginger', 25], ['Lemon juice', 25]];
+  var bars = document.getElementById('bars');
+  SP.forEach(function (s) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<span>' + s[0] + '</span><span class="track"><span></span></span><span class="pc">?</span>';
+    b.addEventListener('click', function () {
+      b.querySelector('.track span').style.width = s[1] + '%';
+      b.querySelector('.pc').textContent = (s[1] === 100 ? '' : '\u2264') + s[1] + '%';
+      b.setAttribute('aria-label', s[0] + ': up to ' + s[1] + ' percent of bacteria types');
+    });
+    bars.appendChild(b);
+  });
+  var ROUTE = [
+    ['Kozhikode, Kerala', 'Pepper vines grow in the hills. Farmers bring the dried berries to ports like Kozhikode (Calicut). Arab and Indian traders buy them.'],
+    ['Across the sea to the Red Sea', 'Ships ride the monsoon winds (Day 35). Southwest winds in summer, northeast winds in winter. The monsoon was the engine of the spice trade.'],
+    ['Alexandria, Egypt', 'Goods go overland to Alexandria. Every ruler on the way takes a tax. The price keeps climbing.'],
+    ['Venice, Italy', 'Venetian merchants control the last step into Europe. Pepper is so costly that rent was sometimes paid in it.'],
+    ['1498: Vasco da Gama', 'Portugal wants to skip all the middlemen. Vasco da Gama sails from Lisbon around the south tip of Africa and reaches Kozhikode in May 1498. He brings back pepper, and soon Portuguese ships bring chillies from the Americas to India.']
+  ];
+  var rStep = 0, rCap = document.getElementById('routeCap');
+  function showRoute() {
+    for (var i = 1; i <= 4; i++) document.getElementById('leg' + i).style.opacity = (i <= 3 ? rStep >= i : rStep >= 4) ? 1 : 0;
+    rCap.innerHTML = '<span class="small">Stop ' + (rStep + 1) + ' of 5</span><span class="t">' + ROUTE[rStep][0] + '</span><span>' + ROUTE[rStep][1] + '</span>';
+    document.getElementById('rPrev').disabled = rStep <= 0;
+    document.getElementById('rNext').disabled = rStep >= 4;
+  }
+  document.getElementById('rNext').addEventListener('click', function () { if (rStep < 4) { rStep++; showRoute(); } });
+  document.getElementById('rPrev').addEventListener('click', function () { if (rStep > 0) { rStep--; showRoute(); } });
+  showRoute();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
