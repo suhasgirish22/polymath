@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 40: Sugar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+
+/* Sugar lesson */
+.chain { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 34px; }
+.chain i { width: 26px; height: 26px; border-radius: 6px; background: var(--water); display: inline-block; transition: transform .4s, margin .4s; }
+.chain.cut i:nth-child(2n) { margin-right: 10px; }
+.chain.cut i:nth-child(2n) { transform: translateY(-4px); }
+.station { transition: opacity .35s; }
+.station rect { transition: stroke-width .35s; }
+.counter { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.counter button { text-align: left; display: grid; gap: 2px; }
+.counter button .g { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.counter button .n { font-family: var(--font-mono); font-weight: 600; color: var(--accent); }
+.meter { position: relative; height: 22px; border-radius: 11px; background: var(--line); overflow: hidden; }
+.meter span { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--good); transition: width .4s, background .4s; }
+.meter b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .chain i, .station, .station rect, .meter span { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 40 of 365</span>
+    <span class="chip">Week 6: Food and drink</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why does plain rice turn sweet if you chew it long enough?</h1>
+  <p class="lead">Today you will build a sugar molecule in 3D and cut it in half, sweeten chai with six different sweeteners, follow sugarcane through a factory, and watch your blood sugar rise and fall.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Take one spoon of plain white rice. No salt, no dal, no sugar.</p>
+  <p class="say">Chew it slowly for one full minute. Do not swallow. Somewhere around 30 seconds, it starts to taste a little sweet.</p>
+  <p class="say"><b>Where did the sweetness come from?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">Rice has a little sugar inside. Chewing slowly lets you notice it.</button>
+    <button type="button" data-a="1">Your spit cuts the rice starch into sugar, right there in your mouth.</button>
+    <button type="button" data-a="0">Your tongue gets tired of the plain taste and imagines sweetness.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>What is sugar, really?</h2>
+  <p>In science, "sugar" is a family of small, sweet molecules. Two are the most important:</p>
+  <ul class="plain">
+    <li><b>Glucose:</b> the fuel your body runs on. Every cell can burn it. Your brain alone uses about 120 g a day.</li>
+    <li><b>Fructose:</b> fruit sugar. It is in fruit and honey. It tastes sweeter than glucose.</li>
+  </ul>
+  <p>Starch, in rice and roti, is just glucose. Hundreds of glucose pieces are joined in a long chain. A chain is too big for your tongue to taste. Your spit has a cutter (an enzyme) called <b>amylase</b>. It snips the chain into small two-piece bits. Those bits are small enough to taste sweet. Tap to chew:</p>
+  <div class="chain" id="chain" aria-hidden="true"></div>
+  <div class="row"><button type="button" id="chewBtn" class="primary">Chew (add amylase)</button><span class="small" id="chewOut">A starch chain: too big to taste.</span></div>
+  <p>Now the white sugar in your kitchen. Its name is <b>sucrose</b>. It is one glucose and one fructose, held hands. Let us build one molecule, atom by atom. Real size: about 1 nanometre long. A million of them in a row would be 1 mm.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn it. Then use the <b>digest</b> slider to cut it in two.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="split" class="ctrl">
+    <span class="small">Digest it (your gut cuts the bridge): <span id="splitVal" class="mono">0</span>%</span>
+    <input id="split" type="range" min="0" max="100" step="5" value="0">
+  </label>
+  <p class="small" id="splitNote">The colours are only for learning. "Real colours" shows the colours chemists use: black carbon, red oxygen, white hydrogen. The shape is simplified, but the bond lengths are to scale.</p>
+  <p>Count the atoms: 12 carbon, 22 hydrogen, 11 oxygen. Chemists write <b>C<sub>12</sub>H<sub>22</sub>O<sub>11</sub></b>. Notice how much of it is <b>OH</b> groups. They love water. That is why sugar vanishes in your chai, but oil does not.</p>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>How does your tongue know something is sweet?</h2>
+  <p>On your tongue sit tiny <b>sweet sensors</b>. Each is a lock made of two proteins (T1R2 and T1R3). A sugar molecule fits into the lock, like a key. The lock fires, and your brain says "sweet". Remember Day 39? Chilli tricks a heat sensor. This is the same idea, a different lock.</p>
+  <p>Some molecules fit the sweet lock far better than sugar. They are <b>sweeteners</b>. A pinch does the job of a spoon. Sweeten your cup of chai:</p>
+  <div class="row" id="swBtns" aria-label="Choose a sweetener"></div>
+  <label for="tsp" class="ctrl"><span><b>How sweet you like it:</b> as sweet as <span id="tspVal" class="mono">2</span> tsp of sugar</span><input id="tsp" type="range" min="0" max="4" step="0.5" value="2"></label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Amount you need</div><div class="big"><span id="swG">8 g</span></div></div>
+    <div class="tile"><div class="small">Calories added</div><div class="big"><span id="swK">32</span> kcal</div></div>
+    <div class="tile"><div class="small">That is about</div><div class="big" style="font-size:1.15rem"><span id="swAs">2 spoons</span></div></div>
+  </div>
+  <p id="swNote" class="note" aria-live="polite"></p>
+  <p class="small">Formula: amount = (teaspoons &times; 4 g) &divide; sweetness. Sweetness compares each one to table sugar (sugar = 1). Values are typical; real numbers change with temperature and how much you use.</p>
+  <p>So sweeteners cut calories, not sweetness. Your tongue still gets the same sweet signal. Whether that keeps your sweet craving alive is still argued by scientists.</p>
+  <details>
+    <summary>Quick check: why are babies born loving sweet?</summary>
+    <p>Breast milk is sweet. It has a sugar called lactose. Sweet means "safe food with energy", so the liking is built in from birth. Bitter means "maybe poison", so babies dislike it.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>How does a sugarcane become a white cube?</h2>
+  <p>India and Brazil are the world's two biggest sugar makers. In the 2024-25 season India made about <b>26 million tonnes</b>. Most of it comes from cane grown in Uttar Pradesh, Maharashtra and Karnataka.</p>
+  <p>Cane is a giant grass. It stores sucrose in its stem, like a battery for the plant. A factory's job is to get that sucrose out, clean and dry. Press <b>Next stop</b> to walk through it:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 250" role="img" aria-labelledby="fTitle" id="factory">
+      <title id="fTitle">Six stations of a sugar factory: cane, crusher, cleaner, boiler, crystal pan and spinner, and the by-products bagasse, gur, molasses and ethanol.</title>
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="var(--muted)"/></marker></defs>
+      <g font-family="var(--font-body)" font-size="10" text-anchor="middle">
+        <path d="M110,50 L128,50 M230,50 L248,50 M300,78 L300,128 M248,156 L230,156 M128,156 L110,156" stroke="var(--muted)" stroke-width="2" marker-end="url(#ar)" fill="none"/>
+        <g class="station" data-s="0"><rect x="10" y="22" width="100" height="56" rx="10" fill="var(--surface)" stroke="var(--good)"/><text x="60" y="46" font-weight="700" fill="var(--ink)">1. Cane</text><text x="60" y="62" fill="var(--muted)">100 kg</text></g>
+        <g class="station" data-s="1"><rect x="130" y="22" width="100" height="56" rx="10" fill="var(--surface)" stroke="var(--steel)"/><text x="180" y="46" font-weight="700" fill="var(--ink)">2. Crusher</text><text x="180" y="62" fill="var(--muted)">squeeze juice</text></g>
+        <g class="station" data-s="2"><rect x="250" y="22" width="100" height="56" rx="10" fill="var(--surface)" stroke="var(--water)"/><text x="300" y="46" font-weight="700" fill="var(--ink)">3. Cleaner</text><text x="300" y="62" fill="var(--muted)">lime + settle</text></g>
+        <g class="station" data-s="3"><rect x="250" y="130" width="100" height="56" rx="10" fill="var(--surface)" stroke="var(--warn)"/><text x="300" y="154" font-weight="700" fill="var(--ink)">4. Boiler</text><text x="300" y="170" fill="var(--muted)">thick syrup</text></g>
+        <g class="station" data-s="4"><rect x="130" y="130" width="100" height="56" rx="10" fill="var(--surface)" stroke="var(--accent)"/><text x="180" y="150" font-weight="700" fill="var(--ink)">5. Crystals</text><text x="180" y="165" fill="var(--muted)">grow + spin</text><text x="180" y="178" fill="var(--muted)">10 kg sugar</text></g>
+        <g class="station" data-s="5"><rect x="10" y="130" width="100" height="56" rx="10" fill="var(--surface)" stroke="var(--good)"/><text x="60" y="154" font-weight="700" fill="var(--ink)">6. Ethanol</text><text x="60" y="170" fill="var(--muted)">from molasses</text></g>
+        <g class="station" data-s="1"><text x="180" y="100" fill="var(--steel)" font-weight="700">bagasse 30 kg &rarr; fuel</text></g>
+        <g class="station" data-s="3"><text x="300" y="208" fill="var(--warn)" font-weight="700">or: open pan &rarr; gur</text></g>
+        <g class="station" data-s="4"><text x="180" y="208" fill="var(--accent)" font-weight="700">molasses 4 kg</text></g>
+        <text x="350" y="242" text-anchor="end" font-size="8" fill="var(--muted)">typical Indian numbers, per 100 kg of cane</text>
+      </g>
+    </svg>
+  </div>
+  <div class="cap" id="facCap" aria-live="polite" style="min-height:7.5em"></div>
+  <div class="row">
+    <button type="button" id="fPrev">Back</button>
+    <button type="button" id="fNext" class="primary">Next stop</button>
+  </div>
+  <p>So white sugar and gur start the same way. Gur keeps everything, including the dark molasses. White sugar throws the molasses out. Brown sugar is white sugar with some molasses mixed back in.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>What happens to sugar after you swallow?</h2>
+  <p>Here is a surprising number. All the glucose in your blood right now is about <b>one teaspoon</b>.</p>
+  <p>Work it out: you have about 5 litres of blood. A healthy fasting level is about 90 mg in every 100 mL. That is 0.9 g per litre. 0.9 &times; 5 = <b>4.5 g</b>. One teaspoon of sugar is about 4 g.</p>
+  <p>A 250 mL cold drink can have about 25 g of sugar. That is five or six times all the sugar in your blood. So your body must move it out of the blood, fast. Two hormones from the pancreas do this:</p>
+  <ul class="plain">
+    <li><b>Insulin</b> opens the doors of muscle, liver and fat cells, so glucose can go in. Without it: sugar piles up in the blood. This is <b>diabetes</b>.</li>
+    <li><b>Glucagon</b> does the opposite. When you are hungry, it tells the liver to release stored sugar. Without it: your blood sugar would crash between meals.</li>
+  </ul>
+  <p>Foods do not all raise blood sugar the same way. The <b>glycemic index</b> (GI) says how fast. Pure glucose is 100. Fibre, fat and protein slow things down. Pick a food and watch:</p>
+  <div class="row" id="foodBtns" aria-label="Choose a food"></div>
+  <label for="portion" class="ctrl"><span><b>Portion:</b> <span id="portVal" class="mono">1</span> &times; a normal serving</span><input id="portion" type="range" min="0.5" max="2" step="0.25" value="1"></label>
+  <div class="row" id="bodyBtns" aria-label="How well insulin works">
+    <button type="button" data-b="0" aria-pressed="true">Insulin works well</button>
+    <button type="button" data-b="1">Insulin works poorly</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 210" role="img" aria-labelledby="bTitle">
+      <title id="bTitle">Blood sugar over three hours after the chosen food. Lines mark 140 and 200 mg per decilitre.</title>
+      <rect x="40" y="10" width="310" height="160" fill="var(--bg)" rx="6"/>
+      <g id="bGrid" font-family="var(--font-body)" font-size="9" fill="var(--muted)"></g>
+      <path id="bCurve" d="" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
+      <circle id="bPeak" r="5" fill="var(--warn)"/>
+      <text x="195" y="205" text-anchor="middle" font-family="var(--font-body)" font-size="10" fill="var(--muted)">minutes after eating</text>
+      <text x="10" y="90" font-family="var(--font-body)" font-size="10" fill="var(--muted)" transform="rotate(-90 10 90)" text-anchor="middle">mg/dL</text>
+    </svg>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Glycemic load</div><div class="big"><span id="bGL">41</span></div></div>
+    <div class="tile"><div class="small">Highest point</div><div class="big"><span id="bMax">131</span> <span style="font-size:.8rem">mg/dL</span></div></div>
+    <div class="tile"><div class="small">At 2 hours</div><div class="big"><span id="b2h">95</span> <span style="font-size:.8rem">mg/dL</span></div></div>
+  </div>
+  <div id="bStatus" class="status ok"></div>
+  <p class="small">Simple teaching model, not a medical tool. Glycemic load = GI &times; grams of carbohydrate &divide; 100. The rise in the model grows with glycemic load. GI values are typical numbers from international GI tables.</p>
+  <p class="note">India has about <b>10 crore</b> (101 million) people with diabetes and about 13.6 crore with prediabetes. That was the finding of the ICMR-INDIAB study in 2023. In most of them, insulin is made, but the cells stop listening well. This is <b>type 2</b> diabetes.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Why is sugar so hard to stop, and how much is too much?</h2>
+  <p>Sweet taste sends a reward signal in your brain. The chemical is <b>dopamine</b> (Day 20). It says: "That was good. Do it again." For our ancestors, this was useful. Sweet fruit was rare, and energy was hard to find.</p>
+  <p>Now sugar is cheap and everywhere. Food companies add it to biscuits, ketchup, bread and "health" drinks. Sugar plus fat, like in a gulab jamun or a chocolate, is the strongest pull of all.</p>
+  <p>There is a second problem. Glucose can be used by every cell. But <b>fructose</b> is handled mostly by the <b>liver</b>. When too much arrives at once, the liver turns the extra into fat. Without the fibre of whole fruit, fructose arrives very fast.</p>
+  <p>The WHO says: keep <b>free sugars</b> under 10% of your energy. For most adults that is about 50 g a day. Under 5%, about <b>25 g (6 teaspoons)</b>, is even better. Free sugars means sugar added to food, plus honey and juice. Sugar inside whole fruit and milk does not count.</p>
+  <p>Tap what you had today. Tap again to add another.</p>
+  <div class="counter" id="counter"></div>
+  <div class="meter" aria-hidden="true"><span id="mFill"></span><b id="m25"></b><b id="m50"></b></div>
+  <div class="row" style="justify-content:space-between"><span class="small">0 g</span><span class="small">lines: 25 g and 50 g</span><span class="small">100 g</span></div>
+  <div class="readouts">
+    <div class="tile"><div class="small">Free sugar today</div><div class="big"><span id="cG">0</span> g</div></div>
+    <div class="tile"><div class="small">In teaspoons</div><div class="big"><span id="cT">0</span></div></div>
+  </div>
+  <div id="cStatus" class="status ok"></div>
+  <div class="row"><button type="button" id="cReset">Start again</button></div>
+  <p class="small">Numbers are typical for India. Your brand may differ, so check the label: "Sugars" or "Added sugars", per serving. 1 teaspoon = about 4 g.</p>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (5 MIN, AFTER CHAPTER 5)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/lEXBxijQREo" title="How sugar affects the brain, Nicole Avena, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=lEXBxijQREo" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>How sugar affects the brain</b><br><span style="color:#C3CAD1;font-size:.9rem">Nicole Avena, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Pause when she mentions the sweet receptors on the tongue. Say which two proteins make the lock (Chapter 2). Pause again at dopamine and ask: why does the reward fade if you eat the same food every day?</span>
+  </a>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Gur and brown sugar are healthy, so you can eat as much as you want."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Gur has a little iron and minerals, but it is still mostly sucrose. Your blood sees almost the same sugar. It counts as free sugar too.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Sugar makes children hyperactive."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. In careful studies, neither the children nor the parents knew who got sugar. Behaviour was the same. Parties make kids excited, not the sugar.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"The sugar in a mango is just as bad as the sugar in a mango drink."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Whole fruit comes with fibre and water. You chew it, it fills you, and the sugar arrives slowly. A packed drink delivers the sugar fast, with no fibre. The WHO counts only the drink as free sugar.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small tests in your own life</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Do the rice test from the puzzle. Chew one spoon of plain rice for a full minute. When does it start to taste sweet?</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Pick up three packets at home or in a shop: a biscuit, a ketchup, a "health" drink powder. Find "Sugars" per 100 g. Divide by 4 to get teaspoons.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Count your free sugar for one full day with the counter in Chapter 5. Were you under 25 g? Under 50 g?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Cut your chai sugar by half a teaspoon this week. Notice: after about a week, does the old chai start to taste too sweet?</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Table sugar (sucrose) is made of which two smaller sugars?</summary><p>One glucose and one fructose, joined by an oxygen bridge. Your gut cuts the bridge before the two pieces enter your blood.</p></details>
+  <details><summary>2. All the glucose in your blood is about how much sugar?</summary><p>About one teaspoon. 5 litres of blood &times; 0.9 g per litre = about 4.5 g.</p></details>
+  <details><summary>3. What does insulin do, and what goes wrong in type 2 diabetes?</summary><p>Insulin lets glucose move from the blood into muscle, liver and fat cells. In type 2, insulin is made but the cells respond poorly, so sugar stays high in the blood.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 39, Spices):</b></p>
+  <details><summary>4. Why does a cold chilli still feel hot?</summary><p>Capsaicin sticks to the heat sensor (TRPV1) and lowers the temperature at which it opens. Normal mouth warmth is then enough to fire it, so the brain feels burning.</p></details>
+  <details><summary>5. Why do milk or curd stop chilli burn better than water?</summary><p>Capsaicin is oily and does not dissolve in water. The fat in milk and curd dissolves it, and milk protein (casein) grabs it, so it gets washed away.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 33, Flight):</b></p>
+  <details><summary>6. In one line: how does a wing make lift?</summary><p>It bends the air downwards, using low pressure on top and a bit higher pressure below. Pushing air down pushes the wing up.</p></details>
+  <details><summary>7. Why is taking off from Leh on a warm afternoon hard?</summary><p>The air there is thin, and warm air is thinner still. Less air means less lift and less engine push. The plane must run faster and longer, or carry less weight.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 10, Interest rates and RBI):</b></p>
+  <details><summary>8. What is the repo rate, in one sentence?</summary><p>The rate at which the RBI lends money to banks for one night, with government bonds kept as a guarantee.</p></details>
+  <details><summary>9. Name the steps from "RBI raises repo" to "inflation falls".</summary><p>Banks' cost of money rises. Loan and FD rates rise. People and companies borrow and spend less, and save more. Shops cannot raise prices as easily. Inflation slows, after about a year or more.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: why rice turns sweet, what sucrose is, how a sweetener can be sweet with no calories, what insulin does, and how much free sugar is too much.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Rice turns sweet because..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 38, fermentation:</b> microbes eat sugar too. Yeast turns it into gas and alcohol. Lactic bacteria turn milk sugar into the sour taste of curd.</li>
+    <li><b>Day 19, heart and blood:</b> blood carries glucose to every cell. High sugar for years damages blood vessels, which is why diabetes hurts the eyes, kidneys and heart.</li>
+    <li><b>Week 1, cars:</b> molasses from sugar mills becomes ethanol. It is blended into the petrol in your car.</li>
+    <li><b>Tomorrow, cooking chemistry:</b> heat sugar in a pan and it turns brown and bitter-sweet. Why do caramel, toast and a seared paneer all go brown?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">The sugar family</caption>
+        <thead><tr><th>Sugar</th><th>Made of</th><th>Found in</th></tr></thead>
+        <tbody>
+          <tr><td>Glucose</td><td>1 piece</td><td>Blood, honey, glucose powder</td></tr>
+          <tr><td>Fructose</td><td>1 piece</td><td>Fruit, honey</td></tr>
+          <tr><td>Sucrose</td><td>glucose + fructose</td><td>Table sugar, gur, cane, beet</td></tr>
+          <tr><td>Lactose</td><td>glucose + galactose</td><td>Milk</td></tr>
+          <tr><td>Maltose</td><td>glucose + glucose</td><td>Sprouted grain, chewed starch</td></tr>
+          <tr><td>Starch</td><td>hundreds of glucose</td><td>Rice, wheat, potato</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">How sweet (table sugar = 1, typical)</caption>
+        <thead><tr><th>Sweetener</th><th>Sweetness</th><th>kcal per g</th></tr></thead>
+        <tbody>
+          <tr><td>Lactose</td><td class="mono">0.2</td><td class="mono">4</td></tr>
+          <tr><td>Glucose</td><td class="mono">0.75</td><td class="mono">4</td></tr>
+          <tr><td>Sucrose</td><td class="mono">1</td><td class="mono">4</td></tr>
+          <tr><td>Fructose</td><td class="mono">1.2 to 1.8</td><td class="mono">4</td></tr>
+          <tr><td>Aspartame</td><td class="mono">~200</td><td class="mono">4 (tiny amounts)</td></tr>
+          <tr><td>Stevia (reb A)</td><td class="mono">200 to 300</td><td class="mono">0</td></tr>
+          <tr><td>Sucralose</td><td class="mono">~600</td><td class="mono">0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Blood sugar (fasting):</b> about 70 to 99 mg/dL is normal. 100 to 125 is prediabetes. 126 or more, on two tests, is diabetes.</li>
+      <li><b>2 hours after a 75 g glucose drink:</b> under 140 is normal. 200 or more means diabetes.</li>
+      <li><b>WHO free sugars:</b> under 10% of energy (about 50 g), ideally under 5% (about 25 g, 6 tsp).</li>
+      <li><b>Sugar factory:</b> 100 kg cane gives about 10 kg sugar, 30 kg bagasse and 4 kg molasses.</li>
+      <li><b>Labels:</b> grams of sugar &divide; 4 = teaspoons.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://who.int/news/item/04-03-2015-who-calls-on-countries-to-reduce-sugars-intake-among-adults-and-children">WHO (2015): WHO calls on countries to reduce sugars intake</a></li>
+      <li><a href="https://gulfnews.com/world/asia/india/india-study-estimates-11-of-population-or-101-million-is-diabetic-1.96302385">ICMR-INDIAB study (2023): 101 million Indians with diabetes</a></li>
+      <li><a href="https://www.angelone.in/news/isma-lowers-net-sugar-production-estimate-over-8-lakh-tons-to-264-lakh-tons-in-2024-25">ISMA: India's net sugar production estimate for 2024-25</a></li>
+      <li><a href="https://www.ted.com/talks/nicole_avena_how_sugar_affects_the_brain">TED-Ed: How sugar affects the brain</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="039-spices.html">&larr; Day 39: Spices</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 41, Cooking chemistry (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl40-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function press(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+
+  // Progress bar
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gBtns = document.querySelectorAll('#guess button'), guessOut = document.getElementById('guessOut');
+  gBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Rice is mostly <b>starch</b>, a long chain of glucose. Your spit has an enzyme that cuts the chain into small sugar pieces. Small pieces taste sweet. Digestion starts in your mouth. Chapter 1 shows how.';
+    });
+  });
+
+  // ---------- Chapter 1: chew the starch chain ----------
+  var chain = document.getElementById('chain'), chewed = false;
+  for (var ci = 0; ci < 14; ci++) chain.appendChild(document.createElement('i'));
+  document.getElementById('chewBtn').addEventListener('click', function () {
+    chewed = !chewed; chain.classList.toggle('cut', chewed);
+    this.textContent = chewed ? 'Reset' : 'Chew (add amylase)';
+    document.getElementById('chewOut').textContent = chewed ? 'Cut into 7 two-glucose pieces (maltose). Now they taste sweet.' : 'A starch chain: too big to taste.';
+  });
+
+  // ---------- Chapter 1: 3D sucrose ----------
+  var STEPS = [
+    { key: 'gring', t: 'The glucose ring', d: 'Five carbon atoms and one oxygen, joined in a six-sided ring. This is the glucose half. It is the fuel every cell in your body can burn.', w: 'Without it: your brain would have no quick fuel. It uses about 120 g of glucose a day.' },
+    { key: 'fring', t: 'The fructose ring', d: 'Four carbons and one oxygen, in a five-sided ring. This is the fructose half, the fruit sugar. It tastes sweeter than glucose, and the liver handles most of it.', w: 'Without it: table sugar would taste less sweet, more like glucose powder.' },
+    { key: 'bridge', t: 'The oxygen bridge', d: 'One oxygen atom links the two rings. This is what makes it sucrose and not just two loose sugars.', w: 'Without it: you would have glucose and fructose floating apart, like in honey. Your gut has an enzyme (sucrase) that cuts exactly this bridge.' },
+    { key: 'arm', t: 'Side arms', d: 'Three extra carbons stick out from the rings. Each one holds an OH group at its end. They give the molecule its exact shape.', w: 'Without them: the shape would not fit the sweet lock on your tongue in the same way.' },
+    { key: 'oh', t: 'OH groups: the water lovers', d: 'Eight OH groups (oxygen plus hydrogen) point out all around. Water molecules grab them. That pulls each sugar molecule away into the water.', w: 'Without them: sugar would not dissolve. It would sit in your chai like wax.' },
+    { key: 'h', t: 'Hydrogens on the carbons', d: 'Fourteen small hydrogen atoms fill the last spaces on the carbons. Now every carbon has four bonds. The molecule is complete: C12H22O11.', w: 'Without them: the carbons would be unstable and would grab anything nearby.' }
+  ];
+  var INFO = {
+    gring: 'Glucose ring: five carbons and one oxygen. The body\u2019s main fuel.',
+    fring: 'Fructose ring: four carbons and one oxygen. Fruit sugar, extra sweet.',
+    bridge: 'Oxygen bridge: joins glucose and fructose. Your gut cuts it.',
+    arm: 'Side arm: an extra carbon holding an OH group.',
+    oh: 'OH group: grabs water, so sugar dissolves.',
+    h: 'Hydrogen: fills the last bond on a carbon.'
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null;
+  var stepbar = document.getElementById('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = document.getElementById('cap');
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Now drag to turn it, slide "digest" to cut it, and tap any atom to see what it is.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (e, idx) { e.classList.toggle('on', idx < step); });
+    document.getElementById('prevBtn').disabled = step <= 1;
+    document.getElementById('nextBtn').disabled = step >= N;
+  }
+  var splitIn = document.getElementById('split'), splitNote = document.getElementById('splitNote'), splitNoteBase = splitNote.textContent;
+  function splitText(s) {
+    document.getElementById('splitVal').textContent = Math.round(s * 100);
+    splitNote.textContent = s === 0 ? splitNoteBase : s < 1 ? 'Sucrase, an enzyme in your small intestine, adds one water molecule at the bridge and cuts it.' : 'Cut. One glucose and one fructose. Only these small single sugars can pass through your gut wall into your blood.';
+  }
+
+  function init3D() {
+    var stage = document.getElementById('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var keyL = new THREE.DirectionalLight(0xffffff, 0.85); keyL.position.set(4, 8, 9); scene.add(keyL);
+    var fillL = new THREE.DirectionalLight(0xffffff, 0.35); fillL.position.set(-6, -2, 5); scene.add(fillL);
+    var pivot = new THREE.Group(); scene.add(pivot);
+    var tilt = new THREE.Group(); tilt.rotation.x = 0.35; pivot.add(tilt);
+    var mol = new THREE.Group(); tilt.add(mol);
+    var baseY = 0.15; pivot.rotation.y = baseY;
+
+    // 1 unit = 1 angstrom (0.1 nm). Bond lengths: C-C 1.53, C-O 1.43, O-H 0.96, C-H 1.09.
+    var V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
+    var Z = V(0, 0, 1);
+    var PARTS = {
+      gring:  { step: 1, col: 0x3f8fc0 },
+      fring:  { step: 2, col: 0xe3a53a },
+      bridge: { step: 3, col: 0xd9603b },
+      arm:    { step: 4, col: 0x8e6bbf },
+      oh:     { step: 5, col: 0x2e9e6a },
+      h:      { step: 6, col: 0xc9d0d6 }
+    };
+    var REAL = { C: 0x3a3d42, O: 0xe03a2f, H: 0xf4f6f8, B: 0x9aa3ad };
+    Object.keys(PARTS).forEach(function (k) {
+      PARTS[k].mats = {};
+      ['C', 'O', 'H', 'B'].forEach(function (e) { PARTS[k].mats[e] = new THREE.MeshStandardMaterial({ color: PARTS[k].col, roughness: 0.45, metalness: 0.05 }); });
+    });
+    var RAD = { C: 0.36, O: 0.34, H: 0.22 };
+    var sphere = new THREE.SphereGeometry(1, 20, 14), cyl = new THREE.CylinderGeometry(0.1, 0.1, 1, 10);
+    var meshes = [];
+    function atom(key, side, e, p) {
+      var m = new THREE.Mesh(sphere, PARTS[key].mats[e]);
+      m.scale.setScalar(RAD[e]); m.position.copy(p);
+      m.userData = { key: key, side: side, base: p.clone(), el: e }; mol.add(m); meshes.push(m); return p;
+    }
+    function bond(key, side, a, b) {
+      var d = b.clone().sub(a), len = d.length();
+      var m = new THREE.Mesh(cyl, PARTS[key].mats.B);
+      m.scale.set(1, len, 1);
+      m.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
+      var mid = a.clone().add(b).multiplyScalar(0.5); m.position.copy(mid);
+      m.userData = { key: key, side: side, base: mid.clone(), el: 'B' }; mol.add(m); meshes.push(m);
+    }
+    function along(p, dir, len) { return p.clone().add(dir.clone().normalize().multiplyScalar(len)); }
+    function oh(side, c, dir, hTwist) {
+      var o = along(c, dir, 1.43); atom('oh', side, 'O', o); bond('oh', side, c, o);
+      var h = along(o, dir.clone().normalize().add(hTwist), 0.96); atom('oh', side, 'H', h); bond('oh', side, o, h);
+    }
+    function hyd(side, c, dir) { var h = along(c, dir, 1.09); atom('h', side, 'H', h); bond('h', side, c, h); }
+    function ring(center, R, angles, pucker, names) {
+      var pts = {};
+      angles.forEach(function (a, k) { var r = a * Math.PI / 180; pts[names[k]] = V(center.x + Math.cos(r) * R, center.y + Math.sin(r) * R, pucker[k]); });
+      return pts;
+    }
+    function radial(center, p) { return V(p.x - center.x, p.y - center.y, 0).normalize(); }
+    function up(center, p, s) { return radial(center, p).multiplyScalar(0.75).add(Z.clone().multiplyScalar(s)); }
+
+    // Glucose ring (pyranose): C1 points right towards the bridge
+    var gc = V(-2.75, 0.1, 0);
+    var G = ring(gc, 1.47, [0, -60, -120, 180, 120, 60], [0.25, -0.25, 0.25, -0.25, 0.25, -0.25], ['C1', 'C2', 'C3', 'C4', 'C5', 'O5']);
+    var gOrder = ['C1', 'C2', 'C3', 'C4', 'C5', 'O5'];
+    gOrder.forEach(function (n, k) { atom('gring', 'G', n[0] === 'O' ? 'O' : 'C', G[n]); bond('gring', 'G', G[n], G[gOrder[(k + 1) % 6]]); });
+    // Bridge oxygen
+    var bO = along(G.C1, V(1, -0.35, 0.35), 1.43);
+    atom('bridge', 'B', 'O', bO); bond('bridge', 'B', G.C1, bO);
+    // Fructose ring (furanose): C2 is the left corner, joined to the bridge
+    var fC2 = along(bO, V(1, 0.3, -0.3), 1.43);
+    var fc = V(fC2.x + 1.25, fC2.y, 0);
+    var F = ring(fc, 1.25, [180, 108, 36, -36, -108], [fC2.z, 0.35, 0, 0, 0], ['C2', 'C3', 'C4', 'C5', 'O5']);
+    var fOrder = ['C2', 'C3', 'C4', 'C5', 'O5'];
+    fOrder.forEach(function (n, k) { atom('fring', 'F', n[0] === 'O' ? 'O' : 'C', F[n]); bond('fring', 'F', F[n], F[fOrder[(k + 1) % 5]]); });
+    bond('bridge', 'B', bO, F.C2);
+
+    var tw = V(0, 0, 0.9), tw2 = V(0, 0, -0.9);
+    // Glucose groups
+    hyd('G', G.C1, up(gc, G.C1, -1).add(V(0, -0.4, 0)));
+    oh('G', G.C2, up(gc, G.C2, 1), V(0.6, 0, 0)); hyd('G', G.C2, up(gc, G.C2, -1));
+    oh('G', G.C3, up(gc, G.C3, -1), V(-0.6, 0, 0)); hyd('G', G.C3, up(gc, G.C3, 1));
+    oh('G', G.C4, up(gc, G.C4, 1), V(0, -0.7, 0)); hyd('G', G.C4, up(gc, G.C4, -1));
+    var g6 = along(G.C5, up(gc, G.C5, 0.9), 1.53); atom('arm', 'G', 'C', g6); bond('arm', 'G', G.C5, g6);
+    hyd('G', G.C5, up(gc, G.C5, -1));
+    oh('G', g6, V(-0.2, 1, 0.3), V(0.6, 0, 0)); hyd('G', g6, V(-1, 0.1, 0.4)); hyd('G', g6, V(0.3, 0.2, 1));
+    // Fructose groups
+    var f1 = along(F.C2, V(-0.2, 0.55, 1), 1.53); atom('arm', 'F', 'C', f1); bond('arm', 'F', F.C2, f1);
+    oh('F', f1, V(-0.6, 0.8, 0.2), V(-0.6, 0, 0)); hyd('F', f1, V(0.4, 0.2, 1)); hyd('F', f1, V(-0.9, -0.2, 0.6));
+    oh('F', F.C3, up(fc, F.C3, -1), V(0, 0.7, 0)); hyd('F', F.C3, up(fc, F.C3, 1));
+    oh('F', F.C4, up(fc, F.C4, 1), V(0.6, 0.3, 0)); hyd('F', F.C4, up(fc, F.C4, -1));
+    var f6 = along(F.C5, up(fc, F.C5, -0.6), 1.53); atom('arm', 'F', 'C', f6); bond('arm', 'F', F.C5, f6);
+    hyd('F', F.C5, up(fc, F.C5, 1));
+    oh('F', f6, V(0.9, -0.5, 0.2), V(0, -0.7, 0)); hyd('F', f6, V(-0.3, -1, 0.2)); hyd('F', f6, V(0.2, -0.3, -1));
+    // Centre the molecule
+    mol.position.x = -(gc.x + fc.x) / 2;
+
+    var real = false, splitK = 0;
+    function setColours() {
+      Object.keys(PARTS).forEach(function (k) { var p = PARTS[k]; Object.keys(p.mats).forEach(function (e) { p.mats[e].color.setHex(real ? REAL[e] : p.col); }); });
+    }
+    function setSplit() {
+      meshes.forEach(function (m) {
+        var off = m.userData.side === 'G' ? -2.4 * splitK : m.userData.side === 'F' ? 2.4 * splitK : 0;
+        m.position.set(m.userData.base.x + off, m.userData.base.y, m.userData.base.z);
+      });
+      var bm = PARTS.bridge.mats; Object.keys(bm).forEach(function (e) { bm[e].transparent = splitK > 0; bm[e].opacity = 1 - splitK; bm[e].depthWrite = splitK === 0; });
+    }
+    function eachMat(k, fn) { var p = PARTS[k]; Object.keys(p.mats).forEach(function (e) { fn(p.mats[e]); }); }
+    var fadeKeys = null, fadeStart = 0;
+    function applyStep(animate) {
+      meshes.forEach(function (m) { m.visible = PARTS[m.userData.key].step <= step; });
+      Object.keys(PARTS).forEach(function (k) { eachMat(k, function (mt) { mt.emissive.setHex(0); if (k !== 'bridge' || splitK === 0) { mt.opacity = 1; mt.transparent = false; } }); });
+      fadeKeys = null;
+      if (animate && !reduced) {
+        fadeKeys = Object.keys(PARTS).filter(function (k) { return PARTS[k].step === step; }); fadeStart = performance.now();
+        fadeKeys.forEach(function (k) { eachMat(k, function (mt) { mt.transparent = true; mt.opacity = 0; }); });
+      }
+      selected = null; showCaption();
+    }
+    // Camera: zoomed on the glucose ring for part 1, then the whole molecule
+    var camT = V(0, 0, 0), camD = 14, curT = V(0, 0, 0), curD = 14, aspect = 1;
+    function camGoal() {
+      var gx = gc.x + mol.position.x - 2.4 * splitK;
+      if (step === 1) { camT.set(gx, 0, 0); camD = 9.5; }
+      else { camT.set(0, 0.5, 0); camD = 17.5 + 6.5 * splitK; }
+      if (aspect < 1.1) camD *= 1.12 / Math.max(0.75, aspect);
+    }
+    function placeCam() { camera.position.set(curT.x + 0.4, curT.y + 1.6, curD); camera.lookAt(curT); }
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(440, Math.max(270, w * 0.8)));
+      renderer.setSize(w, h); aspect = w / h; camera.aspect = aspect; camera.updateProjectionMatrix();
+      camGoal(); curT.copy(camT); curD = camD; placeCam();
+    }
+    window.addEventListener('resize', size); size();
+
+    var cv = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    cv.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) { if (!down) return; down = false; if (moved < 6 && e.target === cv) pick(e); });
+    window.addEventListener('pointercancel', function () { down = false; });
+    var ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+    function pick(e) {
+      var r = cv.getBoundingClientRect();
+      v2.x = ((e.clientX - r.left) / r.width) * 2 - 1; v2.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v2, camera);
+      var hits = ray.intersectObjects(meshes, false).filter(function (h) { return h.object.visible && !(h.object.userData.key === 'bridge' && splitK > 0.6); });
+      var hit = hits[0];
+      Object.keys(PARTS).forEach(function (k) { eachMat(k, function (mt) { mt.emissive.setHex(0); }); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      eachMat(selected, function (mt) { mt.emissive.setHex(0x6a4500); });
+      showCaption();
+    }
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); camGoal(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); camGoal(); } });
+    var realBtn = document.getElementById('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    splitIn.addEventListener('input', function () { splitK = +splitIn.value / 100; splitText(splitK); setSplit(); camGoal(); });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.35;
+      var k = reduced ? 1 : 0.08;
+      curT.lerp(camT, k); curD += (camD - curD) * k; placeCam();
+      if (fadeKeys) {
+        var f = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeKeys.forEach(function (key) { eachMat(key, function (mt) { mt.opacity = f; mt.emissive.setRGB(0.45 * glow, 0.3 * glow, 0); }); });
+        if (t - fadeStart > 1400) {
+          fadeKeys.forEach(function (key) { eachMat(key, function (mt) { mt.opacity = 1; mt.transparent = false; mt.emissive.setHex(0); }); });
+          fadeKeys = null; setSplit();
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    setColours(); setSplit(); applyStep(false); camGoal(); curT.copy(camT); curD = camD; placeCam();
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '<div class="fail">The 3D molecule could not load on this device. Use the steps below: each one describes the next part.</div>';
+    document.getElementById('realBtn').disabled = true;
+    splitIn.addEventListener('input', function () { splitText(+splitIn.value / 100); });
+    document.getElementById('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    document.getElementById('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 2: sweeteners ----------
+  var SW = [
+    { n: 'Table sugar', s: 1, k: 4, note: 'Sucrose, from cane. The standard everything else is compared with.' },
+    { n: 'Glucose powder', s: 0.75, k: 4, note: 'Less sweet than sugar, so you need more for the same taste. Same calories per gram, so more calories overall.' },
+    { n: 'Lactose', s: 0.2, k: 4, note: 'Milk sugar is only about one-fifth as sweet. That is why milk does not taste sugary, even with about 5 g of lactose in every 100 mL.' },
+    { n: 'Fructose', s: 1.7, k: 4, note: 'Fruit sugar is the sweetest natural sugar, especially when cold. You need less, but the liver has to handle all of it.' },
+    { n: 'Aspartame', s: 200, k: 4, note: 'Made of two amino acids, the parts of protein. It has calories like protein, but you need so little that it adds almost none.' },
+    { n: 'Stevia', s: 250, k: 0, note: 'From the leaves of a South American plant. Some people notice a slightly bitter, liquorice-like aftertaste.' },
+    { n: 'Sucralose', s: 600, k: 0, note: 'Made from sugar by swapping three OH groups for chlorine. It fits the sweet lock but the body does not burn it.' }
+  ];
+  var swBtnsBox = document.getElementById('swBtns'), sw = 0, tsp = document.getElementById('tsp');
+  SW.forEach(function (o, idx) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = o.n; b.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
+    b.addEventListener('click', function () { sw = idx; press(swBtnsBox.querySelectorAll('button'), b); updateSw(); });
+    swBtnsBox.appendChild(b);
+  });
+  function updateSw() {
+    var o = SW[sw], t = +tsp.value, g = t * 4 / o.s, kcal = g * o.k;
+    document.getElementById('tspVal').textContent = t;
+    document.getElementById('swG').textContent = g === 0 ? '0 g' : g >= 1 ? g.toFixed(g < 10 ? 1 : 0) + ' g' : Math.round(g * 1000) + ' mg';
+    document.getElementById('swK').textContent = kcal < 1 && kcal > 0 ? '<1' : Math.round(kcal);
+    var as;
+    if (g === 0) as = 'nothing';
+    else if (g >= 2) as = (g / 4).toFixed(1).replace(/\.0$/, '') + ' teaspoons';
+    else if (g >= 0.2) as = 'a small pinch';
+    else { var rg = g / 0.02; as = rg < 1 ? 'less than 1 rice grain, by weight' : 'about ' + Math.round(rg) + ' rice grains, by weight'; }
+    document.getElementById('swAs').textContent = as;
+    document.getElementById('swNote').textContent = o.note;
+  }
+  tsp.addEventListener('input', updateSw); updateSw();
+
+  // ---------- Chapter 3: factory ----------
+  var FAC = [
+    ['1. Cane from the field', 'Cane grows for about a year. Farmers cut it and rush it to the mill, because cut cane starts losing sugar within a day. 100 kg of cane holds about 10 to 14 kg of sucrose.', ''],
+    ['2. The crusher', 'Heavy steel rollers squeeze the cane. Sweet juice runs out. The dry fibre left behind is called bagasse.', 'Without bagasse: the mill would need coal. Instead it burns bagasse in its own boilers for steam and electricity.'],
+    ['3. The cleaner', 'The juice is green and muddy. Lime (chuna) is added and the juice is heated. Mud and wax stick together and sink. Clear yellow juice flows on.', 'Without it: the sugar would be brown, cloudy and full of soil.'],
+    ['4. The boiler', 'The juice boils in a row of tanks until most of the water is gone. It becomes a thick golden syrup.', 'Gur route: in a village, juice is boiled in an open pan until it sets solid. Nothing is removed, so the molasses stays in. That is gur (jaggery).'],
+    ['5. Crystals and the spinner', 'Tiny sugar seed crystals go into the syrup in a vacuum pan. Low pressure lets it boil at a lower heat, so the sugar does not burn. The crystals grow. A spinner, like a washing-machine drum, throws off the dark syrup. That leftover is molasses. About 10 kg of white sugar is left.', 'Without the spinner: you would get sticky brown lumps, not dry white crystals.'],
+    ['6. Molasses becomes fuel', 'Yeast eats the sugar left in the molasses and makes ethanol (Day 38). India mixes this ethanol into petrol. In 2025 India reached about 20% ethanol in petrol (E20).', 'Nothing is wasted: sugar to eat, bagasse to burn, molasses to fuel cars.']
+  ];
+  var fStep = 0, facCap = document.getElementById('facCap'), stations = document.querySelectorAll('#factory .station');
+  function showFac() {
+    stations.forEach(function (s) {
+      var n = +s.getAttribute('data-s'), r = s.querySelector('rect');
+      s.style.opacity = n <= fStep ? 1 : 0.25;
+      if (r) r.setAttribute('stroke-width', n === fStep ? 4 : 1.5);
+    });
+    var f = FAC[fStep];
+    facCap.innerHTML = '<span class="small">Stop ' + (fStep + 1) + ' of 6</span><span class="t">' + f[0] + '</span><span>' + f[1] + '</span>' + (f[2] ? '<span class="w">' + f[2] + '</span>' : '');
+    document.getElementById('fPrev').disabled = fStep <= 0;
+    document.getElementById('fNext').disabled = fStep >= 5;
+  }
+  document.getElementById('fNext').addEventListener('click', function () { if (fStep < 5) { fStep++; showFac(); } });
+  document.getElementById('fPrev').addEventListener('click', function () { if (fStep > 0) { fStep--; showFac(); } });
+  showFac();
+
+  // ---------- Chapter 4: blood sugar curve ----------
+  var FOODS = [
+    { n: 'Glucose drink (50 g)', gi: 100, c: 50 },
+    { n: 'Cold drink, 250 mL', gi: 63, c: 26 },
+    { n: 'Plate of white rice', gi: 73, c: 56 },
+    { n: '2 chapatis', gi: 62, c: 30 },
+    { n: 'Bowl of dal', gi: 32, c: 20 },
+    { n: 'An apple', gi: 36, c: 15 }
+  ];
+  var food = 2, poor = false, portion = document.getElementById('portion'), foodBox = document.getElementById('foodBtns');
+  FOODS.forEach(function (f, idx) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = f.n; b.setAttribute('aria-pressed', idx === food ? 'true' : 'false');
+    b.addEventListener('click', function () { food = idx; press(foodBox.querySelectorAll('button'), b); drawCurve(); });
+    foodBox.appendChild(b);
+  });
+  var bodyBtns = document.querySelectorAll('#bodyBtns button');
+  bodyBtns.forEach(function (b) { b.addEventListener('click', function () { poor = b.getAttribute('data-b') === '1'; press(bodyBtns, b); drawCurve(); }); });
+  var X0 = 40, X1 = 350, Y0 = 170, Y1 = 10, TMAX = 180, GMIN = 60, GMAX = 260;
+  function sx(t) { return X0 + (t / TMAX) * (X1 - X0); }
+  function sy(g) { return Y0 - (Math.min(GMAX, Math.max(GMIN, g)) - GMIN) / (GMAX - GMIN) * (Y0 - Y1); }
+  var grid = document.getElementById('bGrid');
+  [100, 140, 200, 250].forEach(function (g) {
+    el('line', { x1: X0, x2: X1, y1: sy(g), y2: sy(g), stroke: g === 140 || g === 200 ? 'var(--warn)' : 'var(--line)', 'stroke-dasharray': g === 140 || g === 200 ? '4 4' : '' }, grid);
+    var tx = el('text', { x: X0 - 4, y: sy(g) + 3, 'text-anchor': 'end' }, grid); tx.textContent = g;
+  });
+  [0, 30, 60, 90, 120, 150, 180].forEach(function (t) { var tx = el('text', { x: sx(t), y: 186, 'text-anchor': 'middle' }, grid); tx.textContent = t; });
+  function drawCurve() {
+    var f = FOODS[food], p = +portion.value, gl = f.gi * f.c * p / 100;
+    document.getElementById('portVal').textContent = p;
+    var base = poor ? 110 : 90, tp = (poor ? 1.6 : 1) * (30 + (100 - f.gi) * 0.4), rise = gl * (poor ? 2.2 : 1.0);
+    function g(t) { var u = t / tp; return base + rise * u * Math.exp(1 - u); }
+    var d = '';
+    for (var t = 0; t <= TMAX; t += 3) d += (t ? ' L' : 'M') + sx(t).toFixed(1) + ',' + sy(g(t)).toFixed(1);
+    document.getElementById('bCurve').setAttribute('d', d);
+    var pk = document.getElementById('bPeak'); pk.setAttribute('cx', sx(tp).toFixed(1)); pk.setAttribute('cy', sy(g(tp)).toFixed(1));
+    var max = g(tp), two = g(120);
+    document.getElementById('bGL').textContent = Math.round(gl);
+    document.getElementById('bMax').textContent = Math.round(max);
+    document.getElementById('b2h').textContent = Math.round(two);
+    var st = document.getElementById('bStatus');
+    if (two >= 200) { st.className = 'status bad'; st.textContent = 'At 2 hours it is still ' + Math.round(two) + '. Over 200 two hours after a glucose drink is how doctors diagnose diabetes. Insulin is not clearing the sugar.'; }
+    else if (two >= 140) { st.className = 'status bad'; st.textContent = 'Still ' + Math.round(two) + ' at 2 hours. Sugar stays high for a long time. This is what prediabetes and type 2 diabetes look like.'; }
+    else if (max >= 160) { st.className = 'status bad'; st.textContent = 'A big, fast spike to ' + Math.round(max) + ', peaking at about ' + Math.round(tp) + ' minutes. Insulin brings it back, but large spikes every day make the body work hard.'; }
+    else { st.className = 'status ok'; st.textContent = 'Peak ' + Math.round(max) + ' at about ' + Math.round(tp) + ' minutes, back near normal by 2 hours. Insulin is doing its job.'; }
+  }
+  portion.addEventListener('input', drawCurve); drawCurve();
+
+  // ---------- Chapter 5: daily counter ----------
+  var ITEMS = [
+    ['Chai, 2 tsp sugar', 8], ['Cold drink, 250 mL', 26], ['Packed fruit drink, 200 mL', 24], ['4 cream biscuits', 14],
+    ['1 gulab jamun', 15], ['Ketchup, 1 tbsp', 4], ['Flavoured yogurt cup', 12], ['Chocolate bar, 40 g', 20], ['Chocolate cereal bowl', 9], ['A whole apple', 0]
+  ];
+  var counts = ITEMS.map(function () { return 0; }), cBox = document.getElementById('counter');
+  try { var saved = JSON.parse(store.get(P + 'counts') || 'null'); if (saved && saved.length === ITEMS.length) counts = saved; } catch (e) {}
+  var cBtns = [];
+  ITEMS.forEach(function (it, idx) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<span>' + it[0] + '</span><span class="g">' + (it[1] ? it[1] + ' g free sugar' : '0 g free sugar (fruit sugar)') + '</span><span class="n"></span>';
+    b.addEventListener('click', function () { counts[idx]++; updateCount(); });
+    cBox.appendChild(b); cBtns.push(b);
+  });
+  document.getElementById('m25').style.left = '25%'; document.getElementById('m50').style.left = '50%';
+  function updateCount() {
+    var total = 0;
+    counts.forEach(function (c, idx) { total += c * ITEMS[idx][1]; cBtns[idx].querySelector('.n').textContent = c ? '\u00D7 ' + c : ''; });
+    store.set(P + 'counts', JSON.stringify(counts));
+    document.getElementById('cG').textContent = total;
+    document.getElementById('cT').textContent = (total / 4).toFixed(1).replace(/\.0$/, '');
+    var fill = document.getElementById('mFill');
+    fill.style.width = Math.min(100, total) + '%';
+    fill.style.background = total > 50 ? 'var(--warn)' : total > 25 ? 'var(--accent)' : 'var(--good)';
+    var st = document.getElementById('cStatus');
+    if (total === 0) { st.className = 'status ok'; st.textContent = 'Nothing yet. Tap the things you ate or drank today.'; }
+    else if (total <= 25) { st.className = 'status ok'; st.textContent = 'Under 25 g. That meets even the stricter WHO goal.'; }
+    else if (total <= 50) { st.className = 'status ok'; st.textContent = 'Between 25 and 50 g. Within the WHO limit, but above the better goal of 25 g.'; }
+    else { st.className = 'status bad'; st.textContent = 'Over 50 g. That is more than the WHO limit for one day. Which single item gave you the most? Start there.'; }
+  }
+  document.getElementById('cReset').addEventListener('click', function () { counts = counts.map(function () { return 0; }); updateCount(); });
+  updateCount();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = document.getElementById('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
