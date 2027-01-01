@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance Day 1: The minimum due</title>
+<meta name="claude:search" content="Day 1 of a 45-day finance course for someone who knows the basics. It opens with a real case, a credit card bill where you only pay the minimum, asks you to answer before explaining, ties it to a Supreme Court ruling and RBI rules, then gives a 12-question placement check that tells you which blocks to skip. Sea blue, brown and magenta, built for a phone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eff2);--soft:light-dark(#4a5b64,#a9bcc4);
+--sea:light-dark(#bfe3ee,#143747);--brown:light-dark(#a8551b,#e39454);--mag:light-dark(#d6127e,#ff5fae);
+--card:light-dark(#ffffff,#122a36);--line:light-dark(#d9e2e0,#24414f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0 0 10px}
+h1{font-size:clamp(30px,6.5vw,48px)}h2{font-size:clamp(24px,5vw,32px)}h3{font-size:19px}
+p{margin:0 0 12px;max-width:62ch}
+.wrap{max-width:1000px;margin:0 auto;padding:0 18px}
+section{padding:36px 0;border-top:1px solid var(--line)}
+.hero{background:var(--sea);padding:24px 0 30px}
+.tag{font-size:14px;color:var(--soft);margin-bottom:6px}.hero .tag{color:var(--ink);opacity:.75}
+.m{color:var(--mag)}.b{color:var(--brown)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;align-items:start}
+.stmt{background:light-dark(#fff,#0f2531);border-radius:16px;padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.12);font-size:15px}
+.stmt .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.chip{width:42px;height:30px;border-radius:6px;background:linear-gradient(135deg,#e2c16b,#b8923a)}
+.stmt dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:0}
+.stmt dt{color:var(--soft)}.stmt dd{margin:0;font-weight:800;text-align:end}
+.stmt .tot{font-size:24px}.stmt .min{font-size:20px;color:var(--mag)}
+.fine{font-size:12px;color:var(--soft);margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+.q{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px}
+.q .row{margin-top:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px Overpass,sans-serif;min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-align:start}
+button.on{background:var(--ink);color:var(--bg)}
+button:disabled{cursor:default}
+button:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.fb{margin-top:10px}
+.fb.ok{border-left:4px solid var(--ink);padding-left:10px}
+.fb.no{border-left:4px solid var(--mag);padding-left:10px}
+.bar{height:30px;border-radius:6px;display:flex;overflow:hidden;background:var(--line)}
+.bar span{display:block;height:100%}
+.yr{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;font-size:15px;margin-bottom:10px}
+.yr small{display:block;color:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:6px 0}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.news{background:var(--card);border-radius:14px;padding:16px;border-top:6px solid var(--brown)}
+.news .when{font-size:13px;color:var(--soft);font-weight:600}
+.panel{background:var(--card);border-radius:14px;padding:16px}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:12px}
+.score div{background:var(--card);border-radius:12px;padding:12px}
+.score b{display:block;font-size:26px}
+.hide{display:none}
+details{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+summary{font-weight:800;cursor:pointer;min-height:32px}
+ol{margin:8px 0 0;padding-left:26px}li{margin-bottom:6px}
+li small{color:var(--soft);display:block;font-size:14px}
+li em{font-style:normal;color:var(--brown);font-weight:600}
+.note{font-size:14px;color:var(--soft)}
+a{color:var(--mag)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+ <div class="wrap">
+  <div class="tag">Finance · Day 1 of 45 · about 15 minutes · answer before you read</div>
+  <h1>The minimum due: what it really costs</h1>
+  <div class="two">
+   <div class="stmt" aria-label="Example credit card statement">
+    <div class="top"><b>Card statement · January</b><span class="chip"></span></div>
+    <dl>
+     <dt>Total amount due</dt><dd class="tot">₹50,000</dd>
+     <dt>Minimum amount due</dt><dd class="min">₹2,500</dd>
+     <dt>Payment due date</dt><dd>20 Jan</dd>
+     <dt>Finance charges</dt><dd>3.75% a month</dd>
+     <dt>GST on finance charges</dt><dd>18%</dd>
+    </dl>
+    <div class="fine">Example card. 3.75% a month is what SBI Card and HDFC Bank charge on standard cards (Upstox, Dec 2026). The 5% minimum is this example card's rule; yours may differ.</div>
+   </div>
+   <div>
+    <p>You pay only the minimum every month and stop using the card. Three questions. Answer first, then read.</p>
+    <p class="note">The case uses a made-up bill, not yours.</p>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main>
+<section><div class="wrap">
+ <h2>Case 1: answer these first</h2>
+ <div id="case"></div>
+</div></section>
+
+<section><div class="wrap">
+ <h2>Where your ₹2,500 goes</h2>
+ <p>Interest and GST on what's left come to ₹2,102 a month, so only ₹398 of the ₹2,500 reduces what you owe.</p>
+ <div class="bar" style="height:40px"><span style="width:84%;background:var(--mag)"></span><span style="width:16%;background:var(--brown)"></span></div>
+ <div class="key"><span><i style="background:var(--mag)"></i>₹2,102 interest and GST next month</span><span><i style="background:var(--brown)"></i>₹398 off the ₹50,000</span></div>
+ <h3 style="margin-top:24px">Three ways to clear the same ₹50,000</h3>
+ <div class="yr"><span>Minimum only</span><div><div class="bar"><span style="width:100%;background:var(--mag)"></span></div><small>About 30 years. ₹2.48 lakh in interest and GST.</small></div></div>
+ <div class="yr"><span>₹5,000 a month</span><div><div class="bar"><span style="width:3.6%;background:var(--brown)"></span></div><small>13 months. About ₹13,700 in interest and GST.</small></div></div>
+ <div class="yr"><span>₹10,000 a month</span><div><div class="bar"><span style="width:1.7%;background:var(--brown)"></span></div><small>6 months. About ₹5,000 in interest and GST.</small></div></div>
+ <p class="note">Bar length is time to clear. Assumes no new spending.</p>
+</div></section>
+
+<section><div class="wrap">
+ <h2>What happened in the real world</h2>
+ <div class="two">
+  <div class="news">
+   <div class="when">Supreme Court · 20 December 2024</div>
+   <h3>The 30% cap that was struck down</h3>
+   <p>In 2008 the consumer commission (NCDRC) had called 36% to 50% a year excessive and capped card interest at 30%. The Supreme Court set that aside. It said interest rates are the RBI's job, not the commission's, and that cardholders had agreed to the terms. So the 45% a year on this bill is legal.</p>
+  </div>
+  <div class="news">
+   <div class="when">RBI card rules · 2022</div>
+   <h3>What the RBI does protect</h3>
+   <p>Banks must set the minimum due so your balance never grows while you pay it. They can't charge interest on unpaid fees or taxes. Every statement must warn that paying only the minimum stretches repayment over years. And if any of last month's bill is unpaid, your interest-free period is gone.</p>
+  </div>
+ </div>
+</div></section>
+
+<section><div class="wrap">
+ <h2>One harder question</h2>
+ <div id="hard"></div>
+</div></section>
+
+<section><div class="wrap">
+ <h2>Take away</h2>
+ <p>If you ever carry a balance, stop using that card until it's cleared, and pay a fixed large amount instead of the minimum. A personal loan usually costs far less than 68% a year, so using one to clear card debt is often cheaper.</p>
+ <h3 style="margin-top:20px">Quick review from your Money week</h3>
+ <div id="review"></div>
+</div></section>
+
+<section><div class="wrap">
+ <h2>Placement check: 12 questions, 5 minutes</h2>
+ <p>This tells us which parts of the course you can skip. No penalty for guessing, but don't look things up.</p>
+ <div id="place"></div>
+ <div id="result" class="hide">
+  <div class="score" id="scores"></div>
+  <p style="margin-top:14px" id="advice"></p>
+  <div class="panel"><b>Send me this line</b> in the chat so I can set your starting point:<p id="line" style="margin:8px 0;font-weight:800"></p><button id="copy">Copy line</button> <span id="copied" class="note"></span></div>
+ </div>
+</div></section>
+
+<section><div class="wrap">
+ <h2>The route: 45 days</h2>
+ <p>Each day is a case like today's: a real document or decision, questions first, and a real event from India or abroad. The placement check decides what you skip.</p>
+ <div id="route"></div>
+ <p><a href="002-bank-fails.html">Next: Day 2, when a bank fails</a> · <a href="../index.html#finance">All lessons</a></p>
+ <p class="note" style="margin-top:14px">Sources for today: <a href="https://www.livelaw.in/top-stories/supreme-court-sets-aside-ncdrc-judgment-barring-banks-from-charging-more-than-30-interest-on-credit-card-dues-278969">LiveLaw on the Supreme Court ruling</a>, <a href="https://rbi.org.in/Scripts/NotificationUser.aspx?Id=12300&amp;Mode=0">RBI Master Direction on credit cards</a>, <a href="https://upstox.com/news/personal-finance/loans-and-credit/lowest-credit-card-interest-rates-in-india-2026-sbi-hdfc-axis-and-other-major-banks-compared/article-204612/">Upstox card rate comparison</a>.</p>
+</div></section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+function quiz(el,list,onAnswer){
+ el.innerHTML=list.map((q,i)=>`<div class="q"><b>${i+1}. ${q.q}</b><div class="row">${q.o.map((o,j)=>`<button data-i="${i}" data-j="${j}">${o}</button>`).join('')}</div><div class="fb hide" id="${el.id}f${i}"></div></div>`).join('');
+ el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  const i=+b.dataset.i,j=+b.dataset.j,q=list[i],ok=j===q.a;
+  el.querySelectorAll(`button[data-i="${i}"]`).forEach(x=>{x.disabled=true;x.classList.toggle('on',x===b)});
+  const f=$(el.id+'f'+i);
+  if(q.why!==undefined){f.className='fb '+(ok?'ok':'no');f.innerHTML=ok?'<b>Right.</b> '+(q.short||''):'<b>Answer: '+q.o[q.a]+'.</b> '+q.why}
+  onAnswer&&onAnswer(i,ok);
+ }));
+}
+
+quiz($('case'),[
+ {q:'Paying only the minimum each month, how long until the ₹50,000 is cleared?',o:['About 2 years','About 8 years','About 30 years'],a:2,short:'About 360 months, with ₹2.48 lakh paid in interest and GST on top of the ₹50,000.',why:'About 360 months. Each month the minimum shrinks along with the balance, so you never get ahead. You\'d pay ₹2.48 lakh in interest and GST on top of the ₹50,000.'},
+ {q:'You pay the ₹2,500 minimum. Roughly what will next month\'s bill be?',o:['₹47,500','₹49,600','₹52,000'],a:1,short:'₹47,500 left, plus ₹2,102 of interest and GST.',why:'₹47,500 is left after your payment. Interest of 3.75% on that is ₹1,781, and 18% GST on the interest adds ₹321. Your ₹2,500 payment cut the bill by only about ₹400.'},
+ {q:'The day after paying the minimum, you buy ₹2,000 of groceries on the same card. When does interest start on the groceries?',o:['After next month\'s due date','From the day you buy them'],a:1,short:'Once any of last month\'s bill is unpaid, the interest-free period is gone.',why:'Once any part of last month\'s bill is unpaid, the interest-free period is suspended, so new purchases start costing interest right away. This is in the RBI\'s card rules.'}
+]);
+
+quiz($('hard'),[{q:'Counting the 18% GST, what does 3.75% a month really cost you over a year?',o:['45%','53%','68%'],a:2,short:'3.75% plus GST is 4.425% a month, and that compounds to about 68% a year.',why:'Banks quote 45% (3.75% × 12). Add GST and it\'s 4.425% a month, and monthly compounding turns that into about 68% a year.'}]);
+
+quiz($('review'),[
+ {q:'Day 10: why is most of an early home loan EMI interest?',o:['Banks front-load interest by rule','Interest is charged on the balance, which is largest at the start'],a:1,short:'',why:'Interest is charged on what you still owe, which is biggest at the start.'},
+ {q:'Day 12: on the same fund, a direct plan versus a regular plan differs in:',o:['The stocks it holds','The expense ratio, because regular plans pay a distributor'],a:1,short:'',why:'Same portfolio. The regular plan pays distributor commission out of your returns.'}
+]);
+
+/* placement */
+const P=[
+ {b:0,q:'An endowment plan takes ₹30,000 a year for 20 years and pays ₹10 lakh at the end. Its yearly return is about:',o:['4.5%','8%','12%'],a:0},
+ {b:0,q:'₹10 lakh for 20 years at 12% before costs. A fund charging 1.5% a year versus one charging 0.2% leaves you poorer by about:',o:['₹2.6 lakh','₹19 lakh','₹50 lakh'],a:1},
+ {b:0,q:'Your health policy caps room rent at ₹5,000 a day and you take an ₹8,000 room. On many policies, what else gets cut?',o:['Only the extra ₹3,000 a day','Most of the bill, in the same 5,000 to 8,000 ratio','Nothing, if the total is within cover'],a:1},
+ {b:1,q:'The RBI cuts interest rates. Prices of bonds people already hold usually:',o:['Rise','Fall','Stay the same'],a:0},
+ {b:1,q:'A debt fund has a modified duration of 6. Rates rise by 1%. Its value moves by roughly:',o:['-1%','-6%','+6%'],a:1},
+ {b:1,q:'A company trades at a P/E of 60 while its industry averages 25. This usually means investors:',o:['Think it is cheap','Expect its profits to grow much faster','Expect it to pay high dividends'],a:1},
+ {b:2,q:'Where does most of a normal bank\'s profit come from?',o:['Account fees','The gap between loan rates and deposit rates','Trading shares'],a:1},
+ {b:2,q:'Why do banks want a high CASA ratio?',o:['Savings and current accounts are cheap money to lend out','The RBI rewards it with tax breaks','It raises the share price by rule'],a:0},
+ {b:2,q:'An insurer has a combined ratio of 110%. This means:',o:['It made a 10% underwriting profit','Claims and costs exceeded premiums, so it needs investment income','It holds 110% of required capital'],a:1},
+ {b:3,q:'Only 0.1% of card payments are fraud. A model that always says "not fraud" is 99.9% accurate. What\'s wrong?',o:['Nothing, 99.9% is excellent','It catches zero fraud; accuracy is the wrong measure here','It needs more training data'],a:1},
+ {b:3,q:'Why can\'t a bank just use the most accurate black-box model to approve loans?',o:['Accurate models are too slow','It must explain decisions and show it isn\'t unfairly biased','Black-box models aren\'t allowed to use numbers'],a:1},
+ {b:3,q:'What does India\'s Account Aggregator system do?',o:['Combines your bank accounts into one','Lets you share your financial data between regulated firms with your consent','Gives banks free access to everyone\'s data'],a:1}
+];
+const names=['Your money decisions','Markets','The finance industry','AI in finance'];
+const got=[0,0,0,0];let done=0;
+quiz($('place'),P.map(p=>({q:p.q,o:p.o,a:p.a})),(i,ok)=>{if(ok)got[P[i].b]++;if(++done===P.length)showResult()});
+function showResult(){
+ $('result').classList.remove('hide');
+ $('scores').innerHTML=names.map((n,i)=>`<div>${n}<b class="${got[i]===3?'':'m'}">${got[i]}/3</b><span class="note">${got[i]===3?'Skip to its case days':got[i]===2?'Go through it faster':'Do it fully'}</span></div>`).join('');
+ const weak=names.filter((n,i)=>got[i]<2);
+ $('advice').textContent=weak.length?'Spend the most time on: '+weak.join(', ')+'.':'You did well everywhere. We can move at a faster pace.';
+ $('line').textContent='Placement: money '+got[0]+'/3, markets '+got[1]+'/3, industry '+got[2]+'/3, AI '+got[3]+'/3';
+ $('result').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('line').textContent);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy didn\'t work here. Type the line instead.'}});
+
+/* route */
+const B=[
+['Your money decisions',[['The minimum due','Today','Supreme Court strikes down the 30% cap, 2024'],['Credit score internals','What bureaus see, and why enquiries and utilisation move it'],['Personal loan, card EMI or BNPL','The true cost of each','RBI raises risk weights on unsecured loans, Nov 2023'],['Prepay a loan or invest?','A break-even you can work out yourself'],['Floating home loans','How repo-linked resets stretch your tenure','The 2022 to 2023 rate hikes'],['Endowment, ULIP or term?','Working out the real return, like the placement question'],['Health insurance fine print','Room rent caps, co-pay, proportionate deduction'],['Old vs new tax regime','Finding your break-even','New regime becomes the default, Budget 2023'],['Capital gains','Holding periods, harvesting and set-off'],['Reading a fund factsheet','Every line on one real factsheet'],['Active funds vs index funds','What the data shows','SPIVA India scorecards'],['Debt funds and rate risk','Duration, credit risk and liquidity','Franklin Templeton shuts six debt funds, April 2020'],['EPF, PPF and NPS','Returns, lock-ins and tax side by side'],['Asset allocation','Choosing a mix and rebalancing it','What different mixes did in the March 2020 crash'],['Traps','Ponzi schemes, tip groups and F&O losses','SEBI\'s studies of F&O trader losses']]],
+['Markets with real data',[['How a trade settles','Exchange, broker, clearing corporation, T+1'],['Reading an annual report','P&L, balance sheet and cash flow of a real listed company'],['Ratios that matter','ROE, ROCE, debt to equity, margins'],['Valuation','P/E, EV/EBITDA and a first DCF'],['Accounting red flags','How faked numbers get caught','Satyam, 2009'],['IPOs','Pricing, anchor investors, listing day','LIC\'s IPO, 2022'],['Bonds','Yield, price and duration'],['The yield curve and the RBI','How policy rates move the whole curve','Repo hikes, 2022 to 2023'],['Futures and options','How they work and why most traders lose','SEBI\'s F&O rule changes, 2024'],['Short sellers','Their role in keeping markets honest','Hindenburg and Adani, 2023'],['Foreign money, the rupee and oil','Why the rupee moves'],['Crashes','What caused them and what followed','1992, 2008 and March 2020']]],
+['How the industry makes money',[['A bank\'s P&L','NIM, CASA and bad loans in a real bank\'s results'],['When a bank fails in India','How the RBI steps in','Yes Bank moratorium, March 2020'],['Bank runs abroad','Rates, bonds and panic','Silicon Valley Bank, March 2023'],['NBFCs','Lending outside banks, and what can break','IL&FS default, 2018, and DHFL'],['Card and UPI economics','MDR, interchange and who earns what'],['Payments regulation','What happens when the RBI steps in','Paytm Payments Bank, 2024'],['Insurers','Underwriting, float and combined ratio'],['Fund houses and brokers','How AMCs and discount brokers earn'],['Investment banking, PE and VC','Who funds companies at each stage'],['Regulators at work','RBI, SEBI, IRDAI and PFRDA through real orders'],['Account Aggregator and digital lending','The rules behind app-based loans'],['Crypto and the digital rupee','How India taxes and regulates them']]],
+['AI in finance',[['Credit underwriting with ML','Alternative data and the fairness problem'],['Fraud detection','Imbalanced data, precision and real-time scoring'],['Algorithmic trading','How machines trade and what can go wrong'],['LLMs in banking','KYC, documents and support, and where they fail'],['Model risk','What regulators expect you to explain'],['Capstone','Build a small tool that answers questions from a real annual report']]]];
+let d=0;$('route').innerHTML=B.map((b,i)=>{const s=d+1;const li=b[1].map(x=>`<li value="${++d}"><b>${x[0]}</b><small>${x[1]}</small>${x[2]?`<small><em>Real case:</em> ${x[2]}</small>`:''}</li>`).join('');return `<details${i===0?' open':''}><summary>${b[0]} <span class="note">Days ${s} to ${d}</span></summary><ol>${li}</ol></details>`}).join('');
+}
+</script>
+</body>
+</html>

@@ -56,6 +56,10 @@ p { margin: 0; max-width: 65ch; }
 .lesson:hover, .lesson:focus-visible { border-color: var(--accent); outline: none; }
 .lesson .d { font-family: var(--font-mono); font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #1C1F23; border-radius: 8px; padding: 6px 8px; text-align: center; min-width: 54px; }
 .lesson .q { color: var(--muted); font-size: 0.95rem; }
+.flesson { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.flesson:hover, .flesson:focus-visible { border-color: var(--accent); outline: none; }
+.flesson .d { font-family: var(--font-mono); font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #1C1F23; border-radius: 8px; padding: 6px 8px; text-align: center; min-width: 54px; }
+.flesson .q { color: var(--muted); font-size: 0.95rem; }
 .route { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
 .route li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 0.95rem; }
 .route li b { display: block; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); font-weight: 600; }
@@ -278,6 +282,21 @@ footer { color: var(--muted); font-size: 0.9rem; }
     </div>
   </section>
   <!-- LESSONS:END -->
+
+  <!-- FINANCE track: separate from the daily lessons above. Links use class flesson so the daily counter ignores them. -->
+  <section class="week" id="finance">
+    <div class="week-head"><h2>Finance track</h2><span>Days 1 to 2 of 45</span></div>
+    <div class="lessons">
+      <a class="flesson" href="finance/002-bank-fails.html">
+        <span class="d">Fin 2</span>
+        <span><h3>When a bank fails</h3><span class="q">Yes Bank froze in 2020. Who lost money, and why did the Supreme Court step in six years later?</span></span>
+      </a>
+      <a class="flesson" href="finance/001-minimum-due.html">
+        <span class="d">Fin 1</span>
+        <span><h3>The minimum due, plus placement check</h3><span class="q">Pay only the minimum on a ₹50,000 card bill. How long until it's cleared?</span></span>
+      </a>
+    </div>
+  </section>
 
   <section class="how">
     <h2>How each lesson works</h2>
