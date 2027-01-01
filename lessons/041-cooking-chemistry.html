@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 41: Cooking chemistry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Cooking chemistry lesson */
+.swatch { width: 100%; height: 70px; border-radius: 10px; border: 1px solid var(--line); transition: background .4s; }
+.bar2 { position: relative; height: 18px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.bar2 span { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent); transition: width .4s; }
+.starch g { transition: opacity .5s; }
+.bub { fill: var(--water); opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+  .swatch, .bar2 span, .starch g { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 41 of 365</span>
+    <span class="chip">Week 6: Food and drink</span>
+    <span class="chip">About 15 min</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>Why does heat make an egg hard but a potato soft?</h1>
+  <p class="lead">Today you will cook an egg with a slider, build a pressure cooker in 3D and make it whistle, brown a piece of paneer, and puff up a dhokla with real chemistry.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Put an egg and a potato in the same pot of boiling water. Wait 10 minutes.</p>
+  <p class="say">The egg comes out hard. The potato comes out soft. Same water. Same heat. Same time.</p>
+  <p class="say"><b>Why does heat do opposite things to them?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The egg loses water and dries out. The potato soaks water in.</button>
+    <button type="button" data-a="1">Heat makes egg proteins join into a net. In the potato, heat breaks the glue between cells.</button>
+    <button type="button" data-a="0">The shell holds heat in, so the egg cooks much more than the potato.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>What does heat do to an egg?</h2>
+  <p>Egg white is about 90% water and 10% protein. A protein is a long chain. In a raw egg, each chain is folded up into a tight ball. The balls float in the water and slide past each other. So raw egg white is runny and clear.</p>
+  <p>Heat makes the chains shake. Shake hard enough and the ball <b>unfolds</b>. This is called <b>denaturing</b>. The open chains are sticky. They grab other open chains and make a <b>net</b>. The net traps the water. Now the white is solid, and it blocks light, so it turns white.</p>
+  <p>Different proteins unfold at different temperatures. Slide the water temperature and watch:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 200" role="img" aria-labelledby="eTitle">
+      <title id="eTitle">An egg cut in half. The white and yolk change colour and the protein drawing changes from balls to a net as the temperature rises.</title>
+      <ellipse id="eWhite" cx="110" cy="100" rx="78" ry="90" fill="#f2f2ee" stroke="var(--line)" stroke-width="2"/>
+      <circle id="eYolk" cx="110" cy="112" r="38" fill="#f2a516"/>
+      <text x="110" y="196" text-anchor="middle" font-family="var(--font-body)" font-size="10" fill="var(--muted)">egg, cut in half</text>
+      <rect x="215" y="25" width="135" height="130" rx="10" fill="var(--bg)"/>
+      <g id="prot" stroke="var(--water)" stroke-width="2.5" fill="none" stroke-linecap="round"></g>
+      <text id="protLbl" x="282" y="172" text-anchor="middle" font-family="var(--font-display)" font-size="12" font-weight="600" fill="var(--ink)">folded balls</text>
+      <text x="282" y="18" text-anchor="middle" font-family="var(--font-body)" font-size="10" fill="var(--muted)">egg white proteins, zoomed in</text>
+    </svg>
+  </div>
+  <label for="eggT" class="ctrl">
+    <span><b>Water temperature:</b> <span id="eggTVal" class="mono">40</span> &deg;C</span>
+    <input id="eggT" type="range" min="40" max="100" step="1" value="40">
+  </label>
+  <div id="eggStatus" class="status ok"></div>
+  <p>So the egg gets hard because its proteins tie themselves together. You cannot undo it. You cannot unboil an egg.</p>
+  <details>
+    <summary>Quick check: why does paneer not melt like cheese on a pizza?</summary>
+    <p>Paneer is made with acid and heat. The milk protein net is set by the acid and stays firm when heated again. Pizza cheese is set with an enzyme, and its net softens and flows when it gets hot.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Then why does a potato go soft?</h2>
+  <p>A potato is a block of millions of tiny cells, like bricks. Two things hold it hard:</p>
+  <ul class="plain">
+    <li><b>Pectin:</b> the glue between the bricks. Without it: the cells would fall apart. Heat near 80 to 100 &deg;C slowly breaks this glue.</li>
+    <li><b>Starch grains:</b> hard little packets inside each cell. Without water and heat, they are like dry sand. From about 60 &deg;C they drink water and swell.</li>
+  </ul>
+  <p>So cooking does the opposite of the egg. It <b>breaks</b> bonds instead of making them. Rice grains do the same. Tap through to see one starch grain:</p>
+  <div class="fig">
+    <svg class="starch" viewBox="0 0 360 170" role="img" aria-labelledby="sTitle">
+      <title id="sTitle">A starch grain: raw and tightly packed, then cooked and swollen with water, then cold and stiff the next day.</title>
+      <rect x="10" y="10" width="340" height="150" rx="10" fill="var(--bg)"/>
+      <g id="sRaw">
+        <ellipse cx="180" cy="85" rx="48" ry="38" fill="var(--surface)" stroke="var(--accent)" stroke-width="3"/>
+        <g stroke="var(--accent)" stroke-width="2"><path d="M146 70 H214 M140 80 H220 M140 90 H220 M146 100 H214"/></g>
+      </g>
+      <g id="sCook" opacity="0">
+        <ellipse cx="180" cy="85" rx="100" ry="62" fill="color-mix(in srgb, var(--water) 18%, transparent)" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5"/>
+        <g stroke="var(--accent)" stroke-width="2" fill="none"><path d="M100 70 q20 -25 40 0 t40 0 t40 0 t40 0"/><path d="M95 95 q25 25 50 0 t50 0 t50 0 t30 0"/><path d="M120 120 q15 -20 30 0 t30 0 t30 0 t30 0"/></g>
+        <g class="bubs"><circle class="bub" cx="130" cy="60" r="5"/><circle class="bub" cx="230" cy="110" r="6"/><circle class="bub" cx="190" cy="82" r="4"/><circle class="bub" cx="150" cy="108" r="5"/><circle class="bub" cx="250" cy="70" r="4"/></g>
+      </g>
+      <g id="sCold" opacity="0">
+        <ellipse cx="180" cy="85" rx="80" ry="50" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+        <g stroke="var(--accent)" stroke-width="2"><path d="M130 66 H180 M130 72 H180 M130 78 H180"/><path d="M190 92 H235 M190 98 H235 M190 104 H235"/><path d="M140 100 l30 14 M137 106 l30 14"/></g>
+        <g class="bubs"><circle class="bub" cx="275" cy="60" r="4"/><circle class="bub" cx="90" cy="120" r="4"/></g>
+      </g>
+    </svg>
+  </div>
+  <div class="cap" id="sCap" aria-live="polite" style="min-height:6.5em"></div>
+  <div class="row" id="sBtns">
+    <button type="button" data-s="0" aria-pressed="true">Raw</button>
+    <button type="button" data-s="1">Cooked</button>
+    <button type="button" data-s="2">Next day, cold</button>
+  </div>
+  <p class="note"><b>Kitchen tip:</b> acid keeps pectin strong. Add tomato, tamarind or kokum to dal or rajma <b>after</b> they are soft. Add them at the start and they can stay hard for a long time.</p>
+</section>
+
+<!-- CHAPTER 3: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Why does a pressure cooker cook dal so fast?</h2>
+  <p>In an open pot, water cannot get hotter than <b>100 &deg;C</b>. Extra heat just makes more steam, and the steam escapes. So the food is stuck at 100 &deg;C.</p>
+  <p>A pressure cooker traps the steam. Trapped steam presses down on the water. Water under pressure must get hotter before it can boil. On Day 30 you saw it boils near 120 &deg;C in a cooker. Now let us build one and see how.</p>
+  <p>Press <b>Next</b> to add one part at a time. <b>Drag sideways</b> to turn it. Use the <b>cut</b> slider to look inside. Press <b>Play</b> to heat it.</p>
+  <div class="stage" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a part to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next part</button>
+    <button type="button" id="playBtn" aria-pressed="false">Play</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Cut it open: <span id="cutVal" class="mono">100</span>&deg;</span>
+    <input id="cut" type="range" min="0" max="180" step="5" value="100">
+  </label>
+  <p class="small">A 3-litre cooker, drawn to scale (about 19 cm wide). The colours are only for learning.</p>
+  <p>Now the numbers. The whistle weight sits on a small hole. Steam can only lift it when the pressure inside is about <b>1 kg on every cm&sup2;</b> more than outside. That is 15 psi, the number Hawkins uses. Work it out: a 3 mm hole has an area of about 0.07 cm&sup2;. 1 kg &times; 0.07 = <b>70 g</b>. So a whistle of roughly that weight holds in all that steam.</p>
+  <p>Now try it. Change the whistle pressure and the city:</p>
+  <div class="row" id="placeBtns" aria-label="Choose a city">
+    <button type="button" data-h="0" aria-pressed="true">Mumbai (sea level)</button>
+    <button type="button" data-h="920">Bengaluru (920 m)</button>
+    <button type="button" data-h="3500">Leh (3,500 m)</button>
+  </div>
+  <label for="psiIn" class="ctrl">
+    <span><b>Extra pressure from the whistle:</b> <span id="psiVal" class="mono">0</span> psi (<span id="kgVal" class="mono">0.00</span> kg/cm&sup2;)</span>
+    <input id="psiIn" type="range" min="0" max="15" step="1" value="0">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Water boils at</div><div class="big"><span id="bpOut">100</span> &deg;C</div></div>
+    <div class="tile"><div class="small">Toor dal takes about</div><div class="big"><span id="dalOut">40</span> min</div></div>
+  </div>
+  <div id="bpStatus" class="status ok"></div>
+  <p class="small">Boiling point from the Antoine equation for water. Air pressure from the standard atmosphere formula. Cooking time uses a kitchen rule of thumb: every 10 &deg;C hotter, food cooks about twice as fast. Start: 40 min in an open pot at 100 &deg;C.</p>
+</section>
+
+<!-- CHAPTER 4 -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>Why does food turn brown, and why does brown taste so good?</h2>
+  <p>Think of toast, a golden dosa, fried onions, a seared paneer tikka, roasted coffee (Day 36). All brown. All smell amazing. One reaction does most of it. It is called the <b>Maillard reaction</b>.</p>
+  <p>A small sugar meets a piece of protein. With enough heat, they join and break apart again and again. They make hundreds of new smell molecules and brown colours. That is the "roasted" smell.</p>
+  <p>It has a second cousin: <b>caramelisation</b>. That is sugar alone, breaking down with heat (yesterday's lesson). It needs about 160 &deg;C for table sugar.</p>
+  <p>Here is the key. Maillard is slow at 100 &deg;C and fast above about 140 &deg;C. But a wet surface cannot go above 100 &deg;C. The water must boil off first. Try it with a cube of paneer:</p>
+  <div class="row" id="wetBtns">
+    <button type="button" data-w="1" aria-pressed="true">Surface wet</button>
+    <button type="button" data-w="0">Patted dry</button>
+  </div>
+  <label for="panT" class="ctrl">
+    <span><b>Pan temperature:</b> <span id="panVal" class="mono">180</span> &deg;C</span>
+    <input id="panT" type="range" min="80" max="230" step="5" value="180">
+  </label>
+  <div class="swatch" id="swatch" aria-hidden="true"></div>
+  <p class="small" style="text-align:center">Colour of the paneer surface after 5 minutes</p>
+  <div class="readouts">
+    <div class="tile"><div class="small">Surface temperature</div><div class="big"><span id="surfOut">100</span> &deg;C</div></div>
+    <div class="tile"><div class="small">Time to golden brown</div><div class="big"><span id="goldOut">128</span> min</div></div>
+  </div>
+  <div id="brStatus" class="status ok"></div>
+  <p class="small">Teaching model. Time to golden = 4 min &times; 2<sup>(150 &minus; T) / 10</sup>, where T is the surface temperature. It follows the same "twice as fast per 10 &deg;C" rule.</p>
+  <p>This is why boiled food never browns. It is why a crowded pan gives soggy, grey vegetables: the water has nowhere to go. And it is why you fry the onions first, then add the tomatoes.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>How does a spoon of soda puff up a dhokla?</h2>
+  <p>Remember Day 38? Idli batter rises because microbes make gas overnight. Dhokla made with Eno does it in minutes, with pure chemistry.</p>
+  <p>Baking soda is <b>sodium bicarbonate</b>. Mix it with an acid, like lemon juice, curd or citric acid, and it fizzes. It gives off <b>carbon dioxide</b> gas. Bubbles get trapped in the thick batter. Heat makes them grow. The batter sets around them. Now it is spongy.</p>
+  <p>Eno is just soda and citric acid, ready mixed. Water starts the reaction. That is why you add it at the very end.</p>
+  <p>How much gas? Chemists count in moles. 84 g of soda makes 1 mole of gas, and 1 mole of gas fills about 24 litres at room temperature. Try it:</p>
+  <div class="row" id="acidBtns">
+    <button type="button" data-a="1" aria-pressed="true">With acid (lemon, curd, Eno)</button>
+    <button type="button" data-a="0">No acid, only heat</button>
+  </div>
+  <label for="soda" class="ctrl">
+    <span><b>Baking soda:</b> <span id="sodaVal" class="mono">1</span> g (<span id="tspVal" class="mono">0.2</span> tsp)</span>
+    <input id="soda" type="range" min="0.5" max="5" step="0.5" value="1">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">Gas at room temp</div><div class="big"><span id="gasCold">292</span> mL</div></div>
+    <div class="tile"><div class="small">Same gas, hot (100 &deg;C)</div><div class="big"><span id="gasHot">365</span> mL</div></div>
+    <div class="tile"><div class="small">That fills</div><div class="big" style="font-size:1.15rem"><span id="gasCups">1.2 glasses</span></div></div>
+  </div>
+  <div id="sodaStatus" class="status ok"></div>
+  <p class="small">Formula: moles = grams &divide; 84. Gas = moles &times; 24.5 L at 25 &deg;C, and &times; 30.6 L at 100 &deg;C. Without acid, heat splits 2 soda into 1 washing soda + water + 1 gas, so you get half the gas. 1 tsp of soda = about 5 g.</p>
+  <details>
+    <summary>Quick check: why does too much soda make pakoras taste soapy and yellow?</summary>
+    <p>Extra soda with no acid left to meet it gets split by heat into washing soda (sodium carbonate). It is strongly alkaline. It tastes bitter and soapy and turns the batter yellow. Use less soda, or add a little curd or lemon.</p>
+  </details>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (SHORT, AFTER CHAPTER 4)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/rs1JLYXROVU" title="The World's Most Delicious Chemical Reaction, Reactions, American Chemical Society" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=rs1JLYXROVU" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The World's Most Delicious Chemical Reaction</b><br><span style="color:#C3CAD1;font-size:.9rem">Reactions, American Chemical Society, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Pause when they name the two things that react. Say them first (Chapter 4). Pause again when water comes up and ask: why does steamed food stay pale?</span>
+  </a>
+</section>
+<section class="card">
+  <span class="num">WATCH (SHORT, AFTER CHAPTER 5)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/n6wpNhyreDE" title="The chemistry of cookies, Stephanie Warren, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=n6wpNhyreDE" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>The chemistry of cookies</b><br><span style="color:#C3CAD1;font-size:.9rem">Stephanie Warren, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">One biscuit uses every idea from today: proteins setting, baking soda gas, Maillard and caramel. Pause each time the temperature goes up and name the change before she does.</span>
+  </a>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Salt in the water makes dal cook faster because the water boils hotter."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. One teaspoon of salt in a litre raises the boiling point by only about 0.1 &deg;C. You add salt for taste, not speed.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"A microwave cooks food from the inside out."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Microwaves shake water in the outer 1 to 2 cm of the food. The centre heats later, by heat moving inwards. That is why the middle of a thick dish stays cold.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"A pinch of baking soda makes chana soft faster."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="t">True, but with a cost. Soda makes the water alkaline, which breaks pectin fast. It also destroys much of the vitamin B1 (thiamine) and can taste soapy. Soaking overnight is the better trick.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four small experiments in your kitchen</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Boil two eggs: one for 6 minutes, one for 10. Cut both. Which proteins have set in each? Use the slider in Chapter 1 to explain.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Next time dal is made, ask for the tomato or tamarind to go in after pressure cooking. Count the whistles needed.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Fry two slices of paneer or bread: one patted dry with a towel, one wet. Which browns first?</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Drop a pinch of baking soda into a spoon of lemon juice. Watch the fizz. Then read the ingredients on an Eno packet.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why does egg white turn solid and white when heated?</summary><p>Heat unfolds the folded protein balls. The open chains stick to each other and make a net that traps the water. The net scatters light, so it looks white.</p></details>
+  <details><summary>2. Why does a pressure cooker cook faster than an open pot?</summary><p>It traps steam, so the pressure inside rises by about 1 kg per cm&sup2;. At that pressure water boils near 121 &deg;C instead of 100 &deg;C. Hotter water cooks about 4 times faster.</p></details>
+  <details><summary>3. Why does patting paneer dry help it brown?</summary><p>A wet surface is stuck at 100 &deg;C until the water boils away. Maillard browning needs about 140 &deg;C or more to be fast. Dry surface, higher temperature, faster browning.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 40, Sugar):</b></p>
+  <details><summary>4. Table sugar (sucrose) is made of which two smaller sugars?</summary><p>One glucose and one fructose, joined by an oxygen bridge. Your gut cuts the bridge before they enter the blood.</p></details>
+  <details><summary>5. All the glucose in your blood is about how much sugar?</summary><p>About one teaspoon. 5 litres of blood &times; 0.9 g per litre = about 4.5 g.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 34, Rockets and satellites):</b></p>
+  <details><summary>6. Why doesn't the space station fall to Earth?</summary><p>It is falling all the time. But it moves sideways at about 28,000 km/h, so the curved ground drops away below it as fast as it falls.</p></details>
+  <details><summary>7. Why do rockets have stages?</summary><p>Empty tanks are dead weight. Dropping each empty stage makes the rest lighter, so the remaining fuel gives much more speed.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 11, Stock market basics):</b></p>
+  <details><summary>8. When does a company actually get money from its shares?</summary><p>Only when it first sells them, at the IPO or a later fresh issue. Daily trading on NSE and BSE is between other people.</p></details>
+  <details><summary>9. Profit per share is &#8377;20 and the P/E is 25. What is the price?</summary><p>20 &times; 25 = &#8377;500.</p></details>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: why an egg hardens, why a potato softens, why a cooker is faster, why dry food browns, and how soda puffs a dhokla.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. An egg hardens because..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 30, heat:</b> boiling point depends on pressure. The same physics makes a fridge work, and makes tea weak in Leh, where water boils near 88 &deg;C.</li>
+    <li><b>Day 40, sugar:</b> heat sugar alone and it caramelises. Heat it with protein and you get Maillard. Both start from the sugars you met yesterday.</li>
+    <li><b>Day 15, digestion:</b> cooking is digestion outside the body. Unfolded proteins and swollen starch are easier for your enzymes to cut.</li>
+    <li><b>Tomorrow, food preservation:</b> cooking speeds chemistry up. Preserving slows it down, with cold, salt, sugar, acid and drying. How does a pickle last a year?</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Kitchen temperatures</caption>
+        <thead><tr><th>&deg;C</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">60 to 70</td><td>Starch starts to swell. Egg white starts to set (about 62). Yolk thickens (about 65) and sets (about 70).</td></tr>
+          <tr><td class="mono">80</td><td>Main egg white protein sets firm. Pectin in vegetables starts to break.</td></tr>
+          <tr><td class="mono">88</td><td>Water boils in Leh (3,500 m)</td></tr>
+          <tr><td class="mono">100</td><td>Water boils at sea level. Wet food cannot get hotter.</td></tr>
+          <tr><td class="mono">121</td><td>Water boils in a pressure cooker at 15 psi (1 kg/cm&sup2;)</td></tr>
+          <tr><td class="mono">140+</td><td>Maillard browning becomes fast</td></tr>
+          <tr><td class="mono">160+</td><td>Table sugar caramelises</td></tr>
+          <tr><td class="mono">170 to 190</td><td>Deep frying oil</td></tr>
+          <tr><td class="mono">200+</td><td>Burning and charring. Bitter, black.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Denaturing:</b> a protein unfolds. Heat, acid, salt and whisking can all do it.</li>
+      <li><b>Gelatinisation:</b> starch grains drink water and swell. <b>Retrogradation:</b> cold cooked starch lines up again and goes stiff (day-old rice).</li>
+      <li><b>Soda + acid:</b> NaHCO<sub>3</sub> + acid &rarr; salt + water + CO<sub>2</sub>. 84 g soda &rarr; about 24 L gas.</li>
+      <li><b>Soda + heat only:</b> 2 NaHCO<sub>3</sub> &rarr; Na<sub>2</sub>CO<sub>3</sub> + H<sub>2</sub>O + CO<sub>2</sub>. Half the gas, soapy taste.</li>
+      <li><b>Rule of thumb:</b> about 10 &deg;C hotter = about twice as fast.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://hawkinscookers.com/1.2.pc_benefits.html">Hawkins: the benefits of pressure cooking (15 psi, 121 &deg;C)</a></li>
+      <li><a href="https://www.eurekalert.org/news-releases/699951">American Chemical Society: The world's most delicious chemical reaction</a></li>
+      <li><a href="https://ed.ted.com/lessons/the-chemistry-of-cookies-stephanie-warren">TED-Ed: The chemistry of cookies</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="040-sugar.html">&larr; Day 40: Sugar</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 42, Food preservation (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl41-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function press(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+  function mix(a, b, t) {
+    t = Math.max(0, Math.min(1, t));
+    var pa = [parseInt(a.slice(1, 3), 16), parseInt(a.slice(3, 5), 16), parseInt(a.slice(5, 7), 16)];
+    var pb = [parseInt(b.slice(1, 3), 16), parseInt(b.slice(3, 5), 16), parseInt(b.slice(5, 7), 16)];
+    return 'rgb(' + pa.map(function (v, i) { return Math.round(v + (pb[i] - v) * t); }).join(',') + ')';
+  }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gBtns = document.querySelectorAll('#guess button'), guessOut = $('guessOut');
+  gBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'In the egg, heat makes proteins <b>join</b> into a net, so it sets. In the potato, heat <b>breaks</b> the glue between cells and lets the starch soak up water, so it softens. Cooking is chemistry: heat makes some bonds and breaks others. Chapters 1 and 2 show how.';
+    });
+  });
+
+  // ---------- Chapter 1: egg ----------
+  var prot = $('prot');
+  function protDraw(stage) {
+    var s = '';
+    var centres = [[245, 60], [318, 58], [250, 122], [315, 122], [282, 90]];
+    if (stage === 0) {
+      centres.forEach(function (c) {
+        s += '<path d="M' + (c[0] - 12) + ' ' + c[1] + ' q6 -14 12 0 t12 0 q-4 10 -12 8 t-10 -10 q6 -10 14 -4"/>';
+      });
+    } else if (stage === 1) {
+      centres.forEach(function (c, i) {
+        s += '<path d="M' + (c[0] - 26) + ' ' + (c[1] + (i % 2 ? 6 : -6)) + ' q10 -10 18 0 t18 0 t16 0"/>';
+      });
+    } else {
+      s = '<path d="M225 40 L340 140 M225 140 L340 40 M225 90 H340 M282 32 V148 M240 60 Q282 100 325 60 M240 120 Q282 80 325 120"/>';
+    }
+    prot.innerHTML = s;
+    $('protLbl').textContent = ['folded balls', 'unfolding', 'tangled net'][stage];
+  }
+  var eggT = $('eggT');
+  function updateEgg() {
+    var T = +eggT.value;
+    $('eggTVal').textContent = T;
+    // White: ovotransferrin ~62 C, ovalbumin ~80 C. Yolk: thickens ~65, sets ~70.
+    var wT = T < 60 ? 0 : T < 80 ? 0.15 + (T - 60) / 20 * 0.6 : 1;
+    $('eWhite').setAttribute('fill', mix('#e9ecdf', '#ffffff', wT));
+    $('eWhite').setAttribute('opacity', (0.45 + 0.55 * wT).toFixed(2));
+    var yT = T < 63 ? 0 : T < 72 ? (T - 63) / 9 : 1;
+    $('eYolk').setAttribute('fill', mix('#f2a516', '#f6cf5a', yT));
+    protDraw(T < 60 ? 0 : T < 75 ? 1 : 2);
+    var st = $('eggStatus'), msg;
+    if (T < 60) msg = 'Under 60 \u00b0C: the proteins are still folded balls. The egg is raw and runny.';
+    else if (T < 65) msg = 'About 62 \u00b0C: the first white protein unfolds. The white turns milky and soft, like jelly.';
+    else if (T < 72) msg = '65 to 70 \u00b0C: the yolk thickens and becomes jammy. The white is soft but set at the edges.';
+    else if (T < 80) msg = '70 to 80 \u00b0C: the yolk is set. The main white protein (ovalbumin) is starting to join the net.';
+    else if (T < 95) msg = 'Above 80 \u00b0C: almost all white proteins are in the net. The white is firm and fully white.';
+    else msg = 'Boiling: everything is set. Boil too long and the white turns rubbery and a green ring forms around the yolk.';
+    st.textContent = msg;
+  }
+  eggT.addEventListener('input', updateEgg); updateEgg();
+
+  // ---------- Chapter 2: starch ----------
+  var S_TXT = [
+    ['Raw grain', 'Starch chains are packed tightly in rings, like a coiled rope. Water cannot get in. Raw rice is hard and chalky.'],
+    ['Cooked: it drinks and swells', 'From about 60 \u00b0C, heat shakes the chains loose. Water rushes in. The grain swells up to many times its size and goes soft. This is <b>gelatinisation</b>. Without it: rice and potato would stay hard and your gut could not digest them well.'],
+    ['Next day, cold: it stiffens', 'As it cools, the chains slowly line up again and squeeze water out. Day-old rice goes hard. This is <b>retrogradation</b>. Some of it becomes "resistant starch", which digests more slowly.']
+  ];
+  var sBtns = document.querySelectorAll('#sBtns button'), sGroups = [$('sRaw'), $('sCook'), $('sCold')];
+  function showS(i) {
+    sGroups.forEach(function (g, k) { g.setAttribute('opacity', k === i ? 1 : 0); });
+    $('sCap').innerHTML = '<span class="t">' + S_TXT[i][0] + '</span><span>' + S_TXT[i][1] + '</span>';
+  }
+  sBtns.forEach(function (b) { b.addEventListener('click', function () { press(sBtns, b); showS(+b.getAttribute('data-s')); }); });
+  showS(0);
+
+  // ---------- Chapter 3: boiling point ----------
+  function boilC(kPa) {
+    var mmHg = kPa * 7.50062, lg = Math.log10(mmHg);
+    var t = 1730.63 / (8.07131 - lg) - 233.426;
+    if (t > 100) t = 1810.94 / (8.14019 - lg) - 244.485;
+    return t;
+  }
+  function airKPa(h) { return 101.325 * Math.pow(1 - 2.25577e-5 * h, 5.25588); }
+  var height = 0, psiIn = $('psiIn'), plBtns = document.querySelectorAll('#placeBtns button');
+  function updateBP() {
+    var psi = +psiIn.value, gauge = psi * 6.89476, p = airKPa(height) + gauge, T = boilC(p);
+    var dal = 40 / Math.pow(2, (T - 100) / 10);
+    $('psiVal').textContent = psi;
+    $('kgVal').textContent = (gauge / 98.0665).toFixed(2);
+    $('bpOut').textContent = T.toFixed(1);
+    $('dalOut').textContent = Math.round(dal);
+    var st = $('bpStatus');
+    if (psi === 0 && height > 2000) { st.className = 'status bad'; st.textContent = 'Open pot in Leh: water boils near 88 \u00b0C. Dal takes over 1.5 hours and may never get soft. This is why people in the mountains need pressure cookers.'; }
+    else if (psi === 0) { st.className = 'status bad'; st.textContent = 'Open pot: the water is stuck at its boiling point. More gas flame only makes more steam, not more heat.'; }
+    else if (psi < 10) { st.className = 'status ok'; st.textContent = 'Lid on, some pressure. The water can get hotter before it boils, so the dal cooks faster.'; }
+    else { st.className = 'status ok'; st.textContent = 'Full pressure. Water is about 20 \u00b0C hotter. Rule of thumb: 2 \u00d7 2 = about 4 times faster. Steam also carries a lot of heat into the food.'; }
+  }
+  plBtns.forEach(function (b) { b.addEventListener('click', function () { press(plBtns, b); height = +b.getAttribute('data-h'); updateBP(); }); });
+  psiIn.addEventListener('input', updateBP); updateBP();
+
+  // ---------- Chapter 3: 3D pressure cooker ----------
+  var STEPS = [
+    { key: 'body', t: 'The pot and its handle', d: 'A thick aluminium or steel pot. Metal carries heat from the flame to the food fast. The long handle stays cool because plastic is a poor heat carrier.', w: '' },
+    { key: 'water', t: 'Water and dal', d: 'Food sits in water. Never fill a cooker more than about two-thirds, and only half for dal, which foams.', w: 'Without water: no steam, no pressure. The food would burn on the bottom.' },
+    { key: 'gasket', t: 'Gasket: the rubber ring', d: 'A soft rubber ring around the edge of the lid. Pressure squeezes it tight against the pot.', w: 'Without it: steam leaks out around the lid, the pressure never builds, and there is no whistle.' },
+    { key: 'lid', t: 'The lid', d: 'In Indian cookers the lid goes inside the pot and presses up against the rim. The more pressure, the tighter it seals. It cannot open while there is pressure inside.', w: 'Without a locking lid: opening a hot cooker would throw out boiling food.' },
+    { key: 'steam', t: 'Trapped steam', d: 'When the water boils, steam fills the space above it. It cannot escape, so it pushes down on the water. Now the water must be hotter, about 121 \u00b0C, to boil.', w: '' },
+    { key: 'vent', t: 'Vent pipe: the one exit', d: 'A small metal pipe in the lid, about 3 mm wide inside. It is the only planned way out for steam.', w: 'Without it: the pressure would rise with no limit.' },
+    { key: 'whistle', t: 'Whistle weight: sets the pressure', d: 'A weight of roughly 70 g sitting on the vent. At about 1 kg per cm\u00b2 extra pressure, steam lifts it and escapes with a whistle. Then it drops back. This keeps the pressure steady. Press Play to see it lift.', w: 'Without it: steam would pour out freely and it would just be an open pot.' },
+    { key: 'valve', t: 'Safety valve: the backup', d: 'A small plug that melts or pops if the vent gets blocked by food and the pressure climbs too high. Steam then escapes downwards, away from you.', w: 'Without it: a blocked vent could make the cooker burst.' }
+  ];
+  var INFO = {
+    body: 'Pot: carries heat from the flame to the food.',
+    water: 'Water and dal: boils to make steam.',
+    gasket: 'Gasket: rubber ring that seals the lid.',
+    lid: 'Lid: sits inside the rim and locks under pressure.',
+    steam: 'Trapped steam: pushes on the water so it boils hotter.',
+    vent: 'Vent pipe: the only planned exit for steam.',
+    whistle: 'Whistle weight: holds pressure near 15 psi, then lifts.',
+    valve: 'Safety valve: releases pressure if the vent blocks.'
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null, playing = false;
+  var stepbar = $('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = $('cap');
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Part ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Press Play, open the cut wider, and tap any part to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (e, idx) { e.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1;
+    $('nextBtn').disabled = step >= N;
+  }
+
+  function init3D() {
+    var stage = $('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 300);
+    var target = new THREE.Vector3(5.5, 7.5, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var keyL = new THREE.DirectionalLight(0xffffff, 0.9); keyL.position.set(20, 40, 30); scene.add(keyL);
+    var fillL = new THREE.DirectionalLight(0xffffff, 0.35); fillL.position.set(-30, 5, 20); scene.add(fillL);
+    var pivot = new THREE.Group(); pivot.position.copy(target); scene.add(pivot);
+    var cooker = new THREE.Group(); cooker.position.set(-5.5, -7.5, 0); pivot.add(cooker);
+    var baseY = -0.35; pivot.rotation.y = baseY;
+
+    // 1 unit = 1 cm. A 3-litre cooker: inner diameter 18 cm, inner height about 13.6 cm.
+    function rect(r0, r1, y0, y1) { return [[r0, y0], [r1, y0], [r1, y1], [r0, y1]]; }
+    function circ(cx, cy, r, n) { var a = []; for (var k = 0; k < n; k++) { var t = k / n * Math.PI * 2; a.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); } return a; }
+    var BODY = [[0.001, 0], [9.3, 0], [9.3, 13.6], [9.75, 14.1], [9.0, 14.1], [9.0, 0.45], [0.001, 0.45]];
+    var WATER = rect(0.001, 8.98, 0.45, 5.8);
+    var STEAM = rect(0.001, 8.98, 5.8, 13.6);
+    var GASKET = circ(8.7, 13.65, 0.32, 14);
+    var LID = [[0.001, 13.95], [8.6, 13.95], [8.95, 13.75], [8.95, 14.15], [8.6, 14.35], [0.001, 14.55]];
+
+    var LAYERS = [
+      { key: 'body', step: 1, polys: [BODY], col: 0x9aa8b6, real: 0xc3c8cd, metal: 0.6, rough: 0.4 },
+      { key: 'water', step: 2, polys: [WATER], col: 0xe3a53a, real: 0xe6cf72, metal: 0, rough: 0.6, alpha: 0.82 },
+      { key: 'gasket', step: 3, polys: [GASKET], col: 0xf08a24, real: 0x2a2b2d, metal: 0, rough: 0.9 },
+      { key: 'lid', step: 4, polys: [LID], col: 0x3f8fc0, real: 0xc3c8cd, metal: 0.6, rough: 0.4 },
+      { key: 'steam', step: 5, polys: [STEAM], col: 0xdfe9f0, real: 0xeef2f5, metal: 0, rough: 1, alpha: 0.25 }
+    ];
+    var PHI_C = 0.5 - baseY, SEG = 96, cut = 100 * Math.PI / 180, real = false;
+    var allMats = [];
+    function mat(col, metal, rough, alpha) {
+      var m = new THREE.MeshStandardMaterial({ color: col, metalness: metal, roughness: rough, side: THREE.DoubleSide, transparent: !!alpha, opacity: alpha || 1, depthWrite: !alpha });
+      allMats.push(m); return m;
+    }
+    LAYERS.forEach(function (l) {
+      l.mat = mat(l.col, l.metal, l.rough, l.alpha); l.mat.userData = { col: l.col, real: l.real };
+      l.group = new THREE.Group(); cooker.add(l.group);
+    });
+    function rebuild(l) {
+      while (l.group.children.length) { var c = l.group.children.pop(); c.geometry.dispose(); }
+      var start = PHI_C + cut / 2, len = Math.PI * 2 - cut;
+      l.polys.forEach(function (poly) {
+        var pts = poly.map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+        pts.push(pts[0].clone());
+        var m = new THREE.Mesh(new THREE.LatheGeometry(pts, SEG, cut > 0.001 ? start : 0, cut > 0.001 ? len : Math.PI * 2), l.mat);
+        m.userData.key = l.key; l.group.add(m);
+        if (cut > 0.001) {
+          [start, start + len].forEach(function (phi) {
+            var shape = new THREE.Shape(poly.map(function (p) { return new THREE.Vector2(p[0], p[1]); }));
+            var capMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), l.mat);
+            capMesh.rotation.y = phi - Math.PI / 2; capMesh.userData.key = l.key; l.group.add(capMesh);
+          });
+        }
+      });
+    }
+    function rebuildAll() { LAYERS.forEach(rebuild); }
+    rebuildAll();
+
+    // Solid parts (not cut)
+    var SOLIDS = {};
+    function solid(key, stepN, col, realCol, metal, rough) {
+      var g = new THREE.Group(); cooker.add(g);
+      var m = mat(col, metal, rough); m.userData = { col: col, real: realCol };
+      SOLIDS[key] = { group: g, mat: m, step: stepN, key: key };
+      return SOLIDS[key];
+    }
+    function add(s, geo, x, y, z) { var m = new THREE.Mesh(geo, s.mat); m.position.set(x, y, z); m.userData.key = s.key; s.group.add(m); return m; }
+    var handleS = solid('body', 1, 0x5b636c, 0x1d1f22, 0, 0.8);
+    add(handleS, new THREE.BoxGeometry(12, 1.8, 2.4), 16.2, 12.0, 0);
+    add(handleS, new THREE.BoxGeometry(1.6, 2.6, 3.0), 10.0, 12.2, 0);
+    var lidHandle = solid('lid', 4, 0x5b636c, 0x1d1f22, 0, 0.8);
+    add(lidHandle, new THREE.BoxGeometry(11, 1.2, 2.0), 15.6, 14.9, 0);
+    add(lidHandle, new THREE.BoxGeometry(6.5, 0.6, 2.4), 7.0, 14.6, 0);
+    var ventS = solid('vent', 6, 0x8e6bbf, 0xa9b0b7, 0.7, 0.35);
+    add(ventS, new THREE.CylinderGeometry(0.45, 0.55, 1.8, 20), 0, 15.35, 0);
+    var whistleS = solid('whistle', 7, 0x2e9e6a, 0x2f3134, 0.3, 0.5);
+    add(whistleS, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 28), 0, 0.8, 0);
+    add(whistleS, new THREE.CylinderGeometry(0.35, 1.1, 1.1, 28), 0, 2.15, 0);
+    add(whistleS, new THREE.SphereGeometry(0.42, 16, 12), 0, 2.8, 0);
+    whistleS.group.position.y = 16.0;
+    var valveS = solid('valve', 8, 0xd23c3c, 0xa9b0b7, 0.6, 0.4);
+    add(valveS, new THREE.CylinderGeometry(0.75, 0.75, 0.5, 20), -3.4, 14.6, 4.9);
+    add(valveS, new THREE.CylinderGeometry(0.45, 0.45, 0.5, 20), -3.4, 15.0, 4.9);
+
+    // Bubbles in the water and steam puffs from the whistle
+    var bubMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
+    var bubbles = [];
+    for (var b = 0; b < 18; b++) {
+      var bm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), bubMat);
+      bm.userData = { phase: Math.random(), r: 1 + Math.random() * 7, side: b % 2, key: 'water' };
+      bm.visible = false; cooker.add(bm); bubbles.push(bm);
+    }
+    var puffMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false });
+    var puffs = [];
+    for (var q = 0; q < 10; q++) {
+      var pm = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10), puffMat.clone());
+      pm.visible = false; cooker.add(pm); puffs.push(pm);
+    }
+
+    var fadeItem = null, fadeStart = 0;
+    function items() {
+      var arr = LAYERS.map(function (l) { return { key: l.key, step: l.step, group: l.group, mat: l.mat, alpha: l.alpha }; });
+      Object.keys(SOLIDS).forEach(function (k) { arr.push({ key: k, step: SOLIDS[k].step, group: SOLIDS[k].group, mat: SOLIDS[k].mat }); });
+      return arr;
+    }
+    var ITEMS = items();
+    function applyStep(animate) {
+      ITEMS.forEach(function (it) { it.group.visible = it.step <= step; it.mat.emissive.setHex(0x000000); });
+      fadeItem = null;
+      if (animate && !reduced) {
+        var news = ITEMS.filter(function (it) { return it.step === step; });
+        fadeItem = news; fadeStart = performance.now();
+        news.forEach(function (it) { it.mat.transparent = true; it.mat.opacity = 0; });
+      }
+      selected = null; showCaption();
+    }
+    function setColours() { allMats.forEach(function (m) { if (m.userData.col !== undefined) m.color.setHex(real ? m.userData.real : m.userData.col); }); }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(460, Math.max(280, w * 0.85)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      var dist = w / h < 1.1 ? 68 : 56;
+      camera.position.set(target.x + dist * 0.38, target.y + dist * 0.5, target.z + dist * 0.78);
+      camera.lookAt(target);
+      camera.fov = 36; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var hits = ray.intersectObjects(cooker.children, true).filter(function (h) { return h.object.visible && h.object.parent.visible && h.object.userData.key && h.object.material !== bubMat && puffs.indexOf(h.object) < 0; });
+      var solidHits = hits.filter(function (h) { return h.object.userData.key !== 'steam'; });
+      var hit = solidHits[0] || hits[0];
+      ITEMS.forEach(function (it) { it.mat.emissive.setHex(0x000000); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      ITEMS.forEach(function (it) { if (it.key === selected) it.mat.emissive.setHex(0x6a4500); });
+      showCaption();
+    }
+
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = $('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var playBtn = $('playBtn');
+    playBtn.addEventListener('click', function () { playing = !playing; playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false'); playBtn.textContent = playing ? 'Pause' : 'Play'; playT0 = performance.now(); });
+    var cutIn = $('cut'), pending = false;
+    cutIn.addEventListener('input', function () {
+      $('cutVal').textContent = cutIn.value;
+      cut = (+cutIn.value) * Math.PI / 180;
+      if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; rebuildAll(); }); }
+    });
+
+    var visible = true, playT0 = 0, lastPuff = 0;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    var steamLayer = LAYERS[4];
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.25;
+      if (fadeItem) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeItem.forEach(function (it) { it.mat.opacity = k * (it.alpha || 1); it.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0); });
+        if (t - fadeStart > 1400) {
+          fadeItem.forEach(function (it) { it.mat.opacity = it.alpha || 1; it.mat.transparent = !!it.alpha; it.mat.emissive.setHex(0x000000); });
+          fadeItem = null;
+        }
+      }
+      // Boiling animation
+      var start = PHI_C + cut / 2, len = Math.PI * 2 - cut;
+      var boiling = playing && step >= 2;
+      bubbles.forEach(function (bm) {
+        bm.visible = boiling && cut > 0.05;
+        if (!bm.visible) return;
+        var ph = (bm.userData.phase + t / 2200) % 1;
+        var phi = bm.userData.side ? start + 0.04 : start + len - 0.04;
+        bm.position.set(Math.sin(phi) * bm.userData.r, 0.8 + ph * 4.8, Math.cos(phi) * bm.userData.r);
+        bm.scale.setScalar(0.6 + ph);
+      });
+      // Whistle: pressure builds for 3.2 s, lifts for 0.8 s
+      var cyc = ((t - playT0) / 4000) % 1, lift = 0;
+      if (playing && step >= 7) {
+        lift = cyc > 0.8 ? Math.sin((cyc - 0.8) / 0.2 * Math.PI) * 0.6 : 0;
+        if (cyc > 0.8 && t - lastPuff > 90) {
+          lastPuff = t;
+          var p = puffs.filter(function (x) { return !x.visible; })[0];
+          if (p) { p.visible = true; p.userData.t0 = t; p.userData.dx = (Math.random() - 0.5) * 1.5; }
+        }
+      }
+      whistleS.group.position.y = 16.0 + lift;
+      puffs.forEach(function (p) {
+        if (!p.visible) return;
+        var a = (t - p.userData.t0) / 1400;
+        if (a > 1) { p.visible = false; return; }
+        p.position.set(p.userData.dx * a * 3, 17.4 + a * 7, 0);
+        p.scale.setScalar(0.6 + a * 2.2); p.material.opacity = 0.6 * (1 - a);
+      });
+      if (!fadeItem && step >= 5) steamLayer.mat.opacity = playing ? 0.18 + 0.2 * (step >= 7 ? Math.min(cyc / 0.8, 1) : 0.5) : 0.25;
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = $('stage');
+    stage.innerHTML = '<div class="fail">The 3D cooker could not load on this device. Use the steps below: each one describes the next part.</div>';
+    $('cut').disabled = true; $('realBtn').disabled = true; $('playBtn').disabled = true;
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 4: browning ----------
+  var wet = true, panT = $('panT'), wBtns = document.querySelectorAll('#wetBtns button');
+  function updateBrown() {
+    var pan = +panT.value, surf = wet ? Math.min(pan, 100) : pan;
+    var gold = 4 * Math.pow(2, (150 - surf) / 10);
+    var doneness = 5 / gold;
+    $('panVal').textContent = pan;
+    $('surfOut').textContent = Math.round(surf);
+    $('goldOut').textContent = gold >= 10 ? Math.round(gold) : gold >= 1 ? gold.toFixed(1) : (gold * 60).toFixed(0) + ' s';
+    if (gold < 1) $('goldOut').parentNode.lastChild.textContent = ''; else $('goldOut').parentNode.lastChild.textContent = ' min';
+    var col = doneness < 1 ? mix('#f3ead2', '#c98a3a', doneness) : mix('#c98a3a', '#2b1a10', Math.min(1, (doneness - 1) / 6));
+    $('swatch').style.background = col;
+    var st = $('brStatus');
+    if (wet && pan > 100) { st.className = 'status bad'; st.textContent = 'The pan is hot, but the wet surface is stuck at 100 \u00b0C while water boils off. Pale and steamed. Pat it dry!'; }
+    else if (surf < 120) { st.className = 'status bad'; st.textContent = 'Too cool for browning. The food cooks through, but stays pale.'; }
+    else if (surf <= 200) { st.className = 'status ok'; st.textContent = 'Maillard zone. Sugars and proteins join and make brown colour and roasted smells.'; }
+    else { st.className = 'status bad'; st.textContent = 'Above 200 \u00b0C the surface goes past brown to black and bitter. Burnt food is carbon, not flavour.'; }
+  }
+  wBtns.forEach(function (b) { b.addEventListener('click', function () { press(wBtns, b); wet = b.getAttribute('data-w') === '1'; updateBrown(); }); });
+  panT.addEventListener('input', updateBrown); updateBrown();
+
+  // ---------- Chapter 5: baking soda ----------
+  var acid = true, soda = $('soda'), aBtns = document.querySelectorAll('#acidBtns button');
+  function updateSoda() {
+    var g = +soda.value, mol = g / 84 * (acid ? 1 : 0.5);
+    var cold = mol * 24.5 * 1000, hot = mol * 30.6 * 1000;
+    $('sodaVal').textContent = g;
+    $('tspVal').textContent = (g / 5).toFixed(1);
+    $('gasCold').textContent = Math.round(cold);
+    $('gasHot').textContent = Math.round(hot);
+    $('gasCups').textContent = (hot / 250).toFixed(1) + ' glasses';
+    var st = $('sodaStatus');
+    if (!acid) { st.className = 'status bad'; st.textContent = 'Only half the gas, and washing soda is left behind. It tastes soapy and bitter and turns the batter yellow.'; }
+    else if (g > 3) { st.className = 'status bad'; st.textContent = 'A lot of soda. If there is not enough acid to meet all of it, the extra tastes soapy. Recipes use about 1 tsp for a family dhokla.'; }
+    else { st.className = 'status ok'; st.textContent = 'Soda meets acid, all of it turns into gas and a harmless salt. Light, spongy, no soapy taste.'; }
+  }
+  aBtns.forEach(function (b) { b.addEventListener('click', function () { press(aBtns, b); acid = b.getAttribute('data-a') === '1'; updateSoda(); }); });
+  soda.addEventListener('input', updateSoda); updateSoda();
+
+  // True or false
+  document.querySelectorAll('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    tf.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Saved checklist and task
+  document.querySelectorAll('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
