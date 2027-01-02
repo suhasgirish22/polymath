@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 42: Food preservation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a guided story in one column. Each chapter asks a question, lets you play with something, then explains. */
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --muted: #5B636C;
+  --line: #DADDD8;
+  --accent: #C98400;
+  --accent-soft: #FFF1D1;
+  --water: #2D6E92;
+  --rubber: #2A2D31;
+  --steel: #8C97A3;
+  --good: #2E7D4F;
+  --warn: #B8432F;
+  --stage: #E4E7E3;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+    --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+    --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111316; --surface: #1A1D22; --ink: #ECEEF0; --muted: #9EA6AF; --line: #2C3138;
+  --accent: #F0B23A; --accent-soft: #3A2E14; --water: #6CB2D8;
+  --rubber: #0B0C0E; --steel: #A9B3BE; --good: #5FC08A; --warn: #F0846F; --stage: #22262C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.65; }
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: var(--accent); z-index: 10; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.stack { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip.day { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 600; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; display: grid; gap: 14px; }
+.num { font-family: var(--font-mono); color: var(--accent); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; }
+.say { font-size: 1.15rem; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 9px 13px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--accent); border-color: var(--accent); color: #1C1F23; font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.small { font-size: 0.9rem; color: var(--muted); }
+.reveal { border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.reveal[hidden] { display: none; }
+.right { color: var(--good); font-weight: 700; }
+.wrong { color: var(--warn); font-weight: 700; }
+.guess { display: grid; gap: 8px; }
+.guess button { text-align: left; }
+
+/* 3D stage */
+.stage { position: relative; background: radial-gradient(circle at 50% 40%, var(--surface), var(--stage)); border-radius: 12px; overflow: hidden; touch-action: pan-y; min-height: 260px; }
+.stage canvas { display: block; width: 100%; cursor: grab; }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: 0.8rem; color: var(--muted); pointer-events: none; }
+.stage .fail { padding: 30px 16px; text-align: center; color: var(--muted); }
+.stepbar { display: flex; gap: 4px; }
+.stepbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.stepbar i.on { background: var(--accent); }
+.cap { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-height: 8.5em; }
+.cap .t { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.cap .w { color: var(--warn); }
+.ctrl { display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.tile .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.status { border-radius: 10px; padding: 12px 14px; font-weight: 700; }
+.status.ok { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.status.bad { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.tf { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tf:last-child { border-bottom: 0; }
+.tf .q { font-weight: 700; }
+
+.check { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+details { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details > *:not(summary) { margin-top: 10px; }
+textarea { width: 100%; min-height: 140px; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.video { display: grid; gap: 10px; text-decoration: none; background: var(--rubber); color: #E9ECEF; border-radius: 12px; padding: 18px; }
+.vwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--rubber); }
+.vwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+nav.pager a { color: var(--ink); }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.95rem; }
+
+/* Day 42 extras */
+.stage.tall { min-height: 320px; }
+.logbar { position: relative; height: 22px; border-radius: 11px; background: linear-gradient(90deg, color-mix(in srgb, var(--good) 35%, transparent), var(--accent-soft) 60%, color-mix(in srgb, var(--warn) 45%, transparent)); }
+.logbar .mk { position: absolute; top: -4px; width: 6px; height: 30px; border-radius: 3px; background: var(--ink); transform: translateX(-3px); transition: left .3s; }
+.logbar .lim { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--warn); left: 70%; }
+.logticks { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+.cell { transition: r .4s; }
+.needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.need { border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-weight: 700; font-size: 0.95rem; }
+.need.off { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.exam .row button { font-size: 0.85rem; padding: 6px 10px; }
+.score { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; }
+#phMark { transition: transform .4s; }
+@media (prefers-reduced-motion: reduce) {
+  .logbar .mk, .cell, #phMark { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<main>
+
+<header class="stack">
+  <div class="meta">
+    <span class="chip day">Day 42 of 365</span>
+    <span class="chip">Week 6: Food and drink</span>
+    <span class="chip">About 15 min</span>
+    <span class="chip">Weekly exam today</span>
+  </div>
+  <a href="../" class="small">&larr; All lessons</a>
+  <h1>How does a mango pickle last a whole year without a fridge?</h1>
+  <p class="lead">Today you will grow germs with a slider, steal their water with salt, build a milk carton layer by layer in 3D, and then build a pickle that germs cannot beat.</p>
+</header>
+
+<!-- PUZZLE -->
+<section class="card">
+  <span class="num">START WITH A PUZZLE</span>
+  <p class="say">Your mother cooks dal in the morning. Leave it on the kitchen counter in May. By night it smells sour.</p>
+  <p class="say">Next to it sits a jar of mango pickle. It was made last summer. It is still fine.</p>
+  <p class="say"><b>Both are food. Both sit in the same hot kitchen. Why does one die in a day and the other live for a year?</b></p>
+  <p class="small">Guess first. Even a wrong guess helps you remember the answer.</p>
+  <div class="guess" id="guess">
+    <button type="button" data-a="0">The chilli and spices in the pickle kill every germ.</button>
+    <button type="button" data-a="1">Salt takes away the water germs need, the sour taste blocks them, and oil keeps air out.</button>
+    <button type="button" data-a="0">Drying in the sun made the pickle germ-free forever.</button>
+  </div>
+  <div class="reveal" id="guessOut" hidden></div>
+</section>
+
+<!-- CHAPTER 1 -->
+<section class="card">
+  <span class="num">CHAPTER 1</span>
+  <h2>Who spoils food, and how fast?</h2>
+  <p>Food does not go bad by itself. Tiny living things eat it first. <b>Bacteria</b>, <b>yeasts</b> and <b>moulds</b>. We will call them all germs.</p>
+  <p>A germ is one cell. When it is happy, it splits into two. Then two become four. Four become eight. This is why spoiling feels sudden.</p>
+  <p>Work it out. Cooked dal at 30 &deg;C. One germ splits about every <b>45 minutes</b>. In 12 hours, that is 16 splits. 2 doubled 16 times is about <b>65,000</b>. So 1,000 germs become about 65 million. Food usually smells and tastes off at about 10 million per gram.</p>
+  <p>Germs need four things: <b>water</b>, <b>warmth</b>, <b>food</b> and <b>time</b>. Food has the food. So every way to keep food is a way to take away one of the others. Try warmth first:</p>
+  <div class="row" id="tPresets" aria-label="Choose a place">
+    <button type="button" data-t="-18">Freezer</button>
+    <button type="button" data-t="4">Fridge</button>
+    <button type="button" data-t="20">Winter kitchen</button>
+    <button type="button" data-t="32" aria-pressed="true">May kitchen</button>
+    <button type="button" data-t="65">Kept hot</button>
+  </div>
+  <label for="tIn" class="ctrl">
+    <span><b>Temperature:</b> <span id="tVal" class="mono">32</span> &deg;C</span>
+    <input id="tIn" type="range" min="-20" max="100" step="1" value="32">
+  </label>
+  <label for="hIn" class="ctrl">
+    <span><b>Hours on the counter:</b> <span id="hVal" class="mono">8</span> h</span>
+    <input id="hIn" type="range" min="0" max="24" step="0.5" value="8">
+  </label>
+  <div class="readouts">
+    <div class="tile"><div class="small">One germ becomes two every</div><div class="big" id="dblOut">40 min</div></div>
+    <div class="tile"><div class="small">Germs in one gram (start: 1,000)</div><div class="big" id="nOut">1 million</div></div>
+  </div>
+  <div class="logbar" aria-hidden="true"><span class="lim"></span><span class="mk" id="nMark"></span></div>
+  <div class="logticks" aria-hidden="true"><span>1</span><span>1,000</span><span>1 million</span><span>spoiled</span><span>10 billion</span></div>
+  <div id="gStatus" class="status ok"></div>
+  <p class="small">Model: a typical food germ. Growth speed from the "square root" model food scientists use (fastest near 37 &deg;C, stops near 2 &deg;C and above 48 &deg;C). Above 50 &deg;C, germs die faster with every degree: at 60 &deg;C, 90% die every 3 minutes, and it gets 10 times faster for every 6 &deg;C hotter.</p>
+  <p class="note"><b>The rule:</b> the danger zone is about 5 to 60 &deg;C. Cooked food should not sit in it for more than about 2 hours. Cool leftovers and put them in the fridge.</p>
+  <details>
+    <summary>Quick check: the freezer stops germs. So does freezing make food safe?</summary>
+    <p>No. Cold pauses germs. It does not kill most of them. When the food thaws, they wake up and start splitting again. Freezing keeps food; it does not clean it.</p>
+  </details>
+</section>
+
+<!-- CHAPTER 2 -->
+<section class="card">
+  <span class="num">CHAPTER 2</span>
+  <h2>Why does salt stop germs? It steals their water.</h2>
+  <p>A germ is a tiny bag of water. Water can pass through its skin. Water always moves towards the side with more dissolved stuff in it.</p>
+  <p>Put the germ in very salty water. Now the outside has more dissolved stuff. So water flows <b>out</b> of the germ. It shrinks and cannot grow. Salt does not poison it. Salt makes it thirsty.</p>
+  <p>Scientists measure this with <b>water activity</b>. Pure water is 1.00. It tells you how much of the water is "free" for germs to use. Different germs give up at different levels. Add salt or sugar and watch:</p>
+  <div class="row" id="solBtns">
+    <button type="button" data-s="salt" aria-pressed="true">Salt</button>
+    <button type="button" data-s="sugar">Sugar</button>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 360 170" role="img" aria-labelledby="cTitle">
+      <title id="cTitle">A germ cell in a glass of water. As you add salt or sugar, arrows show water leaving the cell and the cell shrinks.</title>
+      <rect x="20" y="10" width="200" height="150" rx="14" fill="color-mix(in srgb, var(--water) 14%, transparent)" stroke="var(--water)" stroke-width="2"/>
+      <g id="grains"></g>
+      <circle id="cell" class="cell" cx="120" cy="85" r="50" fill="color-mix(in srgb, var(--good) 30%, transparent)" stroke="var(--good)" stroke-width="3"/>
+      <g id="arrows" stroke="var(--water)" stroke-width="3" fill="var(--water)"></g>
+      <text x="120" y="155" text-anchor="middle" font-family="var(--font-body)" font-size="11" fill="var(--muted)">one germ, hugely zoomed in</text>
+      <text x="290" y="40" text-anchor="middle" font-family="var(--font-display)" font-size="12" font-weight="600" fill="var(--muted)">WATER ACTIVITY</text>
+      <text id="awBig" x="290" y="85" text-anchor="middle" font-family="var(--font-display)" font-size="34" font-weight="800" fill="var(--ink)">1.00</text>
+      <text id="awWho" x="290" y="112" text-anchor="middle" font-family="var(--font-body)" font-size="11" fill="var(--muted)">all germs grow</text>
+    </svg>
+  </div>
+  <label for="solIn" class="ctrl">
+    <span><b><span id="solName">Salt</span> in the water:</b> <span id="solVal" class="mono">0</span>% by weight (<span id="solG" class="mono">0</span> g in 100 g)</span>
+    <input id="solIn" type="range" min="0" max="26" step="1" value="0">
+  </label>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Germ stops growing below</th><th>Water activity</th><th></th></tr></thead>
+      <tbody id="awTable">
+        <tr data-aw="0.97"><td>Most spoilage bacteria (the ones that sour dal)</td><td class="mono">0.97</td><td></td></tr>
+        <tr data-aw="0.90"><td>Most other bacteria</td><td class="mono">0.90</td><td></td></tr>
+        <tr data-aw="0.88"><td>Most yeasts</td><td class="mono">0.88</td><td></td></tr>
+        <tr data-aw="0.86"><td><i>Staphylococcus aureus</i>, a tough food poisoning germ</td><td class="mono">0.86</td><td></td></tr>
+        <tr data-aw="0.80"><td>Most moulds</td><td class="mono">0.80</td><td></td></tr>
+        <tr data-aw="0.60"><td>Special sugar-loving yeasts and moulds (below this, nothing grows)</td><td class="mono">0.60</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p id="awStatus" class="note"></p>
+  <p class="small">Salt: Raoult's law with the measured correction for salt (osmotic coefficient). Sugar: the Norrish equation for sucrose. Salt dissolves up to about 26%, sugar up to about 67%. Germ limits from Manitoba Agriculture.</p>
+  <p>Drying does the same job in a different way. It removes the water itself. Papad, vadam, raisins, dry fish and milk powder all last months. Honey is only about 17% water, so it almost never spoils.</p>
+  <p>Without it: a low-salt pickle grows mould within weeks. That is why old recipes use so much salt.</p>
+</section>
+
+<!-- CHAPTER 3 -->
+<section class="card">
+  <span class="num">CHAPTER 3</span>
+  <h2>Why does sour food keep longer?</h2>
+  <p>Remember curd from Day 38? Good bacteria made <b>lactic acid</b>. The acid is also a guard. Most bad germs cannot grow well in it.</p>
+  <p>Sourness is measured as <b>pH</b>. Lower pH means more sour. Each step down is <b>10 times</b> more acid. So pH 4 is 10 times more acid than pH 5, and 100 times more than pH 6.</p>
+  <p>One number matters most: <b>4.6</b>. Below pH 4.6, the germ that causes <b>botulism</b>, a rare but deadly poisoning, cannot grow. Tap a food:</p>
+  <div class="fig">
+    <svg viewBox="0 0 360 110" role="img" aria-labelledby="phTitle">
+      <title id="phTitle">A pH scale from 0 to 14 with a line at 4.6 and a marker for the chosen food.</title>
+      <defs><linearGradient id="phGrad" x1="0" x2="1"><stop offset="0" stop-color="#d9423a"/><stop offset="0.33" stop-color="#f0b23a"/><stop offset="0.5" stop-color="#6cbf6a"/><stop offset="1" stop-color="#3f6fb8"/></linearGradient></defs>
+      <rect x="20" y="50" width="320" height="20" rx="10" fill="url(#phGrad)"/>
+      <line x1="125.1" y1="40" x2="125.1" y2="80" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="125.1" y="95" text-anchor="middle" font-family="var(--font-mono)" font-size="11" fill="var(--ink)">4.6</text>
+      <text x="20" y="95" font-family="var(--font-mono)" font-size="11" fill="var(--muted)">0</text>
+      <text x="340" y="95" text-anchor="end" font-family="var(--font-mono)" font-size="11" fill="var(--muted)">14</text>
+      <text x="70" y="108" text-anchor="middle" font-family="var(--font-body)" font-size="10" fill="var(--muted)">safer: germs blocked</text>
+      <text x="240" y="108" text-anchor="middle" font-family="var(--font-body)" font-size="10" fill="var(--muted)">germs grow</text>
+      <g id="phMark"><path d="M0 44 L-8 30 L8 30 Z" fill="var(--ink)"/><text id="phLbl" x="0" y="22" text-anchor="middle" font-family="var(--font-display)" font-size="12" font-weight="600" fill="var(--ink)">milk</text></g>
+    </svg>
+  </div>
+  <div class="row" id="phBtns">
+    <button type="button" data-ph="2.3" data-n="lemon juice">Lemon juice</button>
+    <button type="button" data-ph="2.6" data-n="vinegar">Vinegar</button>
+    <button type="button" data-ph="4.2" data-n="curd">Curd</button>
+    <button type="button" data-ph="4.4" data-n="tomato">Tomato</button>
+    <button type="button" data-ph="6.5" data-n="cooked dal">Cooked dal</button>
+    <button type="button" data-ph="6.7" data-n="milk" aria-pressed="true">Milk</button>
+  </div>
+  <div class="readouts">
+    <div class="tile"><div class="small">pH</div><div class="big" id="phOut">6.7</div></div>
+    <div class="tile"><div class="small">Times more acid than milk</div><div class="big" id="phX">1</div></div>
+  </div>
+  <p id="phStatus" class="note"></p>
+  <p class="small">Values are typical and vary. Times more acid = 10<sup>(6.7 &minus; pH)</sup>.</p>
+  <p>This is why lime pickle, vinegar onions and curd keep longer than plain cooked food. But acid alone does not stop <b>moulds and yeasts</b>. They like sour food. The white film on an old pickle is usually yeast. So acid needs a partner.</p>
+</section>
+
+<!-- CHAPTER 4: 3D -->
+<section class="card">
+  <span class="num">CHAPTER 4</span>
+  <h2>How does carton milk last months outside the fridge?</h2>
+  <p>Heat is the other weapon. Heat shakes germ proteins apart, like the egg white on Day 41. But how much heat, and for how long? Tap each milk:</p>
+  <div class="row" id="milkBtns">
+    <button type="button" data-m="0" aria-pressed="true">Raw milk</button>
+    <button type="button" data-m="1">Packet milk</button>
+    <button type="button" data-m="2">Carton (UHT) milk</button>
+  </div>
+  <div class="cap" id="milkCap" aria-live="polite" style="min-height:7em"></div>
+  <p>Killing the germs is only half the job. The germs in the air must never get back in. Light and oxygen must stay out too, because they make fat taste stale. That is the job of the carton. Let us build one.</p>
+  <p>Press <b>Next</b> to add one layer at a time, from the milk outwards. <b>Drag sideways</b> to turn it. Use the <b>cut</b> slider to peel the front open.</p>
+  <div class="stage tall" id="stage">
+    <span class="hint" id="stageHint">Drag sideways to turn. Tap a layer to name it.</span>
+  </div>
+  <div class="stepbar" id="stepbar" aria-hidden="true"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="prevBtn">Back</button>
+    <button type="button" id="nextBtn" class="primary">Next layer</button>
+    <button type="button" id="realBtn" aria-pressed="false">Real colours</button>
+  </div>
+  <label for="cut" class="ctrl">
+    <span class="small">Peel the front open: <span id="cutVal" class="mono">70</span>%</span>
+    <input id="cut" type="range" min="0" max="100" step="5" value="70">
+  </label>
+  <p class="small">A 1-litre carton, about 19.5 cm tall. The real wall is less than half a millimetre thick, so here the walls are drawn about 20 times thicker. The colours are only for learning.</p>
+  <p>Six thin layers, each with one job. On the Tetra Pak website, paperboard is about 70% of the carton. The foil is "eight times thinner than a human hair". Yet it is the layer that lets milk skip the fridge.</p>
+</section>
+
+<!-- CHAPTER 5 -->
+<section class="card">
+  <span class="num">CHAPTER 5</span>
+  <h2>Now build a pickle that germs cannot beat</h2>
+  <p>No single trick is perfect. Salt alone lets moulds in. Acid alone lets yeasts in. So old cooks stacked many small blocks together. Food scientists call this <b>hurdle technology</b>. A germ might jump one hurdle. It cannot jump six.</p>
+  <p>Germs need four things from your pickle jar. Turn on the hurdles one by one and see which needs you block:</p>
+  <div class="needs" aria-live="polite">
+    <div class="need" id="n-water">Free water</div>
+    <div class="need" id="n-acid">A not-too-sour home</div>
+    <div class="need" id="n-air">Air (for moulds)</div>
+    <div class="need" id="n-entry">A way in</div>
+  </div>
+  <div class="row" id="hurdles">
+    <button type="button" data-h="salt" aria-pressed="false">Lots of salt</button>
+    <button type="button" data-h="sun" aria-pressed="false">Sun-dried pieces</button>
+    <button type="button" data-h="sour" aria-pressed="false">Sour mango or lime</button>
+    <button type="button" data-h="oil" aria-pressed="false">Oil layer on top</button>
+    <button type="button" data-h="spoon" aria-pressed="false">Clean jar, dry spoon</button>
+    <button type="button" data-h="spice" aria-pressed="false">Mustard, turmeric, chilli</button>
+  </div>
+  <div class="cap" id="hCap" aria-live="polite" style="min-height:6em"></div>
+  <div id="hStatus" class="status bad"></div>
+  <p>Look at the grandmother rules again. "Never use a wet spoon." "Keep the oil above the pieces." "Dry the mango in the sun first." Each rule is one hurdle. They were science before anyone called it science.</p>
+</section>
+
+<!-- TRUE OR FALSE -->
+<section class="card">
+  <span class="num">TRUE OR FALSE?</span>
+  <h2>Three things people believe</h2>
+  <div id="tfList">
+    <div class="tf">
+      <p class="q">"Freezing kills the germs in food."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Freezing pauses most germs. When the food thaws, they start growing again. That is why you should not refreeze food that sat out after thawing.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"If it smells fine, it is safe to eat."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Smell comes from spoilage germs. Many food poisoning germs make no smell. One germ in cooked rice left warm (<i>Bacillus cereus</i>) makes a poison that reheating does not destroy.</p>
+    </div>
+    <div class="tf">
+      <p class="q">"Preservatives are always strange, harmful chemicals."</p>
+      <div class="row"><button type="button" data-v="t">True</button><button type="button" data-v="f">False</button></div>
+      <p class="reveal" hidden data-ans="f">False. Salt, sugar, vinegar and vitamin C are all preservatives. Added ones in India are allowed only in listed foods and amounts set by FSSAI. Some people react to a few of them, so reading labels still helps.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WATCH -->
+<section class="card">
+  <span class="num">WATCH (SHORT, AFTER CHAPTER 5)</span>
+  <div class="vwrap"><iframe src="https://www.youtube-nocookie.com/embed/ZJU34yTJL4M" title="Are food preservatives bad for you? Eleanor Nelsen, TED-Ed" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  <a class="video" href="https://www.youtube.com/watch?v=ZJU34yTJL4M" target="_blank" rel="noopener">
+    <div class="row"><span class="play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#1C1F23"/></svg></span>
+      <div><b>Are food preservatives bad for you?</b><br><span style="color:#C3CAD1;font-size:.9rem">Eleanor Nelsen, TED-Ed, on YouTube</span></div></div>
+    <span style="color:#C3CAD1">Watch after Chapter 5. Pause each time she names a way food goes bad (germs, oxygen, enzymes). Say which hurdle from today blocks it.</span>
+  </a>
+</section>
+
+<!-- DO THIS -->
+<section class="card">
+  <span class="num">DO THIS WEEK</span>
+  <h2>Four things in your own kitchen</h2>
+  <ul class="check" id="checklist">
+    <li><label><input type="checkbox" id="c1"><span>Tonight, note how long leftovers sit out after dinner. Try to get them into the fridge within 2 hours.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Take an empty milk or juice carton. Cut it open and peel the inside. Find the shiny foil layer and the brown paperboard.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Read two packets: one carton milk and one packet milk. Find "UHT" or "pasteurised", and compare the "best before" times.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Look at a pickle jar at home. Is the oil above the pieces? Count how many of today's six hurdles it uses.</span></label></li>
+  </ul>
+  <p class="small">Ticks are saved in this browser only.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="card">
+  <span class="num">RECALL QUIZ</span>
+  <h2>No scrolling up. Answer in your head first.</h2>
+  <details><summary>1. Why does salt stop germs from growing?</summary><p>It pulls water out of the germ by osmosis and locks up the free water in the food. The water activity drops. Below about 0.90, most bacteria cannot grow.</p></details>
+  <details><summary>2. What is special about pH 4.6?</summary><p>Below it, the botulism germ cannot grow. Sour foods like lime pickle, vinegar pickles and curd sit below it. Moulds and yeasts can still grow, so acid needs other hurdles too.</p></details>
+  <details><summary>3. Which layer of a milk carton lets it skip the fridge, and why?</summary><p>The aluminium foil. It blocks light and oxygen, which would make the milk taste stale. The plastic inside seals the milk in, and the milk was already made almost germ-free by UHT heating.</p></details>
+  <p class="small"><b>Spaced review from yesterday (Day 41, Cooking chemistry):</b></p>
+  <details><summary>4. Why does an egg go hard but a potato go soft in the same boiling water?</summary><p>In the egg, heat unfolds proteins and they join into a net that traps water. In the potato, heat breaks the pectin glue between cells and the starch drinks water and swells.</p></details>
+  <details><summary>5. Why does a pressure cooker cook dal faster?</summary><p>It traps steam. The pressure rises about 1 kg per cm&sup2;, so water boils near 121 &deg;C instead of 100 &deg;C. About 20 &deg;C hotter cooks about 4 times faster.</p></details>
+  <p class="small"><b>Spaced review from a week ago (Day 35, Weather and monsoon):</b></p>
+  <details><summary>6. Why does rising air make clouds?</summary><p>As it rises, it expands and cools, about 10 &deg;C per km. Cold air holds less water vapour. At the dew point, the extra water comes out as tiny drops.</p></details>
+  <details><summary>7. Why does Mangaluru get much more rain than Bengaluru?</summary><p>The Western Ghats force wet sea air up, so most of its water falls on the sea side. The air that comes down on Bengaluru's side is drier. That is the rain shadow.</p></details>
+  <p class="small"><b>Spaced review from a month ago (Day 12, Mutual funds and index funds):</b></p>
+  <details><summary>8. A fund is worth &#8377;50,000 and has 2,000 units. What is the NAV?</summary><p>50,000 &divide; 2,000 = &#8377;25 per unit. &#8377;1,000 buys 40 units.</p></details>
+  <details><summary>9. What is the difference between a direct plan and a regular plan?</summary><p>Same fund, same shares. The regular plan has a higher yearly fee because it pays an agent a commission. Over 20 years that gap can grow to lakhs.</p></details>
+</section>
+
+<!-- WEEKLY EXAM -->
+<section class="card exam">
+  <span class="num">WEEKLY EXAM: WEEK 6, FOOD AND DRINK</span>
+  <h2>Seven questions, one from each day</h2>
+  <p>Say your answer out loud first. Then open it, and be honest: tap "Got it" or "Missed it". Your score is saved in this browser.</p>
+  <div id="examList">
+    <details data-q="e1"><summary>1. (Coffee) Does caffeine give you energy? What does it really do?</summary><p>No. It blocks the adenosine receptors in your brain. Adenosine is the tiredness signal. The tiredness is still there; you just cannot feel it.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e2"><summary>2. (Tea) Green and black tea come from the same leaf. What one step makes them different?</summary><p>Oxidation. For black tea, the leaf is crushed and left in air until its catechins turn red-brown. For green tea, heat kills the enzyme early, so it stays green.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e3"><summary>3. (Fermentation) Why does acid turn milk into thick curd?</summary><p>Casein protein balls carry a charge and push each other apart. Acid from the bacteria cancels the charge near pH 4.6. The balls stick together into a net that traps the water.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e4"><summary>4. (Spices) Why does a cold green chilli still feel hot?</summary><p>Capsaicin sticks to the heat sensor (TRPV1) and lowers the temperature at which it fires. Normal mouth warmth is now enough to set it off, so your brain feels burning.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e5"><summary>5. (Sugar) Table sugar is made of which two smaller sugars?</summary><p>Glucose and fructose, joined by an oxygen bridge. Your gut cuts the bridge before they enter the blood.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e6"><summary>6. (Cooking chemistry) Why does patting paneer dry help it brown in the pan?</summary><p>A wet surface is stuck at 100 &deg;C until the water boils off. Browning (the Maillard reaction) needs about 140 &deg;C or more to be fast. Dry surface, hotter surface, faster browning.</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+    <details data-q="e7"><summary>7. (Join three days) Jam lasts months, curd lasts longer than milk, and lime pickle lasts a year. Use Days 38, 40 and 42 to explain all three.</summary><p>Jam is about 65% sugar (Day 40), which locks up the water, so water activity falls to about 0.8 and most germs cannot grow (Day 42). Curd is milk that good bacteria have made sour (Day 38); its pH near 4.5 blocks most bad germs. Lime pickle stacks hurdles: lots of salt for low water activity, acid below pH 4.6, and oil to keep air out (Day 42).</p><div class="row"><button type="button" data-r="1">Got it</button><button type="button" data-r="0">Missed it</button></div></details>
+  </div>
+  <p class="score" id="examScore" aria-live="polite">Score: 0 / 7</p>
+  <p class="small" id="examNote">Open each question to mark it.</p>
+</section>
+
+<!-- TASK -->
+<section class="card">
+  <span class="num">TODAY'S TASK</span>
+  <h2>Explain it to a friend in 5 sentences</h2>
+  <p>Without looking back. Cover: what spoils food, why cold and heat help, how salt works, why sour helps, and why a pickle lasts a year.</p>
+  <label for="explainBox" class="small">Your 5 sentences (saved in this browser only)</label>
+  <textarea id="explainBox" placeholder="1. Food goes bad because tiny germs..."></textarea>
+</section>
+
+<!-- LINKS AND CHEAT SHEET -->
+<section class="card">
+  <span class="num">HOW IT CONNECTS</span>
+  <ul class="plain">
+    <li><b>Day 38, fermentation:</b> fermenting is preserving. Good bacteria make acid first, so bad ones cannot move in. Curd, idli batter and kimchi all work this way.</li>
+    <li><b>Day 30, fridges:</b> the fridge moves heat out so germs split every few days instead of every 45 minutes. Cold is the easiest hurdle, but it needs power all the time.</li>
+    <li><b>Day 41, cooking chemistry:</b> the same pressure cooker trick (121 &deg;C) is how factories can food in tins. It kills even the tough spores that survive boiling.</li>
+    <li><b>Tomorrow, a new week: world and history, starting with how countries are formed.</b> Salt and spices shaped countries. Europeans sailed to India for pepper. In 1930, Gandhi marched to Dandi to make salt and break a British tax. Food that keeps is power.</li>
+  </ul>
+  <details>
+    <summary>Cheat sheet (for later)</summary>
+    <div class="tablewrap">
+      <table>
+        <caption class="small" style="text-align:left;padding-bottom:6px">Water activity of some foods (Manitoba Agriculture)</caption>
+        <thead><tr><th>Food</th><th>Water activity</th></tr></thead>
+        <tbody>
+          <tr><td>Fresh meat, fish, raw vegetables</td><td class="mono">0.99</td></tr>
+          <tr><td>Bread, cooked meat</td><td class="mono">0.91 to 0.98</td></tr>
+          <tr><td>Flour, rice, dry beans</td><td class="mono">0.80 to 0.87</td></tr>
+          <tr><td>Soy sauce</td><td class="mono">0.80</td></tr>
+          <tr><td>Jam</td><td class="mono">0.75 to 0.80</td></tr>
+          <tr><td>Dried fruit</td><td class="mono">0.60 to 0.65</td></tr>
+          <tr><td>Milk powder, dried spices</td><td class="mono">0.20 to 0.60</td></tr>
+          <tr><td>Biscuits, chocolate</td><td class="mono">below 0.60</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Six ways to keep food:</b> cold (fridge, freezer), heat (boiling, pasteurising, canning), drying, salt or sugar, acid (pickling, fermenting), and keeping air and germs out (sealed packs, oil layer, vacuum).</li>
+      <li><b>Milk heat treatments (FSSAI checklist):</b> batch pasteurising 63 &deg;C for 30 minutes; HTST 72 &deg;C for 15 seconds; UHT about 135 &deg;C for 1 to 2 seconds.</li>
+      <li><b>Danger zone:</b> about 5 to 60 &deg;C. Two-hour rule for cooked food at room temperature. Fridge at 4 &deg;C or colder. Freezer at &minus;18 &deg;C.</li>
+      <li><b>pH 4.6:</b> the line below which the botulism germ cannot grow. Used worldwide to sort "acid" foods from "low-acid" foods, which need stronger heat to can safely.</li>
+      <li><b>Carton layers (outside to inside):</b> plastic, paperboard, plastic, aluminium foil, plastic, plastic.</li>
+      <li><b>"Use by" vs "best before":</b> use by is about safety. Best before is about taste and texture.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <ul class="plain">
+      <li><a href="https://gov.mb.ca/agriculture/food-safety/education-resources/water-content-water-activity.html">Manitoba Agriculture: water content and water activity</a></li>
+      <li><a href="https://www.tetrapak.com/en-gb/solutions/packaging/packaging-material">Tetra Pak: the anatomy of a carton</a></li>
+      <li><a href="https://ams.fssai.gov.in/doc/Milk_Processing.pdf">FSSAI: milk processing audit checklist (heat treatments)</a></li>
+      <li><a href="https://ed.ted.com/lessons/are-preservatives-bad-for-you-eleanor-nelsen">TED-Ed: Are food preservatives bad for you?</a></li>
+    </ul>
+  </details>
+</section>
+
+<nav class="pager" aria-label="Lesson navigation">
+  <a href="041-cooking-chemistry.html">&larr; Day 41: Cooking chemistry</a>
+  <a href="../">All lessons</a>
+  <span>Next: Day 43, How countries are formed (tomorrow)</span>
+</nav>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var P = 'dl42-';
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function press(btns, b) { btns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }
+
+  // Progress bar
+  var bar = $('progress');
+  function onScroll() {
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Puzzle
+  var gBtns = all('#guess button'), guessOut = $('guessOut');
+  gBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(gBtns, b);
+      var ok = b.getAttribute('data-a') === '1';
+      guessOut.hidden = false;
+      guessOut.innerHTML = (ok ? '<span class="right">Correct.</span> ' : '<span class="wrong">Good guess, but no.</span> ') +
+        'Spices help a little, and sun drying helps, but neither is enough alone. A pickle wins by stacking blocks: <b>salt</b> takes away the water germs need, the <b>sour</b> mango blocks many bacteria, and the <b>oil</b> on top keeps air and moulds out. The dal has none of these. Chapters 2, 3 and 5 show how.';
+    });
+  });
+
+  // ---------- Chapter 1: germ growth ----------
+  // Square-root (Ratkowsky) model, calibrated so doubling = 30 min at 37 C. Tmin 2, Tmax 48.
+  function rate(T) { // per hour
+    if (T <= 2) return 0;
+    if (T < 48) { var s = 0.0349 * (T - 2) * (1 - Math.exp(0.3 * (T - 48))); return s * s; }
+    if (T <= 50) return 0;
+    var D = 3 * Math.pow(10, (60 - T) / 6); // minutes for 90% to die
+    return -Math.LN10 * 60 / D;
+  }
+  function fmtN(n) {
+    if (n < 1) return 'almost none';
+    if (n < 1000) return Math.round(n).toLocaleString('en-IN');
+    if (n < 1e6) return (n / 1e3).toFixed(n < 1e4 ? 1 : 0) + ' thousand';
+    if (n < 1e9) return (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' million';
+    return (n / 1e9).toFixed(1) + ' billion';
+  }
+  function fmtT(h) {
+    if (h < 1) return Math.round(h * 60) + ' min';
+    if (h < 48) return h.toFixed(h < 10 ? 1 : 0) + ' h';
+    return Math.round(h / 24) + ' days';
+  }
+  var tIn = $('tIn'), hIn = $('hIn'), tBtns = all('#tPresets button');
+  function updateGerms() {
+    var T = +tIn.value, h = +hIn.value, r = rate(T);
+    $('tVal').textContent = T; $('hVal').textContent = h;
+    tBtns.forEach(function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-t') === T ? 'true' : 'false'); });
+    var n = 1000 * Math.exp(Math.max(-60, Math.min(30, r * h)));
+    n = Math.min(n, 1e10);
+    $('dblOut').textContent = r > 0 ? fmtT(Math.LN2 / r) : (r === 0 ? 'paused' : 'dying');
+    $('nOut').textContent = fmtN(n);
+    var pos = n < 1 ? 0 : Math.log10(n) / 10 * 100;
+    $('nMark').style.left = pos + '%';
+    var st = $('gStatus'), msg, bad = false;
+    if (T <= 0) msg = 'Frozen. Germs are paused, not dead. Thaw it and they start again.';
+    else if (T <= 5) msg = 'Fridge cold. Germs split only every few days. Leftovers keep for 2 to 3 days.';
+    else if (T >= 75) msg = 'Very hot. Almost all growing germs die in seconds. But some germs make tough spores that survive boiling. That is why tins are heated to 121 \u00b0C.';
+    else if (T > 50) msg = 'Hot enough to kill. Germs die faster the hotter it gets. Food kept above 60 \u00b0C stays safe.';
+    else if (n >= 1e7) { msg = 'Spoiled. Over 10 million germs per gram. It may smell sour, and it may make you sick.'; bad = true; }
+    else if (n >= 1e5) { msg = 'Still looks fine, but germs are climbing fast. Eat it or put it in the fridge now.'; bad = true; }
+    else msg = 'Still low. But time is ticking in the danger zone.';
+    st.className = 'status ' + (bad ? 'bad' : 'ok'); st.textContent = msg;
+  }
+  tIn.addEventListener('input', updateGerms); hIn.addEventListener('input', updateGerms);
+  tBtns.forEach(function (b) { b.addEventListener('click', function () { tIn.value = b.getAttribute('data-t'); updateGerms(); }); });
+  updateGerms();
+
+  // ---------- Chapter 2: water activity ----------
+  var sol = 'salt', solIn = $('solIn'), solBtns = all('#solBtns button');
+  function awSalt(w) { // Raoult with osmotic coefficient for NaCl
+    if (w <= 0) return 1;
+    var m = (w / 58.44) / ((100 - w) / 1000), phi = Math.max(0.92, 0.87 + 0.065 * m);
+    return Math.exp(-2 * m * phi * 0.018015);
+  }
+  function awSugar(w) { // Norrish equation, sucrose K = 6.47
+    if (w <= 0) return 1;
+    var ns = w / 342.3, nw = (100 - w) / 18.015, xs = ns / (ns + nw);
+    return (1 - xs) * Math.exp(-6.47 * xs * xs);
+  }
+  function updateAw() {
+    var w = +solIn.value, aw = sol === 'salt' ? awSalt(w) : awSugar(w);
+    $('solVal').textContent = w; $('solG').textContent = w; $('solName').textContent = sol === 'salt' ? 'Salt' : 'Sugar';
+    $('awBig').textContent = aw.toFixed(2);
+    var stopped = 0;
+    all('#awTable tr').forEach(function (tr) {
+      var lim = +tr.getAttribute('data-aw'), off = aw < lim;
+      if (off) stopped++;
+      tr.cells[2].innerHTML = off ? '<span class="right">stopped</span>' : '<span class="wrong">grows</span>';
+    });
+    $('awWho').textContent = aw >= 0.97 ? 'all germs grow' : aw >= 0.90 ? 'spoilage bacteria stopped' : aw >= 0.86 ? 'most bacteria stopped' : aw >= 0.80 ? 'only moulds grow' : 'almost nothing grows';
+    var r = 18 + 34 * Math.max(0, Math.min(1, (aw - 0.7) / 0.3));
+    $('cell').setAttribute('r', r.toFixed(1));
+    // arrows: more water leaving as aw drops
+    var k = Math.round((1 - aw) * 40), arr = '';
+    for (var i = 0; i < Math.min(k, 8); i++) {
+      var a = i / 8 * Math.PI * 2, x1 = 120 + Math.cos(a) * (r + 4), y1 = 85 + Math.sin(a) * (r + 4), x2 = 120 + Math.cos(a) * (r + 18), y2 = 85 + Math.sin(a) * (r + 18);
+      arr += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/><circle cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="3"/>';
+    }
+    $('arrows').innerHTML = arr;
+    var g = '', nG = Math.round(w * (sol === 'salt' ? 2.2 : 0.9));
+    for (var j = 0; j < nG; j++) {
+      var gx = 30 + ((j * 53) % 180), gy = 20 + ((j * 37) % 130);
+      if (Math.hypot(gx - 120, gy - 85) < r + 6) continue;
+      g += '<rect x="' + gx + '" y="' + gy + '" width="4" height="4" fill="var(--muted)" opacity=".7"/>';
+    }
+    $('grains').innerHTML = g;
+    var msg;
+    if (sol === 'salt') {
+      if (w === 0) msg = 'Plain water. The germ is full and happy.';
+      else if (w < 5) msg = 'A little salt, like a salty curry. Water activity barely moves. Germs still grow.';
+      else if (w < 12) msg = 'About 10% salt, like a strong brine. Spoilage bacteria are stopped. Moulds and yeasts are not.';
+      else if (w < 20) msg = 'Very salty. Most bacteria stop. This is pickle and salted-fish territory.';
+      else msg = 'Almost as salty as water can get. Only moulds and special salt-loving germs survive.';
+    } else {
+      if (w < 30) msg = 'Sweet, like a soft drink. Germs still grow easily.';
+      else if (w < 55) msg = 'Thick syrup. Some bacteria stop, but sugar is weaker than salt, gram for gram: one sugar molecule is 6 times heavier than salt.';
+      else msg = 'About jam strength. Most bacteria and many yeasts are stopped. Moulds can still grow on top, so jam jars are sealed.';
+    }
+    $('awStatus').textContent = msg;
+  }
+  solBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      press(solBtns, b); sol = b.getAttribute('data-s');
+      solIn.max = sol === 'salt' ? 26 : 67;
+      if (+solIn.value > +solIn.max) solIn.value = solIn.max;
+      updateAw();
+    });
+  });
+  solIn.addEventListener('input', updateAw); updateAw();
+
+  // ---------- Chapter 3: pH ----------
+  var phBtns = all('#phBtns button');
+  function showPh(b) {
+    press(phBtns, b);
+    var ph = +b.getAttribute('data-ph'), name = b.getAttribute('data-n');
+    var x = 20 + ph / 14 * 320;
+    $('phMark').setAttribute('transform', 'translate(' + x.toFixed(1) + ',0)');
+    $('phLbl').textContent = name;
+    $('phOut').textContent = ph.toFixed(1);
+    var times = Math.pow(10, 6.7 - ph);
+    $('phX').textContent = times < 10 ? times.toFixed(times < 1.05 ? 0 : 1) : Math.round(times).toLocaleString('en-IN');
+    var msg;
+    if (ph < 3) msg = name.charAt(0).toUpperCase() + name.slice(1) + ' is very sour. Almost no food poisoning bacteria grow here. It is a strong pickling liquid.';
+    else if (ph < 4.6) msg = name.charAt(0).toUpperCase() + name.slice(1) + ' is below 4.6. The botulism germ cannot grow, and most bad bacteria struggle. Moulds and yeasts still can.';
+    else msg = name.charAt(0).toUpperCase() + name.slice(1) + ' is above 4.6. Bacteria grow well here, so it needs cold, heat or salt to keep.';
+    $('phStatus').textContent = msg;
+  }
+  phBtns.forEach(function (b) { b.addEventListener('click', function () { showPh(b); }); });
+  showPh(phBtns[5]);
+
+  // ---------- Chapter 4: milk ----------
+  var MILK = [
+    ['Raw milk', 'Straight from the animal. It can carry germs from the udder, hands and pots. At room temperature it turns sour in hours. This is why Indian homes boil milk. Boiling kills most germs, but the milk is open to the air again as it cools.'],
+    ['Packet milk: pasteurised', 'Heated to 72 \u00b0C for 15 seconds, then cooled fast. This kills the disease germs but not every germ. Cold keeps the rest slow. Keep it in the fridge and use it within a few days.'],
+    ['Carton milk: UHT', 'Heated to about 135 \u00b0C for 1 to 2 seconds. That kills almost everything, even tough spores. Then it is filled into a germ-free carton in a germ-free room. Sealed, it lasts months without a fridge. Once opened, it is like packet milk: fridge, and a few days.']
+  ];
+  var mBtns = all('#milkBtns button');
+  function showMilk(i) { $('milkCap').innerHTML = '<span class="t">' + MILK[i][0] + '</span><span>' + MILK[i][1] + '</span>'; }
+  mBtns.forEach(function (b) { b.addEventListener('click', function () { press(mBtns, b); showMilk(+b.getAttribute('data-m')); }); });
+  showMilk(0);
+
+  // ---------- Chapter 4: 3D carton ----------
+  var STEPS = [
+    { key: 'milk', t: 'The milk', d: 'We start with 1 litre of UHT milk, already almost germ-free. A small space at the top is left empty.', w: '' },
+    { key: 'pe1', t: 'Inner plastic: touches the milk', d: 'A thin layer of food-safe plastic (polyethylene). It holds the liquid and melts to seal the carton shut.', w: 'Without it: milk would soak into the paper and the carton would go soggy.' },
+    { key: 'pe2', t: 'Plastic glue layer', d: 'A second thin plastic layer that sticks the inside plastic to the foil.', w: 'Without it: the layers would peel apart and leak.' },
+    { key: 'foil', t: 'Aluminium foil: the shield', d: 'Thinner than a hair. It blocks light and oxygen. Light and oxygen make milk fat taste stale and destroy some vitamins.', w: 'Without it: the milk would need a fridge and would taste old in days.' },
+    { key: 'pe3', t: 'Plastic binding layer', d: 'Sticks the foil to the paperboard.', w: 'Without it: the foil would slide and tear when the carton is folded.' },
+    { key: 'board', t: 'Paperboard: the body', d: 'The thickest layer, about 70% of the carton. It gives the box its shape and strength, so cartons can be stacked in a truck.', w: 'Without it: the thin plastic and foil would flop like a bag.' },
+    { key: 'pe4', t: 'Outer plastic: the raincoat', d: 'A thin plastic coat over the printed outside. It keeps water from a wet fridge or rain out of the paper.', w: 'Without it: the paper would soak up moisture and go soft.' }
+  ];
+  var INFO = {
+    milk: 'UHT milk: heated to about 135 \u00b0C, then sealed in.',
+    pe1: 'Inner plastic: holds the milk and seals the carton.',
+    pe2: 'Plastic glue layer: sticks the inner plastic to the foil.',
+    foil: 'Aluminium foil: blocks light and oxygen.',
+    pe3: 'Plastic binding layer: sticks the foil to the paperboard.',
+    board: 'Paperboard: gives shape and strength.',
+    pe4: 'Outer plastic: keeps outside moisture out.'
+  };
+  var N = STEPS.length, step = location.hash === '#full' ? N : 1, selected = null;
+  var stepbar = $('stepbar');
+  for (var i = 0; i < N; i++) stepbar.appendChild(document.createElement('i'));
+  var cap = $('cap');
+  function showCaption() {
+    var s = STEPS[step - 1];
+    var html = '<span class="small">Layer ' + step + ' of ' + N + '</span><span class="t">' + s.t + '</span><span>' + s.d + '</span>';
+    if (s.w) html += '<span class="w">' + s.w + '</span>';
+    if (step === N) html += '<span class="small">Done. Drag to turn it, peel the front, and tap any layer to see its name.</span>';
+    if (selected) html = '<span class="small">You tapped</span><span class="t">' + INFO[selected].split(':')[0] + '</span><span>' + INFO[selected].split(': ')[1] + '</span><span class="small">Tap empty space to go back to the build.</span>';
+    cap.innerHTML = html;
+    stepbar.querySelectorAll('i').forEach(function (e, idx) { e.classList.toggle('on', idx < step); });
+    $('prevBtn').disabled = step <= 1;
+    $('nextBtn').disabled = step >= N;
+  }
+
+  function init3D() {
+    var stage = $('stage');
+    var renderer;
+    if (typeof THREE === 'undefined') return fail();
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return fail(); }
+    if (!renderer.getContext()) return fail();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 300);
+    var target = new THREE.Vector3(0, 8.6, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.85));
+    var keyL = new THREE.DirectionalLight(0xffffff, 0.9); keyL.position.set(20, 40, 30); scene.add(keyL);
+    var fillL = new THREE.DirectionalLight(0xffffff, 0.35); fillL.position.set(-30, 5, 20); scene.add(fillL);
+    var pivot = new THREE.Group(); pivot.position.copy(target); scene.add(pivot);
+    var carton = new THREE.Group(); carton.position.set(0, -target.y, 0); pivot.add(carton);
+    var baseY = -0.45; pivot.rotation.y = baseY;
+
+    // 1 unit = 1 cm. Outside: 9.5 x 6.4 x 19.5 cm. Walls drawn 0.9 cm thick (about 20 times real).
+    var X = 3.85, Z = 2.3, H = 17.7, FILL = 16.8;
+    var LAYERS = [
+      { key: 'milk', step: 1, a: 0, b: 0, col: 0xf0e2b8, real: 0xf7f5ee, metal: 0, rough: 0.6 },
+      { key: 'pe1', step: 2, a: 0, b: 0.12, col: 0x5fb3e0, real: 0xeef1f3, metal: 0, rough: 0.5, realAlpha: 0.45 },
+      { key: 'pe2', step: 3, a: 0.12, b: 0.2, col: 0x8fcf6f, real: 0xeef1f3, metal: 0, rough: 0.5, realAlpha: 0.45 },
+      { key: 'foil', step: 4, a: 0.2, b: 0.3, col: 0xd7dde3, real: 0xd7dde3, metal: 0.45, rough: 0.3 },
+      { key: 'pe3', step: 5, a: 0.3, b: 0.38, col: 0xe8a23a, real: 0xeef1f3, metal: 0, rough: 0.5, realAlpha: 0.45 },
+      { key: 'board', step: 6, a: 0.38, b: 0.78, col: 0xb07f4e, real: 0xcdb48e, metal: 0, rough: 0.95 },
+      { key: 'pe4', step: 7, a: 0.78, b: 0.9, col: 0x3f6fb8, real: 0x2f7fd0, metal: 0.05, rough: 0.4 }
+    ];
+    var cut = 0.7, real = false;
+    LAYERS.forEach(function (l) {
+      l.mat = new THREE.MeshStandardMaterial({ color: l.col, metalness: l.metal, roughness: l.rough, side: THREE.DoubleSide });
+      l.group = new THREE.Group(); carton.add(l.group);
+    });
+    function box(l, x0, x1, y0, y1, z0, z1) {
+      if (x1 - x0 < 0.01) return;
+      var m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), l.mat);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.userData.key = l.key; l.group.add(m);
+    }
+    function rebuild(l, idx) {
+      while (l.group.children.length) { var c = l.group.children.pop(); c.geometry.dispose(); }
+      if (l.key === 'milk') {
+        box(l, -X, X, 0, FILL, -Z, Z);
+        return;
+      }
+      var a = l.a, b = l.b, xa = X + a, xb = X + b, za = Z + a, zb = Z + b;
+      var trim = cut * 2 * xb * (0.2 + 0.12 * idx); // outer layers peel back more
+      box(l, -xb, xb, -b, H + b, -zb, -za);            // back
+      box(l, -xb, xb - trim, -b, H + b, za, zb);       // front (peeled)
+      box(l, -xb, -xa, -b, H + b, -za, za);            // left
+      box(l, xa, xb, -b, H + b, -za, za);              // right
+      box(l, -xa, xa, -b, -a, -za, za);                // bottom
+      box(l, -xa, xa, H + a, H + b, -za, za);          // top
+      if (l.key === 'pe4') box(l, -xb, xb, H + b, H + b + 0.6, -0.25, 0.25); // sealed fin on top
+    }
+    function rebuildAll() { LAYERS.forEach(rebuild); }
+    rebuildAll();
+
+    var fadeLayer = null, fadeStart = 0;
+    function baseOpacity(l) { return real && l.realAlpha ? l.realAlpha : 1; }
+    function setMatState(l) { var o = baseOpacity(l); l.mat.transparent = o < 1; l.mat.opacity = o; l.mat.depthWrite = o >= 1; }
+    function applyStep(animate) {
+      LAYERS.forEach(function (l) { l.group.visible = l.step <= step; l.mat.emissive.setHex(0x000000); setMatState(l); });
+      fadeLayer = null;
+      if (animate && !reduced) {
+        fadeLayer = LAYERS[step - 1]; fadeStart = performance.now();
+        fadeLayer.mat.transparent = true; fadeLayer.mat.opacity = 0;
+      }
+      selected = null; showCaption();
+    }
+    function setColours() { LAYERS.forEach(function (l) { l.mat.color.setHex(real ? l.real : l.col); setMatState(l); }); }
+
+    function size() {
+      var w = stage.clientWidth, h = Math.round(Math.min(520, Math.max(320, w * 0.95)));
+      renderer.setSize(w, h); camera.aspect = w / h;
+      var dist = w / h < 1.1 ? 36 : 32;
+      camera.position.set(target.x + dist * 0.42, target.y + dist * 0.36, target.z + dist * 0.83);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', size); size();
+
+    var el = renderer.domElement, down = false, sx = 0, sRot = 0, moved = 0, touched = false;
+    el.addEventListener('pointerdown', function (e) { down = true; sx = e.clientX; sRot = pivot.rotation.y; moved = 0; });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - sx; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { touched = true; pivot.rotation.y = sRot + dx * 0.01; }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return; down = false;
+      if (moved < 6 && e.target === el) pick(e);
+    });
+    window.addEventListener('pointercancel', function () { down = false; });
+
+    var ray = new THREE.Raycaster(), v = new THREE.Vector2();
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      v.x = ((e.clientX - r.left) / r.width) * 2 - 1; v.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(v, camera);
+      var hits = ray.intersectObjects(carton.children, true).filter(function (h) { return h.object.parent.visible && h.object.userData.key; });
+      var hit = hits[0];
+      LAYERS.forEach(function (l) { l.mat.emissive.setHex(0x000000); });
+      if (!hit) { selected = null; showCaption(); return; }
+      selected = hit.object.userData.key;
+      LAYERS.forEach(function (l) { if (l.key === selected) l.mat.emissive.setHex(0x6a4500); });
+      showCaption();
+    }
+
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; applyStep(true); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; applyStep(false); } });
+    var realBtn = $('realBtn');
+    realBtn.addEventListener('click', function () { real = !real; realBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); setColours(); });
+    var cutIn = $('cut'), pending = false;
+    cutIn.addEventListener('input', function () {
+      $('cutVal').textContent = cutIn.value;
+      cut = (+cutIn.value) / 100;
+      if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; rebuildAll(); }); }
+    });
+
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!visible) return;
+      if (!touched && !reduced) pivot.rotation.y = baseY + Math.sin(t / 2600) * 0.25;
+      if (fadeLayer) {
+        var k = Math.min(1, (t - fadeStart) / 700), glow = Math.sin(Math.min(1, (t - fadeStart) / 1400) * Math.PI);
+        fadeLayer.mat.opacity = k * baseOpacity(fadeLayer);
+        fadeLayer.mat.emissive.setRGB(0.45 * glow, 0.3 * glow, 0);
+        if (t - fadeStart > 1400) { setMatState(fadeLayer); fadeLayer.mat.emissive.setHex(0x000000); fadeLayer = null; }
+      }
+      renderer.render(scene, camera);
+    }
+    applyStep(false);
+    requestAnimationFrame(loop);
+  }
+  function fail() {
+    var stage = $('stage');
+    stage.innerHTML = '<div class="fail">The 3D carton could not load on this device. Use the steps below: each one describes the next layer.</div>';
+    $('cut').disabled = true; $('realBtn').disabled = true;
+    $('nextBtn').addEventListener('click', function () { if (step < N) { step++; showCaption(); } });
+    $('prevBtn').addEventListener('click', function () { if (step > 1) { step--; showCaption(); } });
+    showCaption();
+  }
+  init3D();
+
+  // ---------- Chapter 5: hurdles ----------
+  var H_INFO = {
+    salt: ['Lots of salt', 'Pulls water out of the mango and the germs. Water activity drops below what bacteria need.', ['water']],
+    sun: ['Sun-dried pieces', 'Drying the mango first removes water, so the salt works even better. Sunlight also kills some germs on the surface.', ['water']],
+    sour: ['Sour mango or lime', 'Raw mango and lime are very acidic. Below pH 4.6, the botulism germ and most bad bacteria cannot grow.', ['acid']],
+    oil: ['Oil layer on top', 'Oil floats and covers the pieces. Moulds need air, and air cannot get through the oil.', ['air']],
+    spoon: ['Clean jar, dry spoon', 'A wet spoon brings water and new germs. A clean, dry jar and spoon keep the way in closed.', ['entry']],
+    spice: ['Mustard, turmeric, chilli', 'These spices slow some germs a little. A small extra hurdle, not the main one.', []]
+  };
+  var hOn = {}, hBtns = all('#hurdles button');
+  function updateH(last) {
+    var blocked = {};
+    Object.keys(hOn).forEach(function (k) { if (hOn[k]) H_INFO[k][2].forEach(function (n) { blocked[n] = true; }); });
+    ['water', 'acid', 'air', 'entry'].forEach(function (n) { $('n-' + n).classList.toggle('off', !!blocked[n]); });
+    var count = Object.keys(hOn).filter(function (k) { return hOn[k]; }).length;
+    var nb = Object.keys(blocked).length;
+    $('hCap').innerHTML = last ? '<span class="t">' + H_INFO[last][0] + (hOn[last] ? '' : ' (removed)') + '</span><span>' + H_INFO[last][1] + '</span>' : '<span class="small">Tap a hurdle to add it.</span>';
+    var st = $('hStatus');
+    if (nb === 4 && count === 6) { st.className = 'status ok'; st.textContent = 'All six hurdles. Every need is blocked. This pickle can last a year or more on the shelf.'; }
+    else if (nb === 4) { st.className = 'status ok'; st.textContent = 'All four needs blocked with ' + count + ' hurdles. This pickle will keep for many months.'; }
+    else if (nb >= 2) { st.className = 'status bad'; st.textContent = nb + ' of 4 needs blocked. It keeps longer, but some germ will find the gap in weeks.'; }
+    else { st.className = 'status bad'; st.textContent = nb === 0 ? 'No needs blocked. This is just cut mango. It will rot in a few days.' : 'Only 1 need blocked. Something will grow soon.'; }
+  }
+  hBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-h'); hOn[k] = !hOn[k];
+      b.setAttribute('aria-pressed', hOn[k] ? 'true' : 'false'); updateH(k);
+    });
+  });
+  updateH(null);
+
+  // True or false
+  all('#tfList .tf').forEach(function (tf) {
+    var ans = tf.querySelector('.reveal');
+    all('button', tf).forEach(function (b) {
+      b.addEventListener('click', function () {
+        press(all('button', tf), b);
+        var ok = b.getAttribute('data-v') === ans.getAttribute('data-ans');
+        ans.hidden = false;
+        var tag = ans.querySelector('.mark') || document.createElement('span');
+        tag.className = 'mark ' + (ok ? 'right' : 'wrong'); tag.textContent = ok ? 'You got it. ' : 'Not quite. ';
+        ans.insertBefore(tag, ans.firstChild);
+      });
+    });
+  });
+
+  // Weekly exam
+  function examScore() {
+    var got = 0, done = 0;
+    all('#examList details').forEach(function (d) {
+      var v = store.get(P + d.getAttribute('data-q'));
+      all('button', d).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-r') === v ? 'true' : 'false'); });
+      if (v !== null && v !== undefined && v !== '') { done++; if (v === '1') got++; }
+    });
+    $('examScore').textContent = 'Score: ' + got + ' / 7';
+    $('examNote').textContent = done < 7 ? (7 - done) + ' still to mark.' :
+      (got >= 6 ? 'Excellent. Week 6 is solid in your head.' : got >= 4 ? 'Good. Reread the lesson for each one you missed, just its chapter titles and quiz.' : 'Food science takes a few passes. Open the lessons you missed and play with their sliders again this weekend.');
+  }
+  all('#examList details').forEach(function (d) {
+    all('button', d).forEach(function (b) {
+      b.addEventListener('click', function () { store.set(P + d.getAttribute('data-q'), b.getAttribute('data-r')); examScore(); });
+    });
+  });
+  examScore();
+
+  // Saved checklist and task
+  all('#checklist input').forEach(function (c) {
+    c.checked = store.get(P + c.id) === '1';
+    c.addEventListener('change', function () { store.set(P + c.id, c.checked ? '1' : '0'); });
+  });
+  var box = $('explainBox');
+  box.value = store.get(P + 'explain') || '';
+  box.addEventListener('input', function () { store.set(P + 'explain', box.value); });
+})();
+</script>
+</body>
+</html>
